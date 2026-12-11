@@ -70,9 +70,25 @@ pub fn init_dpi_awareness() {
 mod tests {
     use super::secret::SecureStore;
     use super::*;
+    use std::sync::{Mutex, MutexGuard, OnceLock};
+
+    /// 串行化会碰真实 Win32 全局状态的测试。
+    ///
+    /// 剪贴板是**全进程共享**的：`factories_build` 与
+    /// `windows_clipboard_text_roundtrip` 都会做 EmptyClipboard + SetClipboardData
+    /// 与 GetClipboardData。测试默认并发跑，两个线程同时持有并移交同一个全局块就会
+    /// 破坏堆——CI 上表现为 `STATUS_HEAP_CORRUPTION` 把整个测试进程带走，本机因为
+    /// 调度不同一直没复现。
+    fn win32_lock() -> MutexGuard<'static, ()> {
+        static L: OnceLock<Mutex<()>> = OnceLock::new();
+        L.get_or_init(|| Mutex::new(()))
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+    }
 
     #[test]
     fn factories_build() {
+        let _g = win32_lock();
         let mut cb = clipboard();
         let _ = cb.set_text("rusttsc");
         let _ = cb.get_text();
@@ -103,6 +119,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_monitors_are_real() {
+        let _g = win32_lock();
         let mon = displays().list().expect("enum monitors");
         println!("monitors = {mon:?}");
         assert!(!mon.is_empty());
@@ -113,6 +130,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_clipboard_text_roundtrip() {
+        let _g = win32_lock();
         let mut cb = clipboard();
         let unique = format!("rusttsc-clip-{}", std::process::id());
         cb.set_text(&unique).expect("set text");
