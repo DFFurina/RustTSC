@@ -330,7 +330,8 @@ impl Default for InputTranslator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ironrdp_pdu::input::fast_path::{KeyboardFlags, PointerFlags};
+    use ironrdp_pdu::input::fast_path::KeyboardFlags;
+    use ironrdp_pdu::input::mouse::PointerFlags;
 
     fn vp() -> Viewport {
         Viewport::compute(640, 360, 1280, 720)

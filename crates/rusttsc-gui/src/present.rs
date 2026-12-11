@@ -374,7 +374,6 @@ impl Presenter {
         if f.fmt != rusttsc_common::pixel::PixelFmt::Bgra8888 || !self.canvas_ready() {
             return self.stats;
         }
-        let (cw, ch) = self.canvas.size();
         let content = self.last_viewport.content();
         if full {
             self.canvas.fill(0);
@@ -433,7 +432,8 @@ impl Presenter {
     /// 在画布上画一行状态文字，位置固定在内容区底部。
     pub fn draw_bar(&mut self, text: &str) {
         let (cw, ch) = self.canvas.size();
-        if cw == 0 || ch == 0 {
+        let _ = ch;
+        if cw == 0 {
             return;
         }
         let pad = 4u32;

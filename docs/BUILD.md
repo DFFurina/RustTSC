@@ -97,6 +97,15 @@ CI 里为下列 job 装了系统库，本地同平台构建需要等价安装：
 | Android | `cargo install cargo-ndk --locked`，另需 NDK 与 `ANDROID_NDK_HOME` |
 | macOS | 无额外系统库 |
 
+### 2.4 打包流水线
+
+CI 只编二进制，**安装包走另一条流水线**：
+[.github/workflows/release-packaging.yml](../.github/workflows/release-packaging.yml)。
+推 `v*` tag 触发，构建 Windows x64/x86、macOS arm64/x64、Linux x64/x86、Android 四个 ABI 的
+安装包并挂到对应的 GitHub Release（先建 draft）；也可以 `workflow_dispatch` 手动跑。
+
+各平台的打包定义、脚本与实测记录见 [packaging/README.md](../packaging/README.md)。
+
 ## 3 本地命令
 
 ### 3.1 只编/只测一个 crate（开发时首选）
@@ -158,3 +167,67 @@ gh run watch
 
 `dev` 下额外给依赖开了 `opt-level=3`（`[profile.dev.package."*"]`）：
 否则第三方解码库在 debug 下慢到无法调试交互。
+
+## 5 打包与分发
+
+安装包的定义与脚本都在 `packaging/`，产物统一落到 `packaging/dist/`（不进仓库）。
+总览见 [packaging/README.md](../packaging/README.md)，下面只写本地怎么跑。
+
+### 5.1 需要额外装的工具
+
+| 用途 | 安装命令 |
+| --- | --- |
+| Windows EXE 安装包（主用） | `choco install innosetup -y` |
+| Windows MSI（备选） | `choco install wixtoolset -y` |
+| Linux `.deb` | `dpkg-deb`（dpkg 自带） |
+| AppImage | `appimagetool`，脚本会在缺失时下到临时目录 |
+| Android `.so` | `cargo install cargo-ndk --locked` + NDK（`ANDROID_NDK_HOME`） |
+
+macOS 不需要额外工具（`sips`/`iconutil`/`hdiutil`/`codesign` 都是系统自带）。
+
+### 5.2 本地命令
+
+```powershell
+# Windows：先收集产物，再出安装包
+powershell -File packaging/windows/stage.ps1 -Arch x64
+powershell -File packaging/windows/inno/build-inno.ps1 -Arch x64
+powershell -File packaging/windows/wix/build-msi.ps1 -Arch x64
+```
+
+```bash
+# macOS / Linux / Android
+bash packaging/macos/build-app.sh && bash packaging/macos/make-dmg.sh
+bash packaging/linux/build-deb.sh --arch amd64
+bash packaging/linux/build-appimage.sh
+bash packaging/android/build-so.sh && (cd packaging/android && gradle :app:assembleDebug)
+```
+
+打包脚本的注释是中文，PowerShell 脚本存的是 **UTF-8 带 BOM**：
+Windows PowerShell 5.1 按 ANSI 读无 BOM 的 UTF-8 文件，中文注释会把脚本读坏。
+用 `edit` 改这类文件后要确认 BOM 还在，否则换 `write` 整文件重写。
+
+### 5.3 本机能验证到哪一步
+
+- **Windows**：全流程验证过（构建 → 收集 → 出 EXE/MSI → 静默安装 → 校验 → 静默卸载）。
+  实测数字见 [packaging/windows/README.md](../packaging/windows/README.md)。
+- **macOS / Linux**：本机是 Windows，`cargo check --target <triple>` 会停在传递依赖的原生库上，
+  不是本仓库源码的问题：
+
+  | 目标 | 实测失败点 |
+  | --- | --- |
+  | `x86_64-unknown-linux-gnu` | `libz-sys` 构建脚本：`failed to find tool "x86_64-linux-gnu-gcc"` |
+  | `aarch64-apple-darwin` | `libz-sys` 构建脚本：`failed to find tool "cc"` |
+
+  要在本机继续，得给目标平台配 sysroot 与交叉 C 工具链；否则以 CI 结果为准。
+- **Android**：本机没有 NDK / cargo-ndk，四个 target 也没装。Rust 侧的 JNI 代码在 host 上
+  `cargo check` 通过（依赖图含 `jni 0.21.1` 全部检查通过），交叉编译以 CI 结果为准。
+
+### 5.4 打包相关的已知问题
+
+- **服务装得上、起不来**：`rusttsc-server install` 注册正常，但 `sc start RustTSC` 30 秒后返回
+  1053。根因是 `crates/rusttsc-server/src/main.rs` 没有调用 `service::run_as_service`，
+  进程从不向 SCM 回报状态。细节与另一条「会话 0 采不到桌面」的限制见
+  [packaging/windows/README.md](../packaging/windows/README.md) 与
+  [crates/rusttsc-server/GAPS.md](../crates/rusttsc-server/GAPS.md)。
+- 安装包未做代码签名；发布前若要过 SmartScreen / Gatekeeper，需要在 CI 里接签名步骤。
+

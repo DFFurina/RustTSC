@@ -264,9 +264,15 @@ jobs:
         with:
           name: android
           if-no-files-found: error
-          path: |
-            packaging/dist/*.apk
-            packaging/android/app/src/main/jniLibs/**/*.so
+          path: packaging/dist/*.apk
+
+      # .so 单独存一份：它和 APK 不在同一棵子树下，混在一个 artifact 里会让
+      # download-artifact 多套一层目录，Release 那步的 dist/*.apk 就匹配不到了。
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-jni-libs
+          if-no-files-found: warn
+          path: packaging/android/app/src/main/jniLibs/**/*.so
 
   # ----------------------------------------------------------------- Release
   release:

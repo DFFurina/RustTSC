@@ -1,3 +1,8 @@
-# 打包中间产物（不进仓库）
+# 打包中间产物与最终安装包：都不进仓库。
 stage/
 dist/
+app/build/
+**/target/
+*.wixobj
+*.wixpdb
+install.log

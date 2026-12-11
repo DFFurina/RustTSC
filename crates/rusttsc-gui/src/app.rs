@@ -4,11 +4,13 @@
 //! 网络、运行时、TLS 全在后台线程（[`crate::session`]），所以窗口先出来。
 
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use softbuffer::{Context, Surface};
+use raw_window_handle as rwh;
+use softbuffer::Surface;
 use winit::application::ApplicationHandler;
-use winit::event::{ElementState, WindowEvent};
+use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy, OwnedDisplayHandle};
 use winit::keyboard::PhysicalKey;
 use winit::window::{Window, WindowId};
@@ -73,6 +75,34 @@ impl StartupClock {
     }
 }
 
+/// softbuffer 需要的句柄包装：同时拿事件循环（显示句柄）与窗口（窗口句柄）。
+///
+/// winit 只在它自己的 crate 里实现 `raw-window-handle` 的 trait，这里用自己的依赖包一层，
+/// 保证 softbuffer 看到的 trait 与本 crate 看到的是同一个。
+#[derive(Clone)]
+struct HandlesOwned {
+    display: OwnedDisplayHandle,
+    window: std::sync::Arc<Window>,
+}
+
+impl rwh::HasDisplayHandle for HandlesOwned {
+    fn display_handle(&self) -> Result<rwh::DisplayHandle<'_>, rwh::HandleError> {
+        self.display.display_handle()
+    }
+}
+
+impl rwh::HasWindowHandle for HandlesOwned {
+    fn window_handle(&self) -> Result<rwh::WindowHandle<'_>, rwh::HandleError> {
+        self.window.window_handle()
+    }
+}
+
+impl std::fmt::Debug for HandlesOwned {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("HandlesOwned")
+    }
+}
+
 /// 应用。
 pub struct App {
     args: crate::cli::Args,
@@ -81,8 +111,10 @@ pub struct App {
     proxy: EventLoopProxy<AppEvent>,
     /// 从会话桥取到的消息暂存（避免在 `poll()` 借用期间回调自己）。
     inbox: VecDeque<UiMsg>,
-    window: Option<Window>,
-    surface: Option<Surface<Context<OwnedDisplayHandle>, Window>>,
+    /// 窗口（与 `surface` 里的那个是同一个，`Arc` 共享）。
+    window: Option<std::sync::Arc<Window>>,
+    /// softbuffer 面。
+    surface: Option<Surface<HandlesOwned, HandlesOwned>>,
     fb: FrameBuf,
     presenter: Presenter,
     input: InputTranslator,
@@ -156,7 +188,7 @@ impl App {
 
     /// 窗口句柄。
     pub fn window(&self) -> Option<&Window> {
-        self.window.as_ref()
+        self.window.as_deref()
     }
 
     /// 有没有真的画过远端像素。
@@ -446,7 +478,7 @@ impl ApplicationHandler<AppEvent> for App {
             .with_min_inner_size(winit::dpi::LogicalSize::new(320.0, 200.0))
             .with_resizable(true);
         let window = match el.create_window(attrs) {
-            Ok(w) => w,
+            Ok(w) => Arc::new(w),
             Err(e) => {
                 tracing::error!(error = ?e, "window creation failed");
                 eprintln!("window creation failed: {e:?}");
@@ -454,8 +486,13 @@ impl ApplicationHandler<AppEvent> for App {
                 return;
             }
         };
-        // softbuffer 的显示句柄要长于 Surface，用事件循环的 OwnedDisplayHandle（Clone + 'static）。
-        let ctx = match Context::new(el.owned_display_handle()) {
+        // softbuffer 的句柄要活得比 Surface 长：显示句柄用事件循环的 OwnedDisplayHandle，
+        // 窗口句柄用同一个 Arc<Window>，这样主线程仍然握着 Window 去改标题。
+        let handles = HandlesOwned {
+            display: el.owned_display_handle(),
+            window: Arc::clone(&window),
+        };
+        let ctx = match softbuffer::Context::new(handles.clone()) {
             Ok(c) => c,
             Err(e) => {
                 tracing::error!(error = %e, "softbuffer context failed");
@@ -464,7 +501,7 @@ impl ApplicationHandler<AppEvent> for App {
                 return;
             }
         };
-        let surface = match Surface::new(&ctx, &window) {
+        let surface = match Surface::new(&ctx, handles) {
             Ok(s) => s,
             Err(e) => {
                 tracing::error!(error = %e, "softbuffer surface failed");

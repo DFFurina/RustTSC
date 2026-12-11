@@ -19,6 +19,8 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # 窗口与软渲染：桌面走 winit + softbuffer；Android 再加 native activity 后端。
 winit = { version = "0.30", features = ["android-native-activity"] }
 softbuffer = "0.4"
+# softbuffer 的 Surface::new 要求 D: HasDisplayHandle，显示/窗口句柄类型走这个 crate 的版本。
+raw-window-handle = { version = "0.6", features = ["std"] }
 
 # 会话驱动：tokio 运行时 + 输入事件编码。
 tokio = { version = "1", features = ["rt-multi-thread", "time", "sync"] }
@@ -29,6 +31,10 @@ ironrdp-pdu = "0.9"
 
 [target.'cfg(target_os = "android")'.dependencies]
 android-activity = { version = "0.6", features = ["native-activity"] }
+
+[features]
+# 打开后 main.rs 会导出 native activity 入口 `android_main`（Android 打包用）。
+android = []
 
 [dev-dependencies]
 # 只用于把本 crate 的最近邻缩放与 rusttsc-graphics 的定点实现做同源对照。
