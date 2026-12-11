@@ -75,12 +75,8 @@ impl ExperienceProfile {
     }
 
     /// 官方文档明确列出的字段名；其余为自然递进补齐，见 COMPAT.md。
-    pub const EXTRAPOLATED: &'static [&'static str] = &[
-        "font_smoothing",
-        "cursor_settings",
-        "compression",
-        "bpp",
-    ];
+    pub const EXTRAPOLATED: &'static [&'static str] =
+        &["font_smoothing", "cursor_settings", "compression", "bpp"];
 
     /// 取档位对应的体验档位。
     pub fn for_type(t: ConnectionType) -> Self {
@@ -124,7 +120,8 @@ impl ExperienceProfile {
         p.themes = flags & perf_flag::DISABLE_THEMING == 0;
         p.font_smoothing = flags & perf_flag::ENABLE_FONT_SMOOTHING != 0;
         p.desktop_composition = flags & perf_flag::ENABLE_DESKTOP_COMPOSITION != 0;
-        p.cursor_settings = flags & (perf_flag::DISABLE_CURSOR_SHADOW | perf_flag::DISABLE_CURSORSETTINGS) == 0;
+        p.cursor_settings =
+            flags & (perf_flag::DISABLE_CURSOR_SHADOW | perf_flag::DISABLE_CURSORSETTINGS) == 0;
         p
     }
 
@@ -303,10 +300,8 @@ mod tests {
 
     #[test]
     fn wan_matches_high_broadband() {
-        assert!(
-            profile_for(ConnectionType::Wan)
-                .same_features(&profile_for(ConnectionType::HighBroadband))
-        );
+        assert!(profile_for(ConnectionType::Wan)
+            .same_features(&profile_for(ConnectionType::HighBroadband)));
     }
 
     #[test]
@@ -323,10 +318,7 @@ mod tests {
 
     #[test]
     fn auto_equals_lan_conservative_set() {
-        assert!(
-            profile_for(ConnectionType::Auto)
-                .same_features(&profile_for(ConnectionType::Lan))
-        );
+        assert!(profile_for(ConnectionType::Auto).same_features(&profile_for(ConnectionType::Lan)));
     }
 
     #[test]
@@ -365,15 +357,33 @@ mod tests {
     fn perf_flags_bit_exact_for_modem() {
         let p = profile_for(ConnectionType::Modem);
         let f = p.performance_flags();
-        assert_eq!(f & perf_flag::DISABLE_WALLPAPER, perf_flag::DISABLE_WALLPAPER);
-        assert_eq!(f & perf_flag::DISABLE_FULLWINDOWDRAG, perf_flag::DISABLE_FULLWINDOWDRAG);
-        assert_eq!(f & perf_flag::DISABLE_MENUANIMATIONS, perf_flag::DISABLE_MENUANIMATIONS);
+        assert_eq!(
+            f & perf_flag::DISABLE_WALLPAPER,
+            perf_flag::DISABLE_WALLPAPER
+        );
+        assert_eq!(
+            f & perf_flag::DISABLE_FULLWINDOWDRAG,
+            perf_flag::DISABLE_FULLWINDOWDRAG
+        );
+        assert_eq!(
+            f & perf_flag::DISABLE_MENUANIMATIONS,
+            perf_flag::DISABLE_MENUANIMATIONS
+        );
         assert_eq!(f & perf_flag::DISABLE_THEMING, perf_flag::DISABLE_THEMING);
-        assert_eq!(f & perf_flag::DISABLE_CURSOR_SHADOW, perf_flag::DISABLE_CURSOR_SHADOW);
-        assert_eq!(f & perf_flag::DISABLE_CURSORSETTINGS, perf_flag::DISABLE_CURSORSETTINGS);
+        assert_eq!(
+            f & perf_flag::DISABLE_CURSOR_SHADOW,
+            perf_flag::DISABLE_CURSOR_SHADOW
+        );
+        assert_eq!(
+            f & perf_flag::DISABLE_CURSORSETTINGS,
+            perf_flag::DISABLE_CURSORSETTINGS
+        );
         // 正向位不应置起
         assert_eq!(f & perf_flag::ENABLE_DESKTOP_COMPOSITION, 0);
-        assert_eq!(f & perf_flag::ENABLE_FONT_SMOOTHING, perf_flag::ENABLE_FONT_SMOOTHING);
+        assert_eq!(
+            f & perf_flag::ENABLE_FONT_SMOOTHING,
+            perf_flag::ENABLE_FONT_SMOOTHING
+        );
     }
 
     #[test]
@@ -381,7 +391,10 @@ mod tests {
         let p = profile_for(ConnectionType::Lan);
         let f = p.performance_flags();
         // LAN 全开：只应保留两个正向位
-        assert_eq!(f, perf_flag::ENABLE_FONT_SMOOTHING | perf_flag::ENABLE_DESKTOP_COMPOSITION);
+        assert_eq!(
+            f,
+            perf_flag::ENABLE_FONT_SMOOTHING | perf_flag::ENABLE_DESKTOP_COMPOSITION
+        );
     }
 
     #[test]
@@ -448,12 +461,18 @@ mod tests {
 
     #[test]
     fn auto_profile_50mbps_high_rtt_is_wan() {
-        assert_eq!(auto_profile(50_000.0, 150.0).connection_type, ConnectionType::Wan);
+        assert_eq!(
+            auto_profile(50_000.0, 150.0).connection_type,
+            ConnectionType::Wan
+        );
     }
 
     #[test]
     fn auto_profile_50mbps_low_rtt_is_lan() {
-        assert_eq!(auto_profile(50_000.0, 5.0).connection_type, ConnectionType::Lan);
+        assert_eq!(
+            auto_profile(50_000.0, 5.0).connection_type,
+            ConnectionType::Lan
+        );
     }
 
     #[test]
@@ -479,7 +498,10 @@ mod tests {
 
     #[test]
     fn default_profile_is_auto() {
-        assert_eq!(ExperienceProfile::default(), profile_for(ConnectionType::Auto));
+        assert_eq!(
+            ExperienceProfile::default(),
+            profile_for(ConnectionType::Auto)
+        );
     }
 
     #[test]

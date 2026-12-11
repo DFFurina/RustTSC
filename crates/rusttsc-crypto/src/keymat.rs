@@ -16,9 +16,7 @@ pub struct KeyBytes {
 impl KeyBytes {
     /// 从切片拷贝构造。
     pub fn from_slice(src: &[u8]) -> Self {
-        Self {
-            buf: src.to_vec(),
-        }
+        Self { buf: src.to_vec() }
     }
 
     /// 构造全零缓冲。

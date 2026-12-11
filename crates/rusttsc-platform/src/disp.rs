@@ -31,7 +31,12 @@ impl MonitorInfo {
 
     /// 该显示器在虚拟桌面里的矩形。
     pub fn rect(&self) -> (i32, i32, i32, i32) {
-        (self.x, self.y, self.x + self.w as i32, self.y + self.h as i32)
+        (
+            self.x,
+            self.y,
+            self.x + self.w as i32,
+            self.y + self.h as i32,
+        )
     }
 }
 

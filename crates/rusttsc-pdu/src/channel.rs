@@ -119,10 +119,7 @@ impl ChannelDef {
         let raw = name.as_bytes();
         let n = core::cmp::min(raw.len(), CHANNEL_NAME_LEN - 1);
         buf[..n].copy_from_slice(&raw[..n]);
-        Self {
-            name: buf,
-            options,
-        }
+        Self { name: buf, options }
     }
 
     /// 编码长度。
@@ -145,7 +142,11 @@ impl ChannelDef {
 
     /// 通道名转 `&str`，非 ASCII 或未以 0 结尾时返回 None。
     pub fn name_str(&self) -> Option<&str> {
-        let end = self.name.iter().position(|&b| b == 0).unwrap_or(CHANNEL_NAME_LEN);
+        let end = self
+            .name
+            .iter()
+            .position(|&b| b == 0)
+            .unwrap_or(CHANNEL_NAME_LEN);
         core::str::from_utf8(&self.name[..end]).ok()
     }
 }
@@ -156,7 +157,10 @@ mod tests {
 
     #[test]
     fn channel_def_roundtrip() {
-        let d = ChannelDef::new("cliprdr", ChannelOptions::INITIALIZED | ChannelOptions::ENCRYPT_RDP);
+        let d = ChannelDef::new(
+            "cliprdr",
+            ChannelOptions::INITIALIZED | ChannelOptions::ENCRYPT_RDP,
+        );
         assert_eq!(d.name_str(), Some("cliprdr"));
         let mut buf = [0u8; 12];
         let mut w = Writer::new(&mut buf);

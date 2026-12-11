@@ -326,7 +326,6 @@ pub fn connect_initial_len(user_data_len: usize) -> usize {
     2 + ber_len_size(body) + body
 }
 
-
 /// 读取带 BER 长度的帧里声明的总长度（tag + 长度字段 + 主体）。
 pub fn w_len_declared(frame: &[u8]) -> u16 {
     let mut r = Reader::new(frame);
@@ -782,7 +781,11 @@ pub fn send_data_request(initiator: u16, channel_id: u16, user_data_len: usize) 
 }
 
 /// 生成 MCS Send Data Indication 头（服务端）。
-pub fn send_data_indication(initiator: u16, channel_id: u16, user_data_len: usize) -> SendDataHeader {
+pub fn send_data_indication(
+    initiator: u16,
+    channel_id: u16,
+    user_data_len: usize,
+) -> SendDataHeader {
     SendDataHeader {
         is_request: false,
         initiator,
@@ -1028,8 +1031,7 @@ mod tests {
         // MS-RDPBCGR 4.1.3 样例的 BER 头与域参数部分。
         let bytes = [
             0x7fu8, 0x65, 0x82, 0x01, 0x94, 0x04, 0x01, 0x01, 0x04, 0x01, 0x01, 0x01, 0x01, 0xff,
-            0x30, 0x19,
-            0x02, 0x01, 0x22, // maxChannelIds = 34
+            0x30, 0x19, 0x02, 0x01, 0x22, // maxChannelIds = 34
             0x02, 0x01, 0x02, // maxUserIds = 2
             0x02, 0x01, 0x00, // maxTokenIds = 0
             0x02, 0x01, 0x01, // numPriorities = 1

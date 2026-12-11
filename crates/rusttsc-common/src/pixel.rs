@@ -147,7 +147,11 @@ pub fn pal4_row_to_bgra(src: &[u8], dst: &mut [u8], w: usize, palette: &[u8]) {
     let cnt = w.min(dst.len() / 4);
     for i in 0..cnt {
         let byte = src[i / 2];
-        let idx = if i % 2 == 0 { (byte >> 4) as usize } else { (byte & 0x0f) as usize };
+        let idx = if i % 2 == 0 {
+            (byte >> 4) as usize
+        } else {
+            (byte & 0x0f) as usize
+        };
         let pi = idx * 4;
         let d = i * 4;
         if pi + 3 < palette.len() {
@@ -190,7 +194,9 @@ mod tests {
 
     #[test]
     fn bgra_rgb565_round_trip_is_close() {
-        let src = [0u8, 0, 0, 0xff, 0xff, 0, 0, 0xff, 0, 0xff, 0, 0xff, 0xff, 0xff, 0xff, 0xff];
+        let src = [
+            0u8, 0, 0, 0xff, 0xff, 0, 0, 0xff, 0, 0xff, 0, 0xff, 0xff, 0xff, 0xff, 0xff,
+        ];
         let mut mid = [0u8; 8];
         bgra_to_rgb565(&src, &mut mid, 4);
         let mut back = [0u8; 16];

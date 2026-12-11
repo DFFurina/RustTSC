@@ -286,7 +286,9 @@ impl CsCore {
             serial_number: Some(0),
             high_color_depth: Some(0x0010),
             supported_color_depths: Some(
-                color_support::D24BPP | color_support::D16BPP | color_support::D15BPP
+                color_support::D24BPP
+                    | color_support::D16BPP
+                    | color_support::D15BPP
                     | color_support::D32BPP,
             ),
             early_capability_flags: None,
@@ -387,7 +389,11 @@ impl CsCore {
         let high_color_depth = if r.is_empty() { None } else { Some(r.u16le()?) };
         let supported_color_depths = if r.is_empty() { None } else { Some(r.u16le()?) };
         let early_capability_flags = if r.is_empty() { None } else { Some(r.u16le()?) };
-        let client_dig_product_id = if r.is_empty() { None } else { Some(r.array::<64>()?) };
+        let client_dig_product_id = if r.is_empty() {
+            None
+        } else {
+            Some(r.array::<64>()?)
+        };
         let connection_type = if r.is_empty() { None } else { Some(r.u8()?) };
         let pad1octet = if r.is_empty() { None } else { Some(r.u8()?) };
         let server_selected_protocol = if r.is_empty() { None } else { Some(r.u32le()?) };
@@ -938,11 +944,12 @@ pub struct ScSec1<'a> {
 impl<'a> ScSec1<'a> {
     /// 块长度。
     pub fn wire_len(&self) -> usize {
-        12 + 32 + if self.encryption_level == enc_level::NONE {
-            0
-        } else {
-            4 + self.cert.len()
-        }
+        12 + 32
+            + if self.encryption_level == enc_level::NONE {
+                0
+            } else {
+                4 + self.cert.len()
+            }
     }
 
     /// 解析载荷。
@@ -1018,9 +1025,7 @@ impl<'a> ScNet<'a> {
         if self.channel_ids.len() % 2 != 0 {
             return Err(PduError::BadField("sc_net.channel_ids"));
         }
-        let pk = 4
-            + self.channel_ids.len()
-            + if self.vc_chunk_size.is_some() { 4 } else { 0 };
+        let pk = 4 + self.channel_ids.len() + if self.vc_chunk_size.is_some() { 4 } else { 0 };
         TsUdHeader::new(ud_type::SC_NET, pk).write(w)?;
         w.u16le((self.channel_ids.len() / 2) as u16)?;
         w.put(self.channel_ids)?;
@@ -1229,7 +1234,10 @@ mod tests {
     #[test]
     fn cs_net_roundtrip() {
         let defs = [
-            ChannelDef::new("rdpdr", ChannelOptions::INITIALIZED | ChannelOptions::COMPRESS_RDP),
+            ChannelDef::new(
+                "rdpdr",
+                ChannelOptions::INITIALIZED | ChannelOptions::COMPRESS_RDP,
+            ),
             ChannelDef::new("cliprdr", ChannelOptions::INITIALIZED),
         ];
         let n = CsNet { channels: &defs };
@@ -1249,7 +1257,9 @@ mod tests {
 
     #[test]
     fn cs_cluster_spec_sample() {
-        let d = [0x04u8, 0xc0, 0x0c, 0x00, 0x0d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+        let d = [
+            0x04u8, 0xc0, 0x0c, 0x00, 0x0d, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        ];
         let (ud, n) = parse_user_data(&d).unwrap();
         assert_eq!(n, 12);
         match ud {

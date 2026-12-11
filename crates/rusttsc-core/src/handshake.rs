@@ -47,12 +47,17 @@ impl ConnectPlan {
         let neg = if cfg.protocols.is_empty() {
             None
         } else {
-            Some(NegPdu::Request { protocols: cfg.protocol_mask() })
+            Some(NegPdu::Request {
+                protocols: cfg.protocol_mask(),
+            })
         };
         steps.push(PlanStep {
             stage: Stage::X224CrSent,
             desc: "X.224 Connection Request (cookie + RDP negotiation)",
-            bytes: codec.write_client(&CliPdu::X224Cr { cookie: "RustTSC".into(), neg })?,
+            bytes: codec.write_client(&CliPdu::X224Cr {
+                cookie: "RustTSC".into(),
+                neg,
+            })?,
         });
 
         let core = encode_cs_core(&CoreDataCfg {
@@ -78,7 +83,9 @@ impl ConnectPlan {
         steps.push(PlanStep {
             stage: Stage::ConnectInitialSent,
             desc: "MCS Connect Initial (GCC Conference Create Request)",
-            bytes: codec.write_client(&CliPdu::ConnectInitial { user_data: encode_user_data(&blocks) })?,
+            bytes: codec.write_client(&CliPdu::ConnectInitial {
+                user_data: encode_user_data(&blocks),
+            })?,
         });
 
         steps.push(PlanStep {
@@ -140,7 +147,10 @@ impl ConnectPlan {
 
     /// 一步的字节。
     pub fn step_bytes(&self, stage: Stage) -> Option<&[u8]> {
-        self.steps.iter().find(|s| s.stage == stage).map(|s| s.bytes.as_slice())
+        self.steps
+            .iter()
+            .find(|s| s.stage == stage)
+            .map(|s| s.bytes.as_slice())
     }
 
     /// 步骤数。
@@ -230,9 +240,14 @@ impl Handshake {
         let neg = if self.cfg.protocols.is_empty() {
             None
         } else {
-            Some(NegPdu::Request { protocols: self.cfg.protocol_mask() })
+            Some(NegPdu::Request {
+                protocols: self.cfg.protocol_mask(),
+            })
         };
-        Ok(vec![CliPdu::X224Cr { cookie: "RustTSC".into(), neg }])
+        Ok(vec![CliPdu::X224Cr {
+            cookie: "RustTSC".into(),
+            neg,
+        }])
     }
 
     /// 按服务端 PDU 推进，返回下一步要发的客户端 PDU。
@@ -261,7 +276,9 @@ impl Handshake {
                     );
                 }
                 for (i, ch) in self.cfg.channels.iter().enumerate() {
-                    debug_assert!(i < user_data.net.channels.len() || user_data.net.channels.is_empty());
+                    debug_assert!(
+                        i < user_data.net.channels.len() || user_data.net.channels.is_empty()
+                    );
                     let _ = ch;
                 }
                 // Connect Response 之后其实已经在等 Attach User Confirm，
@@ -299,12 +316,17 @@ impl Handshake {
                 let cs = build_client_caps(&self.cfg, &mut p)?;
                 self.params = p;
                 self.stage = Stage::ConfirmActiveSent;
-                Ok(vec![CliPdu::ConfirmActive { share_id: *share_id, caps: cs.into_blocks() }])
+                Ok(vec![CliPdu::ConfirmActive {
+                    share_id: *share_id,
+                    caps: cs.into_blocks(),
+                }])
             }
             (Stage::ConfirmActiveSent, SrvPdu::Synchronize { .. }) => {
                 self.stage = Stage::Synchronized;
                 Ok(vec![
-                    CliPdu::Synchronize { target_user: self.user_channel as u32 },
+                    CliPdu::Synchronize {
+                        target_user: self.user_channel as u32,
+                    },
                     CliPdu::Control {
                         target_user: self.user_channel as u32,
                         action: crate::wire::CONTROL_ACTION_COOPERATE,
@@ -318,7 +340,10 @@ impl Handshake {
                         target_user: self.user_channel as u32,
                         action: crate::wire::CONTROL_ACTION_REQUEST_CONTROL,
                     },
-                    CliPdu::FontList { sequence: 0, fonts: Vec::new() },
+                    CliPdu::FontList {
+                        sequence: 0,
+                        fonts: Vec::new(),
+                    },
                 ])
             }
             (stage, other) => Err(CoreError::UnexpectedPdu {
@@ -350,7 +375,9 @@ impl Handshake {
         if self.cfg.send_monitor_data {
             blocks.push((UserDataId::CsMonitor, encode_cs_monitor(&self.cfg)));
         }
-        Ok(CliPdu::ConnectInitial { user_data: encode_user_data(&blocks) })
+        Ok(CliPdu::ConnectInitial {
+            user_data: encode_user_data(&blocks),
+        })
     }
 
     /// 第 n 个要 join 的通道号：0=用户通道，1=I/O 通道，其后是静态通道。
@@ -430,7 +457,9 @@ mod tests {
     fn handshake_rejects_unexpected_pdu() {
         let mut h = Handshake::new(cfg());
         h.begin().unwrap();
-        let e = h.advance_with(&SrvPdu::Synchronize { target_user: 0 }).unwrap_err();
+        let e = h
+            .advance_with(&SrvPdu::Synchronize { target_user: 0 })
+            .unwrap_err();
         assert!(matches!(e, CoreError::UnexpectedPdu { .. }));
     }
 
@@ -439,7 +468,9 @@ mod tests {
         let mut h = Handshake::new(cfg());
         h.begin().unwrap();
         let e = h
-            .advance_with(&SrvPdu::X224Cc { neg: Some(NegPdu::Failure { code: 0x301 }) })
+            .advance_with(&SrvPdu::X224Cc {
+                neg: Some(NegPdu::Failure { code: 0x301 }),
+            })
             .unwrap_err();
         assert!(matches!(e, CoreError::NegotiationFailure { code: 0x301 }));
         assert_eq!(h.stage(), Stage::Failed);
@@ -458,7 +489,9 @@ mod tests {
         // 6 个通道（1 用户 + 1 IO + 4 静态），最后一个之后要发 Client Info。
         let mut last = Vec::new();
         for i in 0..6 {
-            last = h.advance_with(&SrvPdu::JoinConfirm { channel: 1003 + i }).unwrap();
+            last = h
+                .advance_with(&SrvPdu::JoinConfirm { channel: 1003 + i })
+                .unwrap();
         }
         assert!(matches!(last[0], CliPdu::ClientInfo { .. }));
         assert_eq!(h.stage(), Stage::ClientInfoSent);
@@ -469,9 +502,11 @@ mod tests {
         let mut h = Handshake::new(cfg());
         h.begin().unwrap();
         h.advance_with(&SrvPdu::X224Cc { neg: None }).unwrap();
-        h.advance_with(&SrvPdu::AttachUserConfirm { user_id: 1002 }).unwrap();
+        h.advance_with(&SrvPdu::AttachUserConfirm { user_id: 1002 })
+            .unwrap();
         for i in 0..6 {
-            h.advance_with(&SrvPdu::JoinConfirm { channel: 1003 + i }).unwrap();
+            h.advance_with(&SrvPdu::JoinConfirm { channel: 1003 + i })
+                .unwrap();
         }
         let mut cap = Vec::new();
         let mut w = crate::wire::ByteWriter::new();
@@ -507,8 +542,13 @@ mod tests {
         assert_eq!(h.params().share_id, 7);
         assert_eq!(h.params().desktop_w, 1024);
 
-        h.advance_with(&SrvPdu::Synchronize { target_user: 0 }).unwrap();
-        h.advance_with(&SrvPdu::Control { target_user: 0, action: 4 }).unwrap();
+        h.advance_with(&SrvPdu::Synchronize { target_user: 0 })
+            .unwrap();
+        h.advance_with(&SrvPdu::Control {
+            target_user: 0,
+            action: 4,
+        })
+        .unwrap();
         assert!(h.is_complete());
         assert_eq!(h.stage(), Stage::Ready);
     }

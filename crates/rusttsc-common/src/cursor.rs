@@ -274,7 +274,9 @@ mod tests {
 
     #[test]
     fn read_round_trip() {
-        let data = [1u8, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b];
+        let data = [
+            1u8, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b,
+        ];
         let mut c = ReadCursor::new(&data);
         assert_eq!(c.u8().unwrap(), 1);
         assert_eq!(c.u16_le().unwrap(), 0x0302);
@@ -290,7 +292,14 @@ mod tests {
         let mut c = ReadCursor::new(&data);
         c.u8().unwrap();
         let e = c.u32_le().unwrap_err();
-        assert!(matches!(e, CommonError::Truncated { need: 4, have: 2, offset: 1 }));
+        assert!(matches!(
+            e,
+            CommonError::Truncated {
+                need: 4,
+                have: 2,
+                offset: 1
+            }
+        ));
     }
 
     #[test]

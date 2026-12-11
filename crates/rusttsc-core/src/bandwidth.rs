@@ -149,7 +149,9 @@ impl NetMeasurement {
             };
             return Ok(());
         }
-        Err(CoreError::Wire(format!("autodetect response {response:#x}")))
+        Err(CoreError::Wire(format!(
+            "autodetect response {response:#x}"
+        )))
     }
 
     /// 按实际收发字节估算带宽。
@@ -185,7 +187,12 @@ impl Default for BandwidthProbe {
 impl BandwidthProbe {
     /// budget 为最多发几个探针，超过就放弃并用本地测量。
     pub fn new(budget: u32) -> Self {
-        Self { pending: Vec::new(), seq: 1, budget: budget.max(1), m: NetMeasurement::new() }
+        Self {
+            pending: Vec::new(),
+            seq: 1,
+            budget: budget.max(1),
+            m: NetMeasurement::new(),
+        }
     }
 
     /// 取测量结果。
@@ -206,7 +213,10 @@ impl BandwidthProbe {
         let seq = self.seq;
         self.seq += 1;
         self.pending.push(seq);
-        Some(CliPdu::AutoDetectRsp { sequence: seq, response: detect_rsp::NONE })
+        Some(CliPdu::AutoDetectRsp {
+            sequence: seq,
+            response: detect_rsp::NONE,
+        })
     }
 
     /// 处理从服务端回来的探测结果。
@@ -225,11 +235,20 @@ impl BandwidthProbe {
     /// 没有测量数据时回 NONE（服务端会按默认档位处理）。
     pub fn on_server_pdu(&mut self, pdu: &SrvPdu) -> CoreResult<Option<CliPdu>> {
         match pdu {
-            SrvPdu::AutoDetectReq { sequence, request_type } => {
+            SrvPdu::AutoDetectReq {
+                sequence,
+                request_type,
+            } => {
                 let response = self.response_for(*request_type);
-                Ok(Some(CliPdu::AutoDetectRsp { sequence: *sequence, response }))
+                Ok(Some(CliPdu::AutoDetectRsp {
+                    sequence: *sequence,
+                    response,
+                }))
             }
-            SrvPdu::AutoDetectRsp { sequence: _, response } => {
+            SrvPdu::AutoDetectRsp {
+                sequence: _,
+                response,
+            } => {
                 self.on_response(*response)?;
                 Ok(None)
             }
@@ -541,7 +560,7 @@ impl TierPolicy {
             ExperienceTier::Satellite
         } else if m.rtt_ms >= detect_rsp::RTT_MID_MS {
             ExperienceTier::BroadbandHighLatency
-        } else if m.rtt_ms > 0.0 && m.rtt_ms >= detect_rsp::RTT_LOW_MS {
+        } else if m.rtt_ms >= detect_rsp::RTT_LOW_MS {
             ExperienceTier::Wan
         } else {
             ExperienceTier::Lan
@@ -681,8 +700,14 @@ mod tests {
         ] {
             assert_eq!(ExperienceTier::from_connection_type(t.connection_type()), t);
         }
-        assert_eq!(ExperienceTier::from_connection_type(0), ExperienceTier::Auto);
-        assert_eq!(ExperienceTier::from_connection_type(99), ExperienceTier::Auto);
+        assert_eq!(
+            ExperienceTier::from_connection_type(0),
+            ExperienceTier::Auto
+        );
+        assert_eq!(
+            ExperienceTier::from_connection_type(99),
+            ExperienceTier::Auto
+        );
     }
 
     #[test]
@@ -752,8 +777,15 @@ mod tests {
 
     #[test]
     fn tier_names_are_lowercase_ascii() {
-        for t in [ExperienceTier::Modem, ExperienceTier::Auto, ExperienceTier::Lan] {
-            assert!(t.name().chars().all(|c| c.is_ascii_lowercase() || c == '-' || c.is_ascii_digit()));
+        for t in [
+            ExperienceTier::Modem,
+            ExperienceTier::Auto,
+            ExperienceTier::Lan,
+        ] {
+            assert!(t
+                .name()
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c == '-' || c.is_ascii_digit()));
         }
     }
 }

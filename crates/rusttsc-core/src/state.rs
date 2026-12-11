@@ -270,7 +270,11 @@ impl Session {
     /// 时钟推进，用于超时判定。
     pub fn tick(&mut self, now_ms: u64) -> CoreResult<Vec<SessionEvent>> {
         self.now_ms = now_ms;
-        let limit = if self.stage.is_ready() { SETUP_TIMEOUT_MS } else { STAGE_TIMEOUT_MS };
+        let limit = if self.stage.is_ready() {
+            SETUP_TIMEOUT_MS
+        } else {
+            STAGE_TIMEOUT_MS
+        };
         let elapsed = self.now_ms.saturating_sub(self.stage_since_ms);
         if !self.stage.is_terminal() && self.stage != Stage::Idle && elapsed > limit {
             self.stage = Stage::Failed;
@@ -296,7 +300,10 @@ impl Session {
     ///
     /// `buf` 里可以包含半个 PDU 或若干个 PDU，函数会尽量消费；
     /// 未消费的字节留在 `buf` 里等下次投喂。
-    pub fn on_bytes(&mut self, buf: &mut Vec<u8>) -> CoreResult<(Vec<SessionAction>, Vec<SessionEvent>)> {
+    pub fn on_bytes(
+        &mut self,
+        buf: &mut Vec<u8>,
+    ) -> CoreResult<(Vec<SessionAction>, Vec<SessionEvent>)> {
         let mut actions = Vec::new();
         let mut events = Vec::new();
         self.bytes_in += buf.len() as u64;
@@ -348,8 +355,8 @@ impl Session {
                     self.security.encryption_method = sec.encryption_method;
                     self.security.server_cert_len = sec.server_cert_len;
                 }
-                self.security.send_security_exchange = self.security.proto.is_standard()
-                    && self.security.encryption_level > 0;
+                self.security.send_security_exchange =
+                    self.security.proto.is_standard() && self.security.encryption_level > 0;
                 // 服务端网络数据给出静态通道的通道号。
                 for (i, ch) in self.cfg.channels.iter().enumerate() {
                     let mcs = if i < user_data.net.channels.len() {
@@ -397,11 +404,23 @@ impl Session {
                     self.after_channels_joined(actions, events)?;
                 }
             }
-            SrvPdu::LicenseError { error, state_transition, blob: _ } => {
-                events.push(SessionEvent::LicenseError { error, state_transition });
+            SrvPdu::LicenseError {
+                error,
+                state_transition,
+                blob: _,
+            } => {
+                events.push(SessionEvent::LicenseError {
+                    error,
+                    state_transition,
+                });
                 self.enter(Stage::LicensingDone, events);
             }
-            SrvPdu::DemandActive { share_id, caps, source_descriptor: _, session_id: _ } => {
+            SrvPdu::DemandActive {
+                share_id,
+                caps,
+                source_descriptor: _,
+                session_id: _,
+            } => {
                 self.enter(Stage::DemandActiveReceived, events);
                 self.share_id = share_id;
                 self.params = parse_server_caps(&caps)?;
@@ -412,7 +431,9 @@ impl Session {
                 self.enter(Stage::ConfirmActiveSent, events);
                 // Deactivate All 用同一类型的 PDU 表达，服务端不回执。
                 self.enter(Stage::Deactivated, events);
-                let pdu = CliPdu::Synchronize { target_user: self.user_channel as u32 };
+                let pdu = CliPdu::Synchronize {
+                    target_user: self.user_channel as u32,
+                };
                 self.send(pdu, actions)?;
                 self.enter(Stage::Synchronized, events);
             }
@@ -429,7 +450,10 @@ impl Session {
                     };
                     self.send(pdu, actions)?;
                     self.enter(Stage::ControlRequested, events);
-                    let pdu = CliPdu::FontList { sequence: 0, fonts: Vec::new() };
+                    let pdu = CliPdu::FontList {
+                        sequence: 0,
+                        fonts: Vec::new(),
+                    };
                     self.send(pdu, actions)?;
                     self.enter(Stage::FontListSent, events);
                     self.enter(Stage::Ready, events);
@@ -442,11 +466,20 @@ impl Session {
                     self.enter(Stage::Ready, events);
                 }
             }
-            SrvPdu::AutoDetectReq { sequence, request_type } => {
-                events.push(SessionEvent::AutoDetect { sequence, request_type });
+            SrvPdu::AutoDetectReq {
+                sequence,
+                request_type,
+            } => {
+                events.push(SessionEvent::AutoDetect {
+                    sequence,
+                    request_type,
+                });
             }
             SrvPdu::AutoDetectRsp { sequence, response } => {
-                events.push(SessionEvent::AutoDetect { sequence, request_type: response });
+                events.push(SessionEvent::AutoDetect {
+                    sequence,
+                    request_type: response,
+                });
             }
             SrvPdu::FastPath { flags, data } => {
                 events.push(SessionEvent::FastPath { flags, data });
@@ -482,9 +515,8 @@ impl Session {
     /// 应用协商结果。
     fn apply_negotiated(&mut self, selected: u32) -> CoreResult<()> {
         use crate::wire_types::SecurityProtocol;
-        let proto = SecurityProtocol::from_flag(selected).ok_or_else(|| {
-            CoreError::Wire(format!("unknown selected protocol {selected:#x}"))
-        })?;
+        let proto = SecurityProtocol::from_flag(selected)
+            .ok_or_else(|| CoreError::Wire(format!("unknown selected protocol {selected:#x}")))?;
         self.security.proto = proto;
         Ok(())
     }
@@ -645,7 +677,10 @@ mod tests {
     fn start_twice_is_bad_transition() {
         let mut s = session();
         s.start(None).unwrap();
-        assert!(matches!(s.start(None), Err(CoreError::BadTransition { .. })));
+        assert!(matches!(
+            s.start(None),
+            Err(CoreError::BadTransition { .. })
+        ));
     }
 
     #[test]
@@ -668,7 +703,22 @@ mod tests {
 
     #[test]
     fn take_frame_splits_two_pdus() {
-        let mut b = vec![TPKT_VERSION, 0, 7, 0, 0x02, 0xF0, 0x80, TPKT_VERSION, 0, 7, 0, 0x02, 0xF0, 0x80];
+        let mut b = vec![
+            TPKT_VERSION,
+            0,
+            7,
+            0,
+            0x02,
+            0xF0,
+            0x80,
+            TPKT_VERSION,
+            0,
+            7,
+            0,
+            0x02,
+            0xF0,
+            0x80,
+        ];
         let f1 = take_frame(&mut b).unwrap().expect("f1");
         let f2 = take_frame(&mut b).unwrap().expect("f2");
         assert_eq!(f1.len(), 7);
@@ -786,6 +836,9 @@ mod tests {
         let mut s = session();
         // 手工把通道注册成服务端给出的号。
         s.router_mut().register_static("rdpdr", 1004);
-        assert_eq!(s.router().id_of("rdpdr"), Some(crate::channel::ChannelId::Static(1004)));
+        assert_eq!(
+            s.router().id_of("rdpdr"),
+            Some(crate::channel::ChannelId::Static(1004))
+        );
     }
 }

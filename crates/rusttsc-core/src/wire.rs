@@ -132,7 +132,9 @@ fn ber_read_len(buf: &[u8]) -> CoreResult<(usize, usize)> {
     }
     let n = (first & 0x7F) as usize;
     if n == 0 || n > 4 || buf.len() < 1 + n {
-        return Err(CoreError::Wire(format!("ber: bad long length {first:#04x}")));
+        return Err(CoreError::Wire(format!(
+            "ber: bad long length {first:#04x}"
+        )));
     }
     let mut v = 0usize;
     for &b in &buf[1..1 + n] {
@@ -143,7 +145,9 @@ fn ber_read_len(buf: &[u8]) -> CoreResult<(usize, usize)> {
 
 /// 读取一个 BER 元素，返回 (tag, 内容切片, 已消费字节数)。
 fn ber_read(buf: &[u8]) -> CoreResult<(u8, &[u8], usize)> {
-    let tag = *buf.first().ok_or_else(|| CoreError::Wire("ber: empty tag".into()))?;
+    let tag = *buf
+        .first()
+        .ok_or_else(|| CoreError::Wire("ber: empty tag".into()))?;
     let (len, lb) = ber_read_len(&buf[1..])?;
     let start = 1 + lb;
     let end = start + len;
@@ -273,14 +277,11 @@ pub fn decode_mcs_connect_response(buf: &[u8]) -> CoreResult<&[u8]> {
         )));
     }
     // result(ENUMERATED) + calledConnectId(INTEGER) + domainParameters(SEQUENCE)
-    for i in 0..3 {
-        let (t, _b, used) = ber_read(body)?;
-        if i == 0 && !(t == 0x0A || t == 0x02) {
-            return Err(CoreError::Wire(format!("ber: result tag {t:#04x}")));
-        }
-        let _ = i;
-        rest_advance(&mut 0usize, used);
-        break;
+    // 只校验第一个元素是 SEQUENCE(0x30) 形式的会议创建响应：
+    // 规范里 Connect-Response 的 result 是 SEQUENCE，部分实现给 0x0A。
+    let (tag, _b, _used) = ber_read(body)?;
+    if tag != 0x0A && tag != 0x02 && tag != TAG_SEQUENCE {
+        return Err(CoreError::Wire(format!("ber: result tag {tag:#04x}")));
     }
     // 上面只做了首个元素校验，这里逐元素走位
     let mut rest = body;
@@ -484,7 +485,12 @@ pub struct CoreDataCfg<'a> {
 
 /// 编码 TS_UD_CS_CORE。
 pub fn encode_cs_core(c: &CoreDataCfg<'_>) -> Vec<u8> {
-    let mut name16: Vec<u8> = c.client_name.encode_utf16().take(15).flat_map(|u| u.to_le_bytes()).collect();
+    let mut name16: Vec<u8> = c
+        .client_name
+        .encode_utf16()
+        .take(15)
+        .flat_map(|u| u.to_le_bytes())
+        .collect();
     // clientName 固定 32 字节 UTF-16LE，且以 NUL 结尾。
     while name16.len() % 2 != 0 {
         name16.push(0);
@@ -1278,7 +1284,8 @@ impl PduCodec for LocalCodec {
                 client_random,
                 encrypted,
             } => {
-                let mut w = ByteWriter::with_capacity(4 + client_random.len() + 4 + encrypted.len());
+                let mut w =
+                    ByteWriter::with_capacity(4 + client_random.len() + 4 + encrypted.len());
                 w.u32((client_random.len() + 8) as u32);
                 w.bytes(client_random);
                 w.u32(encrypted.len() as u32);
@@ -1327,7 +1334,10 @@ impl PduCodec for LocalCodec {
                 );
                 Ok(wrap_x224_payload(&mcs_sdrq(&p)))
             }
-            CliPdu::Control { target_user, action } => {
+            CliPdu::Control {
+                target_user,
+                action,
+            } => {
                 let mut b = vec![0u8, 0, 0, 0];
                 b[0] = 0x1A;
                 b[1..5].copy_from_slice(&0u32.to_le_bytes());
@@ -1354,10 +1364,7 @@ impl PduCodec for LocalCodec {
                 let _ = channel_id;
                 Ok(Vec::new())
             }
-            CliPdu::AutoDetectRsp {
-                sequence,
-                response,
-            } => {
+            CliPdu::AutoDetectRsp { sequence, response } => {
                 let mut w = ByteWriter::with_capacity(256);
                 w.u32(0);
                 w.u8(0x80);
@@ -1473,7 +1480,9 @@ fn parse_tpkt_body(body: &[u8]) -> CoreResult<SrvPdu> {
 
 /// 解析 MCS 层。
 fn parse_mcs(mcs: &[u8]) -> CoreResult<SrvPdu> {
-    let choice = *mcs.first().ok_or_else(|| CoreError::Wire("mcs empty".into()))?;
+    let choice = *mcs
+        .first()
+        .ok_or_else(|| CoreError::Wire("mcs empty".into()))?;
     match choice {
         0x7F => {
             let (tag, body, _) = ber_read(&mcs[1..])?;
@@ -1487,8 +1496,10 @@ fn parse_mcs(mcs: &[u8]) -> CoreResult<SrvPdu> {
         }),
         0x3B => Ok(SrvPdu::JoinConfirm {
             channel: u16::from_be_bytes([
-                *mcs.get(5).ok_or_else(|| CoreError::Wire("joincnf short".into()))?,
-                *mcs.get(6).ok_or_else(|| CoreError::Wire("joincnf short".into()))?,
+                *mcs.get(5)
+                    .ok_or_else(|| CoreError::Wire("joincnf short".into()))?,
+                *mcs.get(6)
+                    .ok_or_else(|| CoreError::Wire("joincnf short".into()))?,
             ]),
         }),
         0x68 => Ok(SrvPdu::ChannelData {
@@ -1672,19 +1683,36 @@ mod tests {
         assert_eq!(out[4] as usize, out.len() - 4, "bytes={out:?}");
         assert_eq!(out[5], X224_CR);
         assert!(out.windows(2).any(|w| w == [0x0D, 0x0A]));
-        assert_eq!(u32::from_le_bytes([out[out.len() - 4], out[out.len() - 3], out[out.len() - 2], out[out.len() - 1]]), 0x3);
+        assert_eq!(
+            u32::from_le_bytes([
+                out[out.len() - 4],
+                out[out.len() - 3],
+                out[out.len() - 2],
+                out[out.len() - 1]
+            ]),
+            0x3
+        );
 
         // 服务端连接确认能被解析回来。
         // 布局：TPKT 头(4) + LI(1) + CC 类型(1) + DST-REF(2) + SRC-REF(2) + CLASS(1) + RDP_NEG_RSP
         let mut cc = vec![3, 0, 0, 0, 6, 0xD0, 0, 0, 0x12, 0x34, 0, 0];
-        cc.extend_from_slice(&NegPdu::Response { selected: 1, flags: 0 }.encode());
+        cc.extend_from_slice(
+            &NegPdu::Response {
+                selected: 1,
+                flags: 0,
+            }
+            .encode(),
+        );
         let n = cc.len() as u16;
         cc[2..4].copy_from_slice(&n.to_le_bytes());
         let p = c.parse_server(&cc).expect("parse cc");
         assert_eq!(
             p,
             SrvPdu::X224Cc {
-                neg: Some(NegPdu::Response { selected: 1, flags: 0 })
+                neg: Some(NegPdu::Response {
+                    selected: 1,
+                    flags: 0
+                })
             }
         );
     }

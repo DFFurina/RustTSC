@@ -426,9 +426,7 @@ impl RdpFile {
             for line in self.lines.iter().filter(|l| l.key == Some(*key)) {
                 out.push_str(&format!(
                     "{}:{}:{}\r\n",
-                    line.raw_key,
-                    line.type_char,
-                    line.raw_value
+                    line.raw_key, line.type_char, line.raw_value
                 ));
             }
         }
@@ -542,16 +540,18 @@ pub fn to_settings(file: &RdpFile) -> SessionSettings {
     s.connect.alternate_full_address = file.get_str(RdpKey::AlternateFullAddress);
     s.connect.load_balance_info = file.get_str(RdpKey::LoadBalanceInfo);
     s.connect.pcb = file.get_str(RdpKey::Pcb);
-    s.connect.administrative_session =
-        file.get_bool(RdpKey::AdministrativeSession).unwrap_or(false);
+    s.connect.administrative_session = file
+        .get_bool(RdpKey::AdministrativeSession)
+        .unwrap_or(false);
     if let Some(v) = file.get_int(RdpKey::GatewayUsageMethod) {
         s.connect.gateway_usage_method = v;
     }
     if let Some(v) = file.get_int(RdpKey::GatewayCredentialsSource) {
         s.connect.gateway_credentials_source = v;
     }
-    s.connect.gateway_require_pre_auth =
-        file.get_bool(RdpKey::RequirePreAuthentication).unwrap_or(false);
+    s.connect.gateway_require_pre_auth = file
+        .get_bool(RdpKey::RequirePreAuthentication)
+        .unwrap_or(false);
 
     // Gateway 地址：`gatewayhostname` → connect；`pre-authentication server address` 单独放
     s.connect.gateway_pre_auth_server = file.get_str(RdpKey::PreAuthenticationServerAddress);
@@ -638,20 +638,25 @@ pub fn to_settings(file: &RdpFile) -> SessionSettings {
     s.experience.bpp = s.display.bpp;
 
     // ---- 重定向 ----
-    s.redirection.clipboard.enabled =
-        file.get_bool(RdpKey::RedirectClipboard).unwrap_or(default.redirection.clipboard.enabled);
-    s.redirection.printer.enabled =
-        file.get_bool(RdpKey::RedirectPrinters).unwrap_or(default.redirection.printer.enabled);
-    s.redirection.smartcard.enabled =
-        file.get_bool(RdpKey::RedirectSmartCards).unwrap_or(default.redirection.smartcard.enabled);
-    s.redirection.com.enabled =
-        file.get_bool(RdpKey::RedirectComPorts).unwrap_or(default.redirection.com.enabled);
-    s.redirection.pos.enabled =
-        file.get_bool(RdpKey::RedirectPosDevices).unwrap_or(default.redirection.pos.enabled);
-    s.redirection.directx.enabled =
-        file.get_bool(RdpKey::RedirectDirectX).unwrap_or(default.redirection.directx.enabled);
-    s.redirection.audio_capture.enabled =
-        file.get_bool(RdpKey::AudioCaptureMode).unwrap_or(false);
+    s.redirection.clipboard.enabled = file
+        .get_bool(RdpKey::RedirectClipboard)
+        .unwrap_or(default.redirection.clipboard.enabled);
+    s.redirection.printer.enabled = file
+        .get_bool(RdpKey::RedirectPrinters)
+        .unwrap_or(default.redirection.printer.enabled);
+    s.redirection.smartcard.enabled = file
+        .get_bool(RdpKey::RedirectSmartCards)
+        .unwrap_or(default.redirection.smartcard.enabled);
+    s.redirection.com.enabled = file
+        .get_bool(RdpKey::RedirectComPorts)
+        .unwrap_or(default.redirection.com.enabled);
+    s.redirection.pos.enabled = file
+        .get_bool(RdpKey::RedirectPosDevices)
+        .unwrap_or(default.redirection.pos.enabled);
+    s.redirection.directx.enabled = file
+        .get_bool(RdpKey::RedirectDirectX)
+        .unwrap_or(default.redirection.directx.enabled);
+    s.redirection.audio_capture.enabled = file.get_bool(RdpKey::AudioCaptureMode).unwrap_or(false);
     s.redirection.location.enabled = file.get_bool(RdpKey::RedirectLocation).unwrap_or(false);
     s.redirection.webauthn.enabled = file.get_bool(RdpKey::RedirectWebAuthn).unwrap_or(false);
 
@@ -711,7 +716,9 @@ pub fn to_settings(file: &RdpFile) -> SessionSettings {
     }
 
     // ---- RemoteApp ----
-    s.remote_app.enabled = file.get_bool(RdpKey::RemoteApplicationMode).unwrap_or(false);
+    s.remote_app.enabled = file
+        .get_bool(RdpKey::RemoteApplicationMode)
+        .unwrap_or(false);
     s.remote_app.program = file.get_str(RdpKey::RemoteApplicationProgram);
     s.remote_app.name = file.get_str(RdpKey::RemoteApplicationName);
     s.remote_app.cmdline = file.get_str(RdpKey::RemoteApplicationCmdLine);
@@ -721,8 +728,9 @@ pub fn to_settings(file: &RdpFile) -> SessionSettings {
     s.remote_app.guid = file.get_str(RdpKey::RemoteApplicationGuid);
     s.remote_app.alternate_shell = file.get_str(RdpKey::AlternateShell);
     s.remote_app.shell_working_dir = file.get_str(RdpKey::ShellWorkingDirectory);
-    s.remote_app.disable_caps_check =
-        file.get_bool(RdpKey::DisableRemoteAppCapsCheck).unwrap_or(false);
+    s.remote_app.disable_caps_check = file
+        .get_bool(RdpKey::DisableRemoteAppCapsCheck)
+        .unwrap_or(false);
     // 这两个键在不同实现里类型不一致：文档写 i，实测参考实现写 s，统一按内容解析
     s.remote_app.expand_cmdline_remote = file
         .get(RdpKey::RemoteApplicationExpandCmdLine)
@@ -802,16 +810,28 @@ pub fn from_settings(s: &SessionSettings) -> RdpFile {
     f.set(RdpKey::SessionBpp, RdpValue::Int(d.bpp as i32));
     f.set(RdpKey::UseMultimon, RdpValue::Int(d.use_multimon as i32));
     if !d.monitors.is_empty() {
-        f.set(RdpKey::SelectedMonitors, RdpValue::Str(d.monitors.join(",")));
+        f.set(
+            RdpKey::SelectedMonitors,
+            RdpValue::Str(d.monitors.join(",")),
+        );
     }
     f.set(
         RdpKey::DynamicResolution,
         RdpValue::Int(d.dynamic_resolution as i32),
     );
-    f.set(RdpKey::DesktopScaleFactor, RdpValue::Int(d.dpi_scale as i32));
+    f.set(
+        RdpKey::DesktopScaleFactor,
+        RdpValue::Int(d.dpi_scale as i32),
+    );
 
-    f.set(RdpKey::ConnectionType, RdpValue::Int(s.connection_type.as_i32()));
-    f.set(RdpKey::NetworkAutodetect, RdpValue::Int(s.network_autodetect as i32));
+    f.set(
+        RdpKey::ConnectionType,
+        RdpValue::Int(s.connection_type.as_i32()),
+    );
+    f.set(
+        RdpKey::NetworkAutodetect,
+        RdpValue::Int(s.network_autodetect as i32),
+    );
     f.set(
         RdpKey::BandwidthAutodetect,
         RdpValue::Int(s.bandwidth_autodetect as i32),
@@ -834,7 +854,10 @@ pub fn from_settings(s: &SessionSettings) -> RdpFile {
         RdpKey::DisableFullWindowDrag,
         RdpValue::Int(!e.full_window_drag as i32),
     );
-    f.set(RdpKey::DisableMenuAnims, RdpValue::Int(!e.menu_anims as i32));
+    f.set(
+        RdpKey::DisableMenuAnims,
+        RdpValue::Int(!e.menu_anims as i32),
+    );
     f.set(RdpKey::DisableThemes, RdpValue::Int(!e.themes as i32));
     f.set(
         RdpKey::DisableCursorSetting,
@@ -842,15 +865,42 @@ pub fn from_settings(s: &SessionSettings) -> RdpFile {
     );
 
     let r = &s.redirection;
-    f.set(RdpKey::RedirectClipboard, RdpValue::Int(r.clipboard.enabled as i32));
-    f.set(RdpKey::RedirectPrinters, RdpValue::Int(r.printer.enabled as i32));
-    f.set(RdpKey::RedirectSmartCards, RdpValue::Int(r.smartcard.enabled as i32));
-    f.set(RdpKey::RedirectComPorts, RdpValue::Int(r.com.enabled as i32));
-    f.set(RdpKey::RedirectPosDevices, RdpValue::Int(r.pos.enabled as i32));
-    f.set(RdpKey::RedirectDirectX, RdpValue::Int(r.directx.enabled as i32));
-    f.set(RdpKey::AudioCaptureMode, RdpValue::Int(r.audio_capture.enabled as i32));
-    f.set(RdpKey::RedirectLocation, RdpValue::Int(r.location.enabled as i32));
-    f.set(RdpKey::RedirectWebAuthn, RdpValue::Int(r.webauthn.enabled as i32));
+    f.set(
+        RdpKey::RedirectClipboard,
+        RdpValue::Int(r.clipboard.enabled as i32),
+    );
+    f.set(
+        RdpKey::RedirectPrinters,
+        RdpValue::Int(r.printer.enabled as i32),
+    );
+    f.set(
+        RdpKey::RedirectSmartCards,
+        RdpValue::Int(r.smartcard.enabled as i32),
+    );
+    f.set(
+        RdpKey::RedirectComPorts,
+        RdpValue::Int(r.com.enabled as i32),
+    );
+    f.set(
+        RdpKey::RedirectPosDevices,
+        RdpValue::Int(r.pos.enabled as i32),
+    );
+    f.set(
+        RdpKey::RedirectDirectX,
+        RdpValue::Int(r.directx.enabled as i32),
+    );
+    f.set(
+        RdpKey::AudioCaptureMode,
+        RdpValue::Int(r.audio_capture.enabled as i32),
+    );
+    f.set(
+        RdpKey::RedirectLocation,
+        RdpValue::Int(r.location.enabled as i32),
+    );
+    f.set(
+        RdpKey::RedirectWebAuthn,
+        RdpValue::Int(r.webauthn.enabled as i32),
+    );
     f.set(
         RdpKey::AudioMode,
         RdpValue::Int(
@@ -864,7 +914,10 @@ pub fn from_settings(s: &SessionSettings) -> RdpFile {
     if let Some(v) = &r.drive.spec {
         f.set(RdpKey::DriveStoreRedirect, RdpValue::Str(v.clone()));
     } else {
-        f.set(RdpKey::RedirectDrives, RdpValue::Int(r.drive.enabled as i32));
+        f.set(
+            RdpKey::RedirectDrives,
+            RdpValue::Int(r.drive.enabled as i32),
+        );
     }
     if let Some(v) = &r.pnp.spec {
         f.set(RdpKey::DeviceStoreRedirect, RdpValue::Str(v.clone()));
@@ -956,7 +1009,14 @@ pub fn from_settings(s: &SessionSettings) -> RdpFile {
         );
         f.set(
             RdpKey::RemoteApplicationExpandWorkingDir,
-            RdpValue::Str(if ra.expand_workingdir_remote { "1" } else { "0" }.to_string()),
+            RdpValue::Str(
+                if ra.expand_workingdir_remote {
+                    "1"
+                } else {
+                    "0"
+                }
+                .to_string(),
+            ),
         );
         if ra.disable_caps_check {
             f.set(RdpKey::DisableRemoteAppCapsCheck, RdpValue::Int(1));
@@ -1082,7 +1142,10 @@ mod tests {
     #[test]
     fn parse_basic_fields() {
         let f = RdpFile::parse_str(sample()).unwrap();
-        assert_eq!(f.get_str(RdpKey::FullAddress).as_deref(), Some("rds.contoso.com"));
+        assert_eq!(
+            f.get_str(RdpKey::FullAddress).as_deref(),
+            Some("rds.contoso.com")
+        );
         assert_eq!(f.get_int(RdpKey::DesktopWidth), Some(1920));
         assert_eq!(f.get_int(RdpKey::SessionBpp), Some(32));
         assert_eq!(f.get_int(RdpKey::ConnectionType), Some(6));
@@ -1098,7 +1161,10 @@ mod tests {
             bytes.extend_from_slice(&u.to_le_bytes());
         }
         let f = RdpFile::parse(&bytes).unwrap();
-        assert_eq!(f.get_str(RdpKey::FullAddress).as_deref(), Some("host.example"));
+        assert_eq!(
+            f.get_str(RdpKey::FullAddress).as_deref(),
+            Some("host.example")
+        );
     }
 
     #[test]
@@ -1106,7 +1172,10 @@ mod tests {
         let mut bytes = vec![0xEF, 0xBB, 0xBF];
         bytes.extend_from_slice(b"full address:s:host.example\r\n");
         let f = RdpFile::parse(&bytes).unwrap();
-        assert_eq!(f.get_str(RdpKey::FullAddress).as_deref(), Some("host.example"));
+        assert_eq!(
+            f.get_str(RdpKey::FullAddress).as_deref(),
+            Some("host.example")
+        );
     }
 
     #[test]
@@ -1155,7 +1224,10 @@ mod tests {
     #[test]
     fn key_name_lookup_is_case_insensitive() {
         assert_eq!(RdpKey::from_name("FULL ADDRESS"), Some(RdpKey::FullAddress));
-        assert_eq!(RdpKey::from_name("Full   Address"), Some(RdpKey::FullAddress));
+        assert_eq!(
+            RdpKey::from_name("Full   Address"),
+            Some(RdpKey::FullAddress)
+        );
         assert_eq!(RdpKey::from_name("nonexistent key"), None);
     }
 
@@ -1169,12 +1241,14 @@ mod tests {
         // 参考实现把这两个键标成 s，文档写 i；两边都要能解析
         let f = RdpFile::parse_str("remoteapplicationexpandcmdline:s:1\r\n").unwrap();
         assert_eq!(
-            f.get(RdpKey::RemoteApplicationExpandCmdLine).and_then(RdpValue::as_bool),
+            f.get(RdpKey::RemoteApplicationExpandCmdLine)
+                .and_then(RdpValue::as_bool),
             Some(true)
         );
         let f2 = RdpFile::parse_str("remoteapplicationexpandcmdline:i:0\r\n").unwrap();
         assert_eq!(
-            f2.get(RdpKey::RemoteApplicationExpandCmdLine).and_then(RdpValue::as_bool),
+            f2.get(RdpKey::RemoteApplicationExpandCmdLine)
+                .and_then(RdpValue::as_bool),
             Some(false)
         );
     }
@@ -1204,9 +1278,13 @@ mod tests {
 
     #[test]
     fn roundtrip_preserves_unknown_keys() {
-        let f = RdpFile::parse_str("full address:s:h\r\nweird key:s:value with spaces\r\n").unwrap();
+        let f =
+            RdpFile::parse_str("full address:s:h\r\nweird key:s:value with spaces\r\n").unwrap();
         let g = RdpFile::parse_str(&f.to_string()).unwrap();
-        assert_eq!(g.extras().get("weird key").map(String::as_str), Some("value with spaces"));
+        assert_eq!(
+            g.extras().get("weird key").map(String::as_str),
+            Some("value with spaces")
+        );
     }
 
     #[test]
@@ -1283,9 +1361,15 @@ mod tests {
         assert_eq!(s.display.width, s2.display.width);
         assert_eq!(s.display.bpp, s2.display.bpp);
         assert_eq!(s.connection_type, s2.connection_type);
-        assert_eq!(s.redirection.clipboard.enabled, s2.redirection.clipboard.enabled);
+        assert_eq!(
+            s.redirection.clipboard.enabled,
+            s2.redirection.clipboard.enabled
+        );
         assert_eq!(s.redirection.drive.spec, s2.redirection.drive.spec);
-        assert_eq!(s.security.authentication_level, s2.security.authentication_level);
+        assert_eq!(
+            s.security.authentication_level,
+            s2.security.authentication_level
+        );
     }
 
     #[test]
@@ -1305,7 +1389,10 @@ mod tests {
         assert_eq!(split_host_port("h:3389"), ("h".into(), Some(3389)));
         assert_eq!(split_host_port("h:99999"), ("h:99999".into(), None));
         assert_eq!(split_host_port("[::1]:3389"), ("::1".into(), Some(3389)));
-        assert_eq!(split_host_port("rds.contoso.com"), ("rds.contoso.com".into(), None));
+        assert_eq!(
+            split_host_port("rds.contoso.com"),
+            ("rds.contoso.com".into(), None)
+        );
     }
 
     #[test]
@@ -1327,7 +1414,10 @@ mod tests {
     fn from_settings_synthesises_alternate_address() {
         let s = SessionSettings::new("h");
         let f = from_settings(&s);
-        assert_eq!(f.get_str(RdpKey::AlternateFullAddress).as_deref(), Some("h"));
+        assert_eq!(
+            f.get_str(RdpKey::AlternateFullAddress).as_deref(),
+            Some("h")
+        );
     }
 
     #[test]
@@ -1342,7 +1432,10 @@ mod tests {
             f.get_str(RdpKey::RemoteApplicationProgram).as_deref(),
             Some("||notepad")
         );
-        assert_eq!(f.get_str(RdpKey::RemoteApplicationName).as_deref(), Some("Notepad"));
+        assert_eq!(
+            f.get_str(RdpKey::RemoteApplicationName).as_deref(),
+            Some("Notepad")
+        );
     }
 
     #[test]

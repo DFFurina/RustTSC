@@ -1,1 +1,3 @@
-﻿fn main() { println!("rusttsc stub"); }
+fn main() {
+    println!("rusttsc stub");
+}

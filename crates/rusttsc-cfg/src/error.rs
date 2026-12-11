@@ -112,7 +112,9 @@ impl fmt::Display for SignError {
             }
             SignError::NoSignScopeField => write!(f, "SignScope field not found in store"),
             SignError::EmptySignScope => write!(f, "Empty signscope field"),
-            SignError::ScopeFieldMissing(k) => write!(f, "Field in SignScope not found in store: {k}"),
+            SignError::ScopeFieldMissing(k) => {
+                write!(f, "Field in SignScope not found in store: {k}")
+            }
             SignError::ScopeMismatch => {
                 write!(f, "Settings in signscope and file do not match up")
             }

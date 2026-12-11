@@ -43,10 +43,7 @@ pub enum CryptoError {
 
     /// 密钥流已经到达需要更新的包数上限。
     #[error("RC4 key stream for {what} exhausted after {packets} packets")]
-    KeyStreamExhausted {
-        what: &'static str,
-        packets: u32,
-    },
+    KeyStreamExhausted { what: &'static str, packets: u32 },
 
     /// DER 编解码失败。
     #[error("DER {what} failed: {detail}")]
@@ -61,17 +58,11 @@ pub enum CryptoError {
 
     /// 证书指纹存储读写失败。
     #[error("fingerprint store {op} failed: {detail}")]
-    FingerprintStore {
-        op: &'static str,
-        detail: String,
-    },
+    FingerprintStore { op: &'static str, detail: String },
 
     /// 凭据或安全协议层错误。
     #[error("{what} error: {detail}")]
-    Protocol {
-        what: &'static str,
-        detail: String,
-    },
+    Protocol { what: &'static str, detail: String },
 
     /// 对端发来的协商结果不受支持。
     #[error("unsupported negotiation result: {detail}")]
@@ -124,7 +115,10 @@ pub enum CertError {
 
     /// 通配符位置不合法。
     #[error("invalid wildcard pattern {pattern}: {reason}")]
-    BadWildcard { pattern: String, reason: &'static str },
+    BadWildcard {
+        pattern: String,
+        reason: &'static str,
+    },
 
     /// Strict 模式下遇到未知自签证书，且没有指纹记录。
     #[error("unknown self-signed certificate (fingerprint {fingerprint})")]

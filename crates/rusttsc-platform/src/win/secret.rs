@@ -23,7 +23,7 @@ mod dpapi {
 
     use windows_sys::Win32::Foundation::LocalFree;
     use windows_sys::Win32::Security::Cryptography::{
-        CryptProtectData, CryptUnprotectData, CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN,
+        CryptProtectData, CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
     };
 
     use crate::secret::SecureStore;
@@ -157,7 +157,8 @@ mod dpapi {
             return Err(PlatformError::Refused("CryptProtectData"));
         }
         // SAFETY: outb.pbData 由系统分配，长度 outb.cbData。
-        let copy = unsafe { std::slice::from_raw_parts(outb.pbData, outb.cbData as usize) }.to_vec();
+        let copy =
+            unsafe { std::slice::from_raw_parts(outb.pbData, outb.cbData as usize) }.to_vec();
         // SAFETY: 释放系统分配的缓冲。
         unsafe { LocalFree(outb.pbData as *mut std::ffi::c_void) };
         Ok(copy)
@@ -186,7 +187,8 @@ mod dpapi {
             return Err(PlatformError::Refused("CryptUnprotectData"));
         }
         // SAFETY: outb.pbData 由系统分配，长度 outb.cbData。
-        let copy = unsafe { std::slice::from_raw_parts(outb.pbData, outb.cbData as usize) }.to_vec();
+        let copy =
+            unsafe { std::slice::from_raw_parts(outb.pbData, outb.cbData as usize) }.to_vec();
         // SAFETY: 释放系统分配的缓冲。
         unsafe { LocalFree(outb.pbData as *mut std::ffi::c_void) };
         Ok(copy)

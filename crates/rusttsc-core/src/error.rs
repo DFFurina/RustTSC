@@ -8,10 +8,16 @@ pub enum CoreError {
     Wire(String),
     /// 收到的 PDU 类型当前状态不接受。
     #[error("unexpected pdu {got} while in {state}")]
-    UnexpectedPdu { state: &'static str, got: &'static str },
+    UnexpectedPdu {
+        state: &'static str,
+        got: &'static str,
+    },
     /// 状态跳转不合法。
     #[error("invalid transition: {from} -> {to}")]
-    BadTransition { from: &'static str, to: &'static str },
+    BadTransition {
+        from: &'static str,
+        to: &'static str,
+    },
     /// 某一阶段等待输入超时。
     #[error("stage {stage} timed out after {elapsed_ms} ms (limit {limit_ms} ms)")]
     Timeout {

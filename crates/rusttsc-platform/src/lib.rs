@@ -24,14 +24,14 @@ mod unix;
 #[cfg(not(any(windows, unix)))]
 mod other;
 
-#[cfg(windows)]
-use win as plat;
 #[cfg(target_os = "android")]
 use android as plat;
-#[cfg(all(unix, not(target_os = "android")))]
-use unix as plat;
 #[cfg(not(any(windows, unix)))]
 use other as plat;
+#[cfg(all(unix, not(target_os = "android")))]
+use unix as plat;
+#[cfg(windows)]
+use win as plat;
 
 pub use err::PlatformError;
 

@@ -168,10 +168,13 @@ impl<'a> Writer<'a> {
 
     /// 写入一段字节。
     pub fn put(&mut self, b: &[u8]) -> Result<()> {
-        let end = self.pos.checked_add(b.len()).ok_or(PduError::OutputTooSmall {
-            need: b.len(),
-            have: self.remaining(),
-        })?;
+        let end = self
+            .pos
+            .checked_add(b.len())
+            .ok_or(PduError::OutputTooSmall {
+                need: b.len(),
+                have: self.remaining(),
+            })?;
         if end > self.buf.len() {
             return Err(PduError::OutputTooSmall {
                 need: b.len(),

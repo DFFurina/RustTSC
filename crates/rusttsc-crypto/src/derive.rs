@@ -210,7 +210,9 @@ impl SessionKeys {
         enc128.expose_mut().copy_from_slice(&final_hash(third, raw));
 
         let mut dec128 = Key16::zeroed();
-        dec128.expose_mut().copy_from_slice(&final_hash(second, raw));
+        dec128
+            .expose_mut()
+            .copy_from_slice(&final_hash(second, raw));
 
         let mac = reduce_entropy(mac_full, strength);
         let encrypt = reduce_entropy(enc128.expose(), strength);
@@ -280,14 +282,8 @@ impl SessionKeys {
 pub fn reduce_entropy(key128: &[u8], strength: KeyStrength) -> Vec<u8> {
     match strength {
         KeyStrength::Bit128 => key128[..16].to_vec(),
-        KeyStrength::Bit40 => salted(
-            strength.salt(),
-            &last_bits_of_first(key128, 16, 40),
-        ),
-        KeyStrength::Bit56 => salted(
-            strength.salt(),
-            &last_bits_of_first(key128, 16, 56),
-        ),
+        KeyStrength::Bit40 => salted(strength.salt(), &last_bits_of_first(key128, 16, 40)),
+        KeyStrength::Bit56 => salted(strength.salt(), &last_bits_of_first(key128, 16, 56)),
         KeyStrength::Fips => Vec::new(),
     }
 }
@@ -311,10 +307,7 @@ pub fn update_key(
     // 40/56 bit 只用前 64 bit。
     let (init, curr): (Vec<u8>, Vec<u8>) = match strength {
         KeyStrength::Bit128 => (initial128.to_vec(), current128.to_vec()),
-        _ => (
-            first_bits(initial128, 64),
-            first_bits(current128, 64),
-        ),
+        _ => (first_bits(initial128, 64), first_bits(current128, 64)),
     };
 
     let mut sha = Sha1::new();
@@ -350,9 +343,7 @@ pub fn update_key(
             let mut pre_salt = temp64.clone();
             rc.apply(&mut pre_salt);
             let reduced = match strength {
-                KeyStrength::Bit40 => {
-                    salted(strength.salt(), &last_bits(&pre_salt, 40))
-                }
+                KeyStrength::Bit40 => salted(strength.salt(), &last_bits(&pre_salt, 40)),
                 _ => salted(strength.salt(), &last_bits(&pre_salt, 56)),
             };
             let mut key128 = [0u8; 16];
@@ -527,7 +518,9 @@ mod tests {
     fn client_and_server_keys_are_mirrored() {
         let rnd = fixed_randoms();
         let client = SessionKeys::derive(&rnd, KeyStrength::Bit128).unwrap();
-        let server = SessionKeys::derive(&rnd, KeyStrength::Bit128).unwrap().swap_direction();
+        let server = SessionKeys::derive(&rnd, KeyStrength::Bit128)
+            .unwrap()
+            .swap_direction();
         assert_eq!(client.encrypt_key(), server.decrypt_key());
         assert_eq!(client.decrypt_key(), server.encrypt_key());
         assert_eq!(client.mac_key(), server.mac_key());
@@ -560,7 +553,10 @@ mod tests {
         assert_eq!(reduce_entropy(&key, KeyStrength::Bit128).len(), 16);
         assert_eq!(reduce_entropy(&key, KeyStrength::Bit40).len(), 8);
         assert_eq!(reduce_entropy(&key, KeyStrength::Bit56).len(), 8);
-        assert_eq!(&reduce_entropy(&key, KeyStrength::Bit40)[..3], &[0xD1, 0x26, 0x9E]);
+        assert_eq!(
+            &reduce_entropy(&key, KeyStrength::Bit40)[..3],
+            &[0xD1, 0x26, 0x9E]
+        );
         assert_eq!(reduce_entropy(&key, KeyStrength::Bit56)[0], 0xD1);
     }
 
@@ -572,8 +568,16 @@ mod tests {
         let mut key_t = [0u8; 20];
         key_t[0] = 0xD1;
         let out = expand_odd_parity(&key_t);
-        assert_eq!((out[0] >> 1) & 0x7F, 0x51, "body bits must come from high bits");
-        assert_eq!(out[0].count_ones() % 2, 1, "expanded key byte must have odd parity");
+        assert_eq!(
+            (out[0] >> 1) & 0x7F,
+            0x51,
+            "body bits must come from high bits"
+        );
+        assert_eq!(
+            out[0].count_ones() % 2,
+            1,
+            "expanded key byte must have odd parity"
+        );
     }
 
     /// 168 → 192 bit 的映射：尾部字节来自首字节的高 7 bit。

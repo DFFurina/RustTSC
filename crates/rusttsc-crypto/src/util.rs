@@ -119,7 +119,10 @@ mod tests {
 
     #[test]
     fn salted_prepends() {
-        assert_eq!(salted(&[0xD1, 0x26, 0x9E], &[1, 2]), vec![0xD1, 0x26, 0x9E, 1, 2]);
+        assert_eq!(
+            salted(&[0xD1, 0x26, 0x9E], &[1, 2]),
+            vec![0xD1, 0x26, 0x9E, 1, 2]
+        );
     }
 
     #[test]
@@ -148,6 +151,9 @@ mod tests {
 
     #[test]
     fn upper_utf16() {
-        assert_eq!(ascii_upper_utf16_units("Domain"), vec![0x44, 0x4F, 0x4D, 0x41, 0x49, 0x4E]);
+        assert_eq!(
+            ascii_upper_utf16_units("Domain"),
+            vec![0x44, 0x4F, 0x4D, 0x41, 0x49, 0x4E]
+        );
     }
 }

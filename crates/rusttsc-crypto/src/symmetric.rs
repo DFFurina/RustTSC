@@ -90,7 +90,11 @@ impl Rc4Stream {
     ///
     /// `salted` 为真时 MAC 带上 `enc_count`。
     pub fn encrypt(&mut self, plain: &[u8], salted: bool) -> (Vec<u8>, [u8; 8]) {
-        let mode = if salted { MacMode::Salted } else { MacMode::Plain };
+        let mode = if salted {
+            MacMode::Salted
+        } else {
+            MacMode::Plain
+        };
         let sig = mac_nonfips(
             self.mac_key.expose(),
             plain,
@@ -115,7 +119,11 @@ impl Rc4Stream {
         let mut plain = cipher.to_vec();
         self.dec.apply(&mut plain);
 
-        let mode = if salted { MacMode::Salted } else { MacMode::Plain };
+        let mode = if salted {
+            MacMode::Salted
+        } else {
+            MacMode::Plain
+        };
         let expected = mac_nonfips(
             self.mac_key.expose(),
             &plain,

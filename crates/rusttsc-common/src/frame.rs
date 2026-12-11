@@ -33,8 +33,20 @@ impl Frame {
         let stride = fmt.stride_for(w);
         let len = stride
             .checked_mul(h as usize)
-            .ok_or(CommonError::TooLarge { what: "frame", value: stride.saturating_mul(h as usize), max: usize::MAX })?;
-        Ok(Self { w, h, stride, fmt, data: vec![0u8; len].into_boxed_slice(), dirty: Vec::new(), seq: 0 })
+            .ok_or(CommonError::TooLarge {
+                what: "frame",
+                value: stride.saturating_mul(h as usize),
+                max: usize::MAX,
+            })?;
+        Ok(Self {
+            w,
+            h,
+            stride,
+            fmt,
+            data: vec![0u8; len].into_boxed_slice(),
+            dirty: Vec::new(),
+            seq: 0,
+        })
     }
 
     /// 尺寸。
@@ -143,7 +155,14 @@ pub struct FramePool {
 impl FramePool {
     /// 建池。cap 为缓存的缓冲块数，建议 2-4。
     pub fn new(w: u32, h: u32, fmt: PixelFmt, cap: usize) -> Self {
-        Self { w, h, fmt, cap: cap.max(1), free: Mutex::new(Vec::new()), stats: Arc::new(PoolStats::default()) }
+        Self {
+            w,
+            h,
+            fmt,
+            cap: cap.max(1),
+            free: Mutex::new(Vec::new()),
+            stats: Arc::new(PoolStats::default()),
+        }
     }
 
     /// 池的尺寸。
@@ -166,7 +185,10 @@ impl FramePool {
         let stride = self.fmt.stride_for(self.w);
         let len = stride * self.h as usize;
         let buf = {
-            let mut g = self.free.lock().map_err(|_| CommonError::PoolExhausted { cap: self.cap })?;
+            let mut g = self
+                .free
+                .lock()
+                .map_err(|_| CommonError::PoolExhausted { cap: self.cap })?;
             match g.pop() {
                 Some(b) if b.len() == len => {
                     self.stats.reused.fetch_add(1, Ordering::Relaxed);
@@ -178,7 +200,15 @@ impl FramePool {
                 }
             }
         };
-        Ok(Frame { w: self.w, h: self.h, stride, fmt: self.fmt, data: buf, dirty: Vec::with_capacity(4), seq: 0 })
+        Ok(Frame {
+            w: self.w,
+            h: self.h,
+            stride,
+            fmt: self.fmt,
+            data: buf,
+            dirty: Vec::with_capacity(4),
+            seq: 0,
+        })
     }
 
     /// 归还一块缓冲。池满则丢弃并计数。
@@ -208,7 +238,10 @@ impl FrameGuard {
     /// 从池里取一帧并包成守卫。
     pub fn take(pool: Arc<FramePool>) -> Result<Self> {
         let f = pool.take()?;
-        Ok(Self { frame: Some(f), pool })
+        Ok(Self {
+            frame: Some(f),
+            pool,
+        })
     }
 
     /// 可变借用帧。
@@ -260,7 +293,10 @@ mod tests {
 
     #[test]
     fn zero_size_rejected() {
-        assert!(matches!(Frame::new(0, 10, PixelFmt::Bgra8888), Err(CommonError::ZeroSize { .. })));
+        assert!(matches!(
+            Frame::new(0, 10, PixelFmt::Bgra8888),
+            Err(CommonError::ZeroSize { .. })
+        ));
     }
 
     #[test]

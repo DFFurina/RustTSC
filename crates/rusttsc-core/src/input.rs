@@ -134,13 +134,25 @@ impl InputEvent {
 
     /// 构造鼠标移动事件。
     pub fn mouse_move(x: u16, y: u16) -> Self {
-        InputEvent::Mouse { flags: mouse_flags::MOVE, x, y }
+        InputEvent::Mouse {
+            flags: mouse_flags::MOVE,
+            x,
+            y,
+        }
     }
 
     /// 构造鼠标按键事件。
     pub fn mouse_button(button: u16, down: bool, x: u16, y: u16) -> Self {
-        let f = if down { mouse_flags::MOVE | mouse_flags::DOWN } else { mouse_flags::MOVE };
-        InputEvent::Mouse { flags: f | button, x, y }
+        let f = if down {
+            mouse_flags::MOVE | mouse_flags::DOWN
+        } else {
+            mouse_flags::MOVE
+        };
+        InputEvent::Mouse {
+            flags: f | button,
+            x,
+            y,
+        }
     }
 
     /// 该事件是否为 FastPath 输入（而非虚拟通道输入）。
@@ -197,8 +209,17 @@ impl InputEvent {
                 out.extend_from_slice(&x.to_le_bytes());
                 out.extend_from_slice(&y.to_le_bytes());
             }
-            InputEvent::Wheel { horizontal, delta, x, y } => {
-                let mut flags = if horizontal { mouse_flags::HWHEEL } else { mouse_flags::WHEEL };
+            InputEvent::Wheel {
+                horizontal,
+                delta,
+                x,
+                y,
+            } => {
+                let mut flags = if horizontal {
+                    mouse_flags::HWHEEL
+                } else {
+                    mouse_flags::WHEEL
+                };
                 flags |= mouse_flags::MOVE;
                 out.push(0x06 << 5);
                 out.extend_from_slice(&flags.to_le_bytes());
@@ -206,7 +227,10 @@ impl InputEvent {
                 out.extend_from_slice(&x.to_le_bytes());
                 out.extend_from_slice(&y.to_le_bytes());
             }
-            InputEvent::Qoe { target_fps, max_bitmap_cache } => {
+            InputEvent::Qoe {
+                target_fps,
+                max_bitmap_cache,
+            } => {
                 // TS_FP_QOET_EVENT：帧率上限 + 位图缓存上限 + 一个保留填充字节
                 out.push(0x0F << 5);
                 out.extend_from_slice(&target_fps.to_le_bytes());
@@ -229,7 +253,9 @@ pub struct InputBatch {
 impl InputBatch {
     /// 新建空批次。
     pub fn new() -> Self {
-        Self { events: Vec::with_capacity(8) }
+        Self {
+            events: Vec::with_capacity(8),
+        }
     }
 
     /// 追加事件。
@@ -323,21 +349,43 @@ mod tests {
     fn event_codes_match_spec() {
         assert_eq!(InputEvent::Sync { token: 0 }.event_code(), 0x00);
         assert_eq!(InputEvent::key_down(1, false).event_code(), 0x04);
-        assert_eq!(InputEvent::Unicode { code_unit: 65, flags: 0 }.event_code(), 0x05);
+        assert_eq!(
+            InputEvent::Unicode {
+                code_unit: 65,
+                flags: 0
+            }
+            .event_code(),
+            0x05
+        );
         assert_eq!(InputEvent::mouse_move(0, 0).event_code(), 0x06);
         assert_eq!(
-            InputEvent::ExtendedMouse { flags: 0, x: 0, y: 0 }.event_code(),
+            InputEvent::ExtendedMouse {
+                flags: 0,
+                x: 0,
+                y: 0
+            }
+            .event_code(),
             0x07
         );
         assert_eq!(
-            InputEvent::Qoe { target_fps: 30, max_bitmap_cache: 0 }.event_code(),
+            InputEvent::Qoe {
+                target_fps: 30,
+                max_bitmap_cache: 0
+            }
+            .event_code(),
             0x0F
         );
     }
 
     #[test]
     fn touch_is_not_fastpath() {
-        assert!(!InputEvent::Touch { contact_id: 0, flags: 0, x: 0, y: 0 }.is_fastpath());
+        assert!(!InputEvent::Touch {
+            contact_id: 0,
+            flags: 0,
+            x: 0,
+            y: 0
+        }
+        .is_fastpath());
         assert!(InputEvent::mouse_move(1, 1).is_fastpath());
     }
 

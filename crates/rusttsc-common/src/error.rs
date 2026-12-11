@@ -7,7 +7,11 @@ use core::fmt;
 pub enum CommonError {
     /// 数据不足，需要 need 字节但只有 have。
     #[error("truncated buffer: need {need} bytes, have {have} at offset {offset}")]
-    Truncated { need: usize, have: usize, offset: usize },
+    Truncated {
+        need: usize,
+        have: usize,
+        offset: usize,
+    },
 
     /// 字段取值越界。
     #[error("invalid {field}: {value} (allowed {allowed})")]
@@ -46,7 +50,11 @@ impl CommonError {
 
     /// 构造字段越界错误。
     pub fn field(field: &'static str, value: i64, allowed: &'static str) -> Self {
-        Self::InvalidField { field, value, allowed }
+        Self::InvalidField {
+            field,
+            value,
+            allowed,
+        }
     }
 }
 

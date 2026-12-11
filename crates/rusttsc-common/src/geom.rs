@@ -54,7 +54,12 @@ impl Size {
 
 impl Rect {
     /// 空矩形。
-    pub const EMPTY: Self = Self { x: 0, y: 0, w: 0, h: 0 };
+    pub const EMPTY: Self = Self {
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+    };
 
     /// 新建。
     pub const fn new(x: i32, y: i32, w: u32, h: u32) -> Self {
@@ -179,7 +184,10 @@ pub struct DirtyRegion {
 impl DirtyRegion {
     /// 新建，cap 为最多保留的矩形数。
     pub fn new(cap: usize) -> Self {
-        Self { rects: Vec::with_capacity(cap.min(64)), cap: cap.max(1) }
+        Self {
+            rects: Vec::with_capacity(cap.min(64)),
+            cap: cap.max(1),
+        }
     }
 
     /// 加入一个矩形，空矩形忽略。

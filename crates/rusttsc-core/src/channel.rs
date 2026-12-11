@@ -163,9 +163,11 @@ impl ChannelRouter {
     /// 按通道号查名字。
     pub fn name_of(&self, id: ChannelId) -> Option<&str> {
         match id {
-            ChannelId::Static(n) => {
-                self.statics.iter().find(|(_, v)| **v == n).map(|(k, _)| k.as_str())
-            }
+            ChannelId::Static(n) => self
+                .statics
+                .iter()
+                .find(|(_, v)| **v == n)
+                .map(|(k, _)| k.as_str()),
             ChannelId::Dyn(n) => self.dyn_names.get(&n).map(|s| s.as_str()),
             _ => None,
         }
@@ -207,10 +209,11 @@ impl ChannelRouter {
 
         let first = flags & CHANNEL_FLAG_FIRST != 0;
         let last = flags & CHANNEL_FLAG_LAST != 0;
-        let show_protocol = flags & crate::wire::CHANNEL_FLAG_SHOW_PROTOCOL != 0
-            || self.show_protocol_default;
+        let show_protocol =
+            flags & crate::wire::CHANNEL_FLAG_SHOW_PROTOCOL != 0 || self.show_protocol_default;
 
-        if self.reassembly.len() > MAX_INFLIGHT_CHANNELS && !self.reassembly.contains_key(&channel) {
+        if self.reassembly.len() > MAX_INFLIGHT_CHANNELS && !self.reassembly.contains_key(&channel)
+        {
             // 太多通道在重组中，直接拒绝新通道，防止内存膨胀。
             self.stats.oversize_dropped += 1;
             return Err(CoreError::Channel("too many inflight channels".into()));
@@ -263,11 +266,21 @@ impl ChannelRouter {
         };
         let name = self.name_of(id).unwrap_or("").to_string();
         self.stats.messages_in += 1;
-        Ok(Some(ChannelMessage { id, name, data: body, show_protocol }))
+        Ok(Some(ChannelMessage {
+            id,
+            name,
+            data: body,
+            show_protocol,
+        }))
     }
 
     /// 处理动态通道分片（通道号是 u32）。
-    pub fn on_dyn_fragment(&mut self, channel: u32, flags: u32, data: &[u8]) -> CoreResult<Option<ChannelMessage>> {
+    pub fn on_dyn_fragment(
+        &mut self,
+        channel: u32,
+        flags: u32,
+        data: &[u8],
+    ) -> CoreResult<Option<ChannelMessage>> {
         // 动态通道的通道号在 DRDYNVC 里是 u32，但重组按 u16 复用同一张表时
         // 会把高 16 位丢掉，所以这里直接对 u32 做一次到 u16 的折叠前先查表。
         if let Some(mut msg) = self.on_fragment(channel as u16, flags, data)? {
@@ -320,17 +333,29 @@ mod tests {
     #[test]
     fn two_fragments_join() {
         let mut r = router();
-        assert!(r.on_fragment(1004, CHANNEL_FLAG_FIRST, b"ab").unwrap().is_none());
-        let m = r.on_fragment(1004, CHANNEL_FLAG_LAST, b"cd").unwrap().expect("msg");
+        assert!(r
+            .on_fragment(1004, CHANNEL_FLAG_FIRST, b"ab")
+            .unwrap()
+            .is_none());
+        let m = r
+            .on_fragment(1004, CHANNEL_FLAG_LAST, b"cd")
+            .unwrap()
+            .expect("msg");
         assert_eq!(m.data, b"abcd");
     }
 
     #[test]
     fn three_fragments_middle_has_no_flags() {
         let mut r = router();
-        assert!(r.on_fragment(1005, CHANNEL_FLAG_FIRST, b"1").unwrap().is_none());
+        assert!(r
+            .on_fragment(1005, CHANNEL_FLAG_FIRST, b"1")
+            .unwrap()
+            .is_none());
         assert!(r.on_fragment(1005, 0, b"2").unwrap().is_none());
-        let m = r.on_fragment(1005, CHANNEL_FLAG_LAST, b"3").unwrap().expect("msg");
+        let m = r
+            .on_fragment(1005, CHANNEL_FLAG_LAST, b"3")
+            .unwrap()
+            .expect("msg");
         assert_eq!(m.data, b"123");
         assert_eq!(m.name, "cliprdr");
     }
@@ -338,10 +363,22 @@ mod tests {
     #[test]
     fn interleaved_channels_do_not_mix() {
         let mut r = router();
-        assert!(r.on_fragment(1004, CHANNEL_FLAG_FIRST, b"A").unwrap().is_none());
-        assert!(r.on_fragment(1005, CHANNEL_FLAG_FIRST, b"B").unwrap().is_none());
-        let a = r.on_fragment(1004, CHANNEL_FLAG_LAST, b"a").unwrap().expect("a");
-        let b = r.on_fragment(1005, CHANNEL_FLAG_LAST, b"b").unwrap().expect("b");
+        assert!(r
+            .on_fragment(1004, CHANNEL_FLAG_FIRST, b"A")
+            .unwrap()
+            .is_none());
+        assert!(r
+            .on_fragment(1005, CHANNEL_FLAG_FIRST, b"B")
+            .unwrap()
+            .is_none());
+        let a = r
+            .on_fragment(1004, CHANNEL_FLAG_LAST, b"a")
+            .unwrap()
+            .expect("a");
+        let b = r
+            .on_fragment(1005, CHANNEL_FLAG_LAST, b"b")
+            .unwrap()
+            .expect("b");
         assert_eq!(a.data, b"Aa");
         assert_eq!(b.data, b"Bb");
     }
@@ -357,13 +394,17 @@ mod tests {
     #[test]
     fn oversize_fragment_rejected() {
         let mut r = router();
-        r.on_fragment(1004, CHANNEL_FLAG_FIRST, &vec![0u8; 1024]).unwrap();
+        r.on_fragment(1004, CHANNEL_FLAG_FIRST, &vec![0u8; 1024])
+            .unwrap();
         let big = vec![0u8; MAX_CHANNEL_MESSAGE + 1];
         let e = r.on_fragment(1004, CHANNEL_FLAG_LAST, &big).unwrap_err();
         assert!(matches!(e, CoreError::Channel(_)));
         assert_eq!(r.stats().oversize_dropped, 1);
         // 出错后该通道被重置，可以重新开始。
-        assert!(r.on_fragment(1004, CHANNEL_FLAG_FIRST, b"x").unwrap().is_none());
+        assert!(r
+            .on_fragment(1004, CHANNEL_FLAG_FIRST, b"x")
+            .unwrap()
+            .is_none());
     }
 
     #[test]
@@ -377,7 +418,11 @@ mod tests {
         assert!(m.show_protocol);
         r.set_show_protocol_default(false);
         let m2 = r
-            .on_fragment(1004, CHANNEL_FLAG_FIRST | CHANNEL_FLAG_LAST | CHANNEL_FLAG_SHOW_PROTOCOL, b"x")
+            .on_fragment(
+                1004,
+                CHANNEL_FLAG_FIRST | CHANNEL_FLAG_LAST | CHANNEL_FLAG_SHOW_PROTOCOL,
+                b"x",
+            )
             .unwrap()
             .expect("msg");
         assert!(m2.show_protocol);
@@ -421,7 +466,10 @@ mod tests {
         assert_eq!(r.stats().inflight, 1);
         r.reset_all();
         assert_eq!(r.stats().inflight, 0);
-        assert!(r.on_fragment(1004, CHANNEL_FLAG_LAST, b"tail").unwrap().is_none());
+        assert!(r
+            .on_fragment(1004, CHANNEL_FLAG_LAST, b"tail")
+            .unwrap()
+            .is_none());
     }
 
     #[test]

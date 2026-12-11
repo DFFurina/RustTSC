@@ -53,10 +53,7 @@ pub struct BasicHeader {
 impl BasicHeader {
     /// 只带 flags 构造。
     pub fn new(flags: u16) -> Self {
-        Self {
-            flags,
-            flags_hi: 0,
-        }
+        Self { flags, flags_hi: 0 }
     }
 
     /// 解析 4 字节。
@@ -98,7 +95,11 @@ impl NonFipsHeader {
     /// 解析 12 字节。
     pub fn parse(src: &[u8]) -> Result<Self> {
         if src.len() < Self::LEN {
-            return Err(CryptoError::trunc("non-FIPS security header", Self::LEN, src.len()));
+            return Err(CryptoError::trunc(
+                "non-FIPS security header",
+                Self::LEN,
+                src.len(),
+            ));
         }
         let basic = BasicHeader::parse(src)?;
         let mut signature = [0u8; 8];
@@ -149,7 +150,11 @@ impl FipsHeader {
     /// 解析 16 字节。
     pub fn parse(src: &[u8]) -> Result<Self> {
         if src.len() < Self::LEN {
-            return Err(CryptoError::trunc("FIPS security header", Self::LEN, src.len()));
+            return Err(CryptoError::trunc(
+                "FIPS security header",
+                Self::LEN,
+                src.len(),
+            ));
         }
         let length = u16::from_le_bytes([src[4], src[5]]);
         if length != TSFIPS_HEADER_LEN {

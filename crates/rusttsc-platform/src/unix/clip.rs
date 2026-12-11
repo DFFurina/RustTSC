@@ -84,10 +84,7 @@ impl Clipboard for CmdClip {
             Backend::Xclip => ("xclip", &["-selection", "clipboard"]),
             Backend::None => return Err(PlatformError::Unsupported("clipboard command")),
         };
-        let mut ch = Command::new(cmd)
-            .args(args)
-            .stdin(Stdio::piped())
-            .spawn()?;
+        let mut ch = Command::new(cmd).args(args).stdin(Stdio::piped()).spawn()?;
         if let Some(si) = ch.stdin.as_mut() {
             si.write_all(s.as_bytes())?;
         }

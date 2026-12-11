@@ -20,7 +20,10 @@ impl Default for Stopwatch {
 impl Stopwatch {
     /// 开始计时。
     pub fn new() -> Self {
-        Self { start: Instant::now(), laps: Vec::new() }
+        Self {
+            start: Instant::now(),
+            laps: Vec::new(),
+        }
     }
 
     /// 记一段耗时。
@@ -70,7 +73,11 @@ pub struct Ema {
 impl Ema {
     /// alpha 越小越平滑，0.05-0.3 常用。
     pub fn new(alpha: f64) -> Self {
-        Self { value: 0.0, alpha: alpha.clamp(0.001, 1.0), init: false }
+        Self {
+            value: 0.0,
+            alpha: alpha.clamp(0.001, 1.0),
+            init: false,
+        }
     }
 
     /// 喂一个样本。
@@ -112,7 +119,12 @@ pub struct RateMeter {
 impl RateMeter {
     /// window 为统计窗口，通常 1 秒。
     pub fn new(window: Duration) -> Self {
-        Self { window, count: 0, last: Instant::now(), ema: Ema::new(0.4) }
+        Self {
+            window,
+            count: 0,
+            last: Instant::now(),
+            ema: Ema::new(0.4),
+        }
     }
 
     /// 记一次事件。

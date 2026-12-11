@@ -46,7 +46,11 @@ pub fn hexdump(bytes: &[u8]) -> String {
         }
         s.push_str(" |");
         for b in chunk {
-            s.push(if (0x20..0x7f).contains(b) { *b as char } else { '.' });
+            s.push(if (0x20..0x7f).contains(b) {
+                *b as char
+            } else {
+                '.'
+            });
         }
         s.push_str("|\n");
     }

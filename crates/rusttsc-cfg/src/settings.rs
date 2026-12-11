@@ -723,7 +723,12 @@ impl SessionSettings {
     }
 }
 
-fn merge_opt_str(dst: &mut Option<String>, src: &Option<String>, name: &'static str, out: &mut Vec<&'static str>) {
+fn merge_opt_str(
+    dst: &mut Option<String>,
+    src: &Option<String>,
+    name: &'static str,
+    out: &mut Vec<&'static str>,
+) {
     if let Some(v) = src {
         if dst.as_deref() != Some(v.as_str()) {
             *dst = Some(v.clone());
@@ -748,7 +753,12 @@ fn merge_connect(dst: &mut ConnectSettings, src: &ConnectSettings, out: &mut Vec
         dst.credential_source = src.credential_source;
         out.push("connect.credential_source");
     }
-    merge_opt_str(&mut dst.gateway_hostname, &src.gateway_hostname, "connect.gateway_hostname", out);
+    merge_opt_str(
+        &mut dst.gateway_hostname,
+        &src.gateway_hostname,
+        "connect.gateway_hostname",
+        out,
+    );
     if src.gateway_usage_method != d.gateway_usage_method {
         dst.gateway_usage_method = src.gateway_usage_method;
         out.push("connect.gateway_usage_method");
@@ -757,10 +767,25 @@ fn merge_connect(dst: &mut ConnectSettings, src: &ConnectSettings, out: &mut Vec
         dst.gateway_credentials_source = src.gateway_credentials_source;
         out.push("connect.gateway_credentials_source");
     }
-    merge_opt_str(&mut dst.gateway_pre_auth_server, &src.gateway_pre_auth_server, "connect.gateway_pre_auth_server", out);
+    merge_opt_str(
+        &mut dst.gateway_pre_auth_server,
+        &src.gateway_pre_auth_server,
+        "connect.gateway_pre_auth_server",
+        out,
+    );
     merge_opt_str(&mut dst.proxy, &src.proxy, "connect.proxy", out);
-    merge_opt_str(&mut dst.alternate_full_address, &src.alternate_full_address, "connect.alternate_full_address", out);
-    merge_opt_str(&mut dst.load_balance_info, &src.load_balance_info, "connect.load_balance_info", out);
+    merge_opt_str(
+        &mut dst.alternate_full_address,
+        &src.alternate_full_address,
+        "connect.alternate_full_address",
+        out,
+    );
+    merge_opt_str(
+        &mut dst.load_balance_info,
+        &src.load_balance_info,
+        "connect.load_balance_info",
+        out,
+    );
     merge_opt_str(&mut dst.pcb, &src.pcb, "connect.pcb", out);
     if src.gateway_require_pre_auth {
         dst.gateway_require_pre_auth = true;
@@ -892,7 +917,12 @@ fn merge_security(dst: &mut SecuritySettings, src: &SecuritySettings, out: &mut 
     }
 }
 
-fn merge_item(dst: &mut RedirectItem, src: &RedirectItem, name: &'static str, out: &mut Vec<&'static str>) {
+fn merge_item(
+    dst: &mut RedirectItem,
+    src: &RedirectItem,
+    name: &'static str,
+    out: &mut Vec<&'static str>,
+) {
     if src.enabled {
         dst.enabled = true;
         out.push(name);
@@ -904,18 +934,38 @@ fn merge_item(dst: &mut RedirectItem, src: &RedirectItem, name: &'static str, ou
 }
 
 fn merge_redirection(dst: &mut Redirection, src: &Redirection, out: &mut Vec<&'static str>) {
-    merge_item(&mut dst.clipboard, &src.clipboard, "redirect.clipboard", out);
+    merge_item(
+        &mut dst.clipboard,
+        &src.clipboard,
+        "redirect.clipboard",
+        out,
+    );
     merge_item(&mut dst.drive, &src.drive, "redirect.drive", out);
     merge_item(&mut dst.printer, &src.printer, "redirect.printer", out);
-    merge_item(&mut dst.smartcard, &src.smartcard, "redirect.smartcard", out);
+    merge_item(
+        &mut dst.smartcard,
+        &src.smartcard,
+        "redirect.smartcard",
+        out,
+    );
     merge_item(&mut dst.audio, &src.audio, "redirect.audio", out);
-    merge_item(&mut dst.audio_capture, &src.audio_capture, "redirect.audio_capture", out);
+    merge_item(
+        &mut dst.audio_capture,
+        &src.audio_capture,
+        "redirect.audio_capture",
+        out,
+    );
     merge_item(&mut dst.com, &src.com, "redirect.com", out);
     merge_item(&mut dst.parallel, &src.parallel, "redirect.parallel", out);
     merge_item(&mut dst.pnp, &src.pnp, "redirect.pnp", out);
     merge_item(&mut dst.usb, &src.usb, "redirect.usb", out);
     merge_item(&mut dst.camera, &src.camera, "redirect.camera", out);
-    merge_item(&mut dst.microphone, &src.microphone, "redirect.microphone", out);
+    merge_item(
+        &mut dst.microphone,
+        &src.microphone,
+        "redirect.microphone",
+        out,
+    );
     merge_item(&mut dst.location, &src.location, "redirect.location", out);
     merge_item(&mut dst.webauthn, &src.webauthn, "redirect.webauthn", out);
     merge_item(&mut dst.pos, &src.pos, "redirect.pos", out);
@@ -931,11 +981,26 @@ fn merge_remote_app(dst: &mut RemoteApp, src: &RemoteApp, out: &mut Vec<&'static
     merge_opt_str(&mut dst.name, &src.name, "remote_app.name", out);
     merge_opt_str(&mut dst.cmdline, &src.cmdline, "remote_app.cmdline", out);
     merge_opt_str(&mut dst.file, &src.file, "remote_app.file", out);
-    merge_opt_str(&mut dst.file_extensions, &src.file_extensions, "remote_app.file_extensions", out);
+    merge_opt_str(
+        &mut dst.file_extensions,
+        &src.file_extensions,
+        "remote_app.file_extensions",
+        out,
+    );
     merge_opt_str(&mut dst.icon, &src.icon, "remote_app.icon", out);
     merge_opt_str(&mut dst.guid, &src.guid, "remote_app.guid", out);
-    merge_opt_str(&mut dst.alternate_shell, &src.alternate_shell, "remote_app.alternate_shell", out);
-    merge_opt_str(&mut dst.shell_working_dir, &src.shell_working_dir, "remote_app.shell_working_dir", out);
+    merge_opt_str(
+        &mut dst.alternate_shell,
+        &src.alternate_shell,
+        "remote_app.alternate_shell",
+        out,
+    );
+    merge_opt_str(
+        &mut dst.shell_working_dir,
+        &src.shell_working_dir,
+        "remote_app.shell_working_dir",
+        out,
+    );
     if src.expand_cmdline_remote {
         dst.expand_cmdline_remote = true;
         out.push("remote_app.expand_cmdline_remote");
@@ -1008,7 +1073,10 @@ mod tests {
     #[test]
     fn validate_rejects_empty_host() {
         let s = SessionSettings::default();
-        assert!(matches!(s.validate(), Err(CfgError::Missing("connect.host"))));
+        assert!(matches!(
+            s.validate(),
+            Err(CfgError::Missing("connect.host"))
+        ));
     }
 
     #[test]
@@ -1024,7 +1092,10 @@ mod tests {
         s.display.bpp = 8;
         s.connection_type = ConnectionType::Auto;
         let e = s.validate().unwrap_err();
-        assert!(e.to_string().contains("conflicts with connection_type=7"), "{e}");
+        assert!(
+            e.to_string().contains("conflicts with connection_type=7"),
+            "{e}"
+        );
     }
 
     #[test]
@@ -1096,7 +1167,10 @@ mod tests {
     fn validate_rejects_remote_app_without_program() {
         let mut s = SessionSettings::new("h");
         s.remote_app.enabled = true;
-        assert!(matches!(s.validate(), Err(CfgError::Missing("remote_app.program"))));
+        assert!(matches!(
+            s.validate(),
+            Err(CfgError::Missing("remote_app.program"))
+        ));
     }
 
     #[test]
@@ -1170,6 +1244,9 @@ mod tests {
         let mut other = SessionSettings::default();
         other.unknown.insert("my custom key".into(), "v".into());
         base.merge(&other, SettingSource::RdpFile);
-        assert_eq!(base.unknown.get("my custom key").map(String::as_str), Some("v"));
+        assert_eq!(
+            base.unknown.get("my custom key").map(String::as_str),
+            Some("v")
+        );
     }
 }
