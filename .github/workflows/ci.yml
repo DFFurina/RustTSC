@@ -132,12 +132,14 @@ jobs:
 
       - name: build (cargo)
         if: matrix.tool == 'cargo'
+        shell: bash
         run: |
           cargo build --release --target ${{ matrix.target }} \
             -p rusttsc-cli -p rusttsc-gui -p rusttsc-server -p rusttsc-cfg -p rusttsc-net
 
       - name: build (cargo-xwin, 32-bit windows)
         if: matrix.tool == 'xwin'
+        shell: bash
         run: |
           cargo xwin build --release --target ${{ matrix.target }} \
             -p rusttsc-cli -p rusttsc-server -p rusttsc-cfg -p rusttsc-net
@@ -151,6 +153,40 @@ jobs:
             target/${{ matrix.target }}/release/rusttsc*
             target/${{ matrix.target }}/release/*.exe
             target/${{ matrix.target }}/release/*.dll
+            packaging/dist/**
+
+  # Linux 的 32 位与 Windows 的 32 位（i686）单独一个作业：它们不需要 GUI
+  # （GUI 在 32 位上没有实际使用场景），因此不装 X11 相关系统依赖，跑得更快更稳。
+  build-nogui-32:
+    name: build ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    needs: test-linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: linux-x86-cli
+            os: ubuntu-latest
+            target: i686-unknown-linux-gnu
+          - label: windows-x86-cli
+            os: windows-latest
+            target: i686-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - name: 32-bit C 运行库（linux）
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-multilib libc6-dev-i386
+      - name: build
+        shell: bash
+        run: |
+          cargo build --release --target ${{ matrix.target }} \
+            -p rusttsc-cli -p rusttsc-server -p rusttsc-cfg -p rusttsc-net
 
   build-android:
     name: build android ${{ matrix.abi }}
@@ -163,13 +199,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: >-
+            aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
       - name: install cargo-ndk
         run: cargo install cargo-ndk --locked
+      # Android 交付的是给 JNI 调的 cdylib（packaging/android 下的独立 workspace
+      # 工程），不是 CLI 可执行文件；编 CLI 出来在设备上用不了。
       - name: build
+        working-directory: packaging/android/rusttsc-android
         run: |
-          cargo ndk -t ${{ matrix.abi }} --platform 24 --output-dir dist/android-${{ matrix.abi }} \
-            build --release -p rusttsc-cli -p rusttsc-cfg -p rusttsc-net
+          cargo ndk -t ${{ matrix.abi }} --platform 24 \
+            --output-dir ../../dist/android-${{ matrix.abi }} \
+            build --release
       - name: upload
         uses: actions/upload-artifact@v4
         with:
