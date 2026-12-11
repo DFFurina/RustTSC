@@ -175,13 +175,13 @@ pub fn is_locked(region: &[u8]) -> bool {
 }
 
 /// 最近一次系统调用的 errno（仅诊断用，不参与逻辑）。
-#[cfg(unix)]
+#[cfg(all(test, unix))]
 fn last_errno() -> i32 {
     std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
 }
 
 /// 最近一次系统调用的错误码（仅诊断用）。
-#[cfg(not(unix))]
+#[cfg(all(test, not(unix)))]
 fn last_errno() -> i32 {
     0
 }
