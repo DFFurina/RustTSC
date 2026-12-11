@@ -297,3 +297,32 @@ RESULT: colored pixels present, consistent with real remote content
 
 服务端每次都打 `Encoding bitmap took 29~32 ms`（640x1138）。这在 30 fps 下会成为
 瓶颈，和 GAPS.md 第 1 条同源（无 GPU 时的位图编码成本），尚未优化。
+
+## 与真实 Windows RDP 服务端的互通（实测）
+
+本机就有一个真正的微软 RDP 监听（`svchost` 的 `TermService`，监听 `127.0.0.1:3388`，
+不是 3389）。用 RustTSC 客户端直接连它：
+
+```
+connect_begin: Server confirmed connection
+  selected_protocol=SecurityProtocol(HYBRID_EX)
+  flags=(EXTENDED_CLIENT_DATA_SUPPORTED | DYNVC_GFX_PROTOCOL_SUPPORTED |
+         RDP_NEG_RSP_RESERVED | RESTRICTED_ADMIN_MODE_SUPPORTED |
+         REDIRECTED_AUTHENTICATION_MODE_SUPPORTED)
+failure: [security/tls] tls certificate rejected: invalid peer certificate:
+         ApplicationVerificationFailure
+```
+
+**这说明的三件事**：
+
+1. 客户端把 X.224 协商、`RDP_NEG_RSP` 解析、协议选择全做对了——服务端回了
+   `HYBRID_EX`（CredSSP + Early User Auth），我们正确识别并进入 TLS 升级。
+2. TLS 握手到了**证书校验**这一步才失败。失败原因是**我们做对了**：用 IP
+   `127.0.0.1` 连接，而服务器证书没有这个 SAN，`CertPolicy` 按 AGENTS.md 要求
+   默认严格校验，于是拒绝。这不是兼容性问题。
+3. 无法继续往后验证的唯一原因：本机管理员口令不掌握在手上，**不猜口令**（避免
+   触发账户锁定）。所以「连到桌面」这一步没有证据，如实记在这里。
+
+要用有 SAN 的方式重试，需要按主机名连接并把证书指纹作为信任锚；本机 RDP 的证书
+由 `TermService` 运行时自签、不在 `Cert:\LocalMachine\RemoteDesktop` 里，取不到
+指纹，所以这条路在本环境走不通。
