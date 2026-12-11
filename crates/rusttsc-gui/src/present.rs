@@ -305,8 +305,6 @@ pub struct PresentStats {
     pub full_clears: u64,
     /// 帧管线确实写出过像素（自检图案也算）。
     pub painted: bool,
-    /// 画过**远端**像素（由 [`Presenter::note_remote_pixels`] 标记，只有帧源真的送来才该为真）。
-    pub remote_pixels_seen: bool,
 }
 
 /// 画布 + 呈现统计。
@@ -413,7 +411,7 @@ impl Presenter {
             painted = true;
         }
         if painted {
-            // 这里只说明「画布上确实写过像素」；是不是远端像素由帧源自己上报。
+            // 这里只说明「画布上确实写过像素」，是不是远端像素由帧源（`crate::tap::RemoteTap`）上报。
             self.stats.painted = true;
         }
         self.stats.presents += 1;
@@ -454,11 +452,6 @@ impl Presenter {
             }
         }
         font::draw_text(&mut self.canvas, text, pad * 2, y + pad, 0x00f0_f0f0, cw);
-    }
-
-    /// 标记「确实写过远端像素」。
-    pub fn note_remote_pixels(&mut self) {
-        self.stats.remote_pixels_seen = true;
     }
 }
 

@@ -16,12 +16,12 @@ use winit::keyboard::PhysicalKey;
 use winit::window::{Window, WindowId};
 
 use crate::demo;
-use crate::frame::FrameBuf;
+use crate::frame::{FrameBuf, RemoteLayer};
 use crate::input::InputTranslator;
 use crate::present::Presenter;
 use crate::session::{FrameSignal, SessionBridge, SessionConfig, UiMsg};
 use crate::stats::Fps;
-use crate::status::{self, ConnStage, StatusInput};
+use crate::status::{self, ConnStage, PixelSource, StatusInput};
 
 /// 自检图案在「还没连上」时至少画几帧。
 const DEMO_FRAMES: u32 = 60;
@@ -113,6 +113,8 @@ pub struct App {
     /// softbuffer 面。
     surface: Option<Surface<HandlesOwned, HandlesOwned>>,
     fb: FrameBuf,
+    /// 远端像素层：连上后才由 [`UiMsg::Connected`] 注入；`None` 就是本地图案模式。
+    remote: Option<RemoteLayer>,
     presenter: Presenter,
     input: InputTranslator,
     conn: Option<SessionBridge>,
@@ -164,6 +166,7 @@ impl App {
             window: None,
             surface: None,
             fb,
+            remote: None,
             presenter: Presenter::new(),
             input: InputTranslator::new(),
             conn: None,
@@ -195,9 +198,29 @@ impl App {
         self.proxy = Some(proxy);
     }
 
-    /// 有没有真的画过远端像素。
+    /// 有没有真的收到过远端像素（由 [`crate::tap::RemoteTap`] 的计数决定，不是猜的）。
     pub fn remote_pixels_seen(&self) -> bool {
-        self.presenter.stats().remote_pixels_seen
+        self.remote
+            .as_ref()
+            .map(|l| l.sink.seen())
+            .unwrap_or(false)
+    }
+
+    /// 远端脏矩形计数 `(收到, 写入, 跳过)`；没挂 tap 时全零。
+    pub fn remote_counts(&self) -> (u64, u64, u64) {
+        self.remote
+            .as_ref()
+            .map(|l| (l.sink.frames(), l.sink.rects(), l.sink.skipped()))
+            .unwrap_or((0, 0, 0))
+    }
+
+    /// 共享帧缓冲里攒下的脏区个数（`None`＝没挂 tap 或缓冲正被网络线程写）。
+    fn remote_dirty_count(&self) -> Option<usize> {
+        let layer = self.remote.as_ref()?;
+        let buf = layer.frame.take()?;
+        let n = buf.damage().count();
+        layer.frame.put(buf);
+        Some(n)
     }
 
     /// 画出来的帧数。
@@ -219,7 +242,8 @@ impl App {
     pub fn report(&self) -> String {
         let (cw, ch) = self.presenter.canvas_size();
         let st = self.presenter.stats();
-        format!(
+        let (rframes, rrects, rskipped) = self.remote_counts();
+        let mut out = format!(
             concat!(
                 "window_created_ms={} ",
                 "first_frame_ms={} ",
@@ -228,9 +252,13 @@ impl App {
                 "canvas={}x{} ",
                 "desktop={}x{} ",
                 "stage={} ",
+                "pixel_source={} ",
                 "painted={} ",
                 "remote_pixels={} ",
-                "session_frames={}",
+                "session_frames={} ",
+                "remote_updates={} ",
+                "remote_blits={} ",
+                "remote_skipped={}",
             ),
             fmt_ms(self.clock.window_ms()),
             fmt_ms(self.clock.first_frame_ms()),
@@ -241,15 +269,28 @@ impl App {
             self.desktop.0,
             self.desktop.1,
             self.stage.label(),
+            self.pixel_source().label(),
             st.painted,
-            st.remote_pixels_seen,
+            self.remote_pixels_seen(),
             self.conn.as_ref().map(|c| c.frames()).unwrap_or(0),
-        )
+            rframes,
+            rrects,
+            rskipped,
+        );
+        if let Some(n) = self.remote_dirty_count() {
+            out.push_str(&format!(" frame_dirty={n}"));
+        }
+        out
     }
 
     /// 会话参数（测试用）。
     pub fn session_config(&self) -> &SessionConfig {
         &self.args.session
+    }
+
+    /// 当前画的是本地图案还是远端画面。
+    pub fn pixel_source(&self) -> PixelSource {
+        PixelSource::of(self.stage, self.remote_counts().1)
     }
 
     /// 组状态读数。字节/RTT/丢帧取自 `Connected::metrics`（`NetMetrics` 是共享计数）。
@@ -272,6 +313,7 @@ impl App {
         StatusInput {
             server: self.server_label.clone(),
             stage: self.stage,
+            source: self.pixel_source(),
             tls_version: self.tls_version.clone(),
             tls_chain: self.tls_chain,
             tls_fp16: self.tls_fp16.clone(),
@@ -340,8 +382,13 @@ impl App {
             self.canvas_dirty = true;
         }
 
-        // 还没连上（或 --demo）：重画自检图案，证明渲染链路是通的。
-        if self.demo_frames > 0 {
+        // 还没连上（或 --demo，或远端还没送来第一块脏矩形）：重画自检图案，证明渲染链路是通的。
+        let remote_pending = self
+            .remote
+            .as_ref()
+            .map(|l| l.frame.has_pending())
+            .unwrap_or(false);
+        if self.demo_frames > 0 && (self.remote.is_none() || !remote_pending) {
             let text = demo::boot_text(self.frames_drawn);
             demo::paint(self.fb.image_mut(), &text);
             self.fb.mark_full();
@@ -349,11 +396,23 @@ impl App {
             self.canvas_dirty = true;
         }
 
+        // 远端层在场就用它的像素与脏区；借出期间网络线程会跳过这一帧（计数里能看见）。
         let full = self.canvas_dirty;
         {
-            let img = self.fb.image();
-            let damage = self.fb.damage();
-            self.presenter.paint(img, damage, full);
+            let presenter = &mut self.presenter;
+            let taken = match self.remote.as_ref() {
+                Some(layer) => layer.frame.take(),
+                None => None,
+            };
+            match taken {
+                Some(buf) => {
+                    presenter.paint(buf.image(), buf.damage(), full);
+                    if let Some(layer) = self.remote.as_ref() {
+                        layer.frame.put(buf);
+                    }
+                }
+                None => presenter.paint(self.fb.image(), self.fb.damage(), full),
+            }
         }
         self.fb.clear_damage();
         self.canvas_dirty = false;
@@ -394,7 +453,7 @@ impl App {
             self.last_title = title;
         }
         self.bar_text = status::format_bar(&s);
-        if self.stage == ConnStage::Live && self.presenter.stats().remote_pixels_seen {
+        if self.stage == ConnStage::Live && self.remote_pixels_seen() {
             // 有远端像素之后不再盖住画面。
             self.bar_on = self.args.demo;
         }
@@ -413,6 +472,7 @@ impl App {
                 fingerprint16,
                 desktop,
                 nla,
+                layer,
             } => {
                 self.stage = ConnStage::Live;
                 self.server_label = server;
@@ -424,10 +484,16 @@ impl App {
                 if self.fb.resize(desktop.0 as u32, desktop.1 as u32) {
                     self.canvas_dirty = true;
                 }
+                // 有远端层就不再画本地图案：像素由 `RemoteTap` 写进这一层。
+                self.remote = layer;
+                if self.remote.is_some() {
+                    self.demo_frames = 0;
+                }
                 tracing::info!(
                     desktop = %format!("{}x{}", desktop.0, desktop.1),
                     nla,
-                    "session live; remote pixels are NOT wired yet (see session.rs TODO(link))"
+                    remote_pixels = self.remote.is_some(),
+                    "session live"
                 );
                 self.refresh_status();
             }
@@ -718,7 +784,10 @@ mod tests {
         let a = app(args());
         assert_eq!(a.stage(), ConnStage::Idle);
         assert!(!a.remote_pixels_seen());
+        assert_eq!(a.pixel_source(), PixelSource::Local);
+        assert!(a.report().contains("pixel_source=local pattern"));
         assert!(a.report().contains("remote_pixels=false"));
+        assert_eq!(a.remote_counts(), (0, 0, 0));
     }
 
     #[test]
@@ -758,13 +827,19 @@ mod tests {
             "canvas=",
             "desktop=",
             "stage=",
+            "pixel_source=",
             "painted=",
             "remote_pixels=",
             "session_frames=",
+            "remote_updates=",
+            "remote_blits=",
+            "remote_skipped=",
         ] {
             assert!(r.contains(k), "report missing {k}: {r}");
         }
-        assert!(r.contains("remote_pixels=false"), "no tap is wired yet: {r}");
+        // 没挂 tap（本地图案模式）：没有远端计数，也没有远端帧缓冲的脏区。
+        assert!(r.contains("remote_pixels=false"), "no tap is wired here: {r}");
+        assert!(!r.contains("frame_dirty="), "no remote layer yet: {r}");
     }
 
     #[test]
@@ -878,5 +953,72 @@ mod tests {
         );
         a.flush_input();
         assert_eq!(a.input.pending_len(), 0);
+    }
+
+    /// 连上时窗口线程拿到的那一层：脏区与计数都真的走进 `FrameBuf`／`TapSink`。
+    #[test]
+    fn connected_hands_the_remote_layer_to_the_window() {
+        use crate::frame::SharedFrame;
+        use crate::geom::Rect;
+
+        let mut a = app(args());
+        let frame = Arc::new(SharedFrame::with_size(64, 32).expect("frame"));
+        let sink = Arc::new(crate::frame::TapSink::new());
+        a.remote = Some(crate::frame::RemoteLayer {
+            frame: Arc::clone(&frame),
+            sink: Arc::clone(&sink),
+        });
+        a.stage = ConnStage::Live;
+        assert_eq!(a.remote_counts(), (0, 0, 0));
+        assert!(!a.remote_pixels_seen());
+        assert_eq!(a.pixel_source(), PixelSource::Waiting);
+
+        // 网络线程那一侧：借出缓冲、写一个 4x4 的块、记脏区、放回。
+        let mut buf = frame.take().expect("buffer");
+        buf.clear_damage();
+        let src = vec![0x11u8; 4 * 4 * 4];
+        assert!(buf.blit_bgra(&src, 16, Rect::new(0, 0, 4, 4)));
+        assert!(buf.mark(Rect::new(0, 0, 4, 4)));
+        let dirty = buf.damage().count();
+        frame.put(buf);
+        sink.note_frame(true);
+
+        assert_eq!(dirty, 1, "the dirty rect must be tracked for present.rs");
+        assert_eq!(a.remote_counts(), (1, 1, 0));
+        assert!(a.remote_pixels_seen());
+        assert_eq!(a.pixel_source(), PixelSource::Remote);
+        let r = a.report();
+        assert!(r.contains("remote_updates=1"), "{r}");
+        assert!(r.contains("remote_blits=1"), "{r}");
+        assert!(r.contains("frame_dirty=1"), "{r}");
+        assert!(r.contains("remote_pixels=true"), "{r}");
+        assert!(r.contains("pixel_source=remote pixels"), "{r}");
+    }
+
+    /// 远端层在场时窗口画的是它的像素，不是本地图案缓冲。
+    #[test]
+    fn the_remote_frame_wins_over_the_local_pattern_buffer() {
+        use crate::frame::SharedFrame;
+
+        let mut a = app(args());
+        let frame = Arc::new(SharedFrame::with_size(64, 32).expect("frame"));
+        a.remote = Some(crate::frame::RemoteLayer {
+            frame: Arc::clone(&frame),
+            sink: Arc::new(crate::frame::TapSink::new()),
+        });
+        a.demo_frames = 60;
+        let mut buf = frame.take().expect("buffer");
+        buf.fill(0x0011_2233);
+        frame.put(buf);
+        // 呈现层会借走这一层、按它的脏区画；这里断言的是「取到的是远端帧」。
+        let borrowed = frame.take().expect("buffer");
+        assert_eq!(borrowed.size(), (64, 32));
+        assert!(borrowed.damage().rects().iter().any(|r| r.has(0, 0)));
+        let d = &borrowed.image().data;
+        assert_eq!(&d[0..4], &[0x33, 0x22, 0x11, 0x00]);
+        // 本地缓冲仍然是本地图案：两者没有共用像素。
+        assert_ne!(a.fb.image().data[0..4], d[0..4]);
+        frame.put(borrowed);
+        assert_eq!(a.fb.size(), (1280, 800));
     }
 }

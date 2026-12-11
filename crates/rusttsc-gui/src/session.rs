@@ -3,22 +3,10 @@
 //! 全部在后台线程跑，`main()` 起来后立刻开窗口，不阻塞。事件与控制走两条 mpsc：
 //! 上行 [`CtrlMsg`]（输入事件、关闭），下行 [`UiMsg`]（连接结果、帧信号、结束）。
 //!
-//! 现在是**只能拿到脏区矩形、拿不到像素**的那一段：`SessionEvent::Graphics(rect)`
-//! 只报区域，解码缓冲在 `rusttsc_net::session::read_loop` 内部，公开面没有出口。
-//! 细节与接缝见本文件开头的 `TODO(link)`。
-
-// TODO(link): 远端像素接入点。
-//   现状：`rusttsc_net::session::read_loop` 内部持有 `DecodedImage`（`session.rs` 里
-//   `let mut image = DecodedImage::new(...)`），而它对上层只发 `SessionEvent::Graphics(rect)`。
-//   `SessionHandle` 只有 `input`/`events`/`metrics`/`cancel`/`size`，没有任何取像素的出口；
-//   `ironrdp_session::ActiveStage` 也没有暴露 image。另一个 agent 正在加 `FrameTap` 钩子，
-//   形状是 `fn on_frame(&mut self, image: &DecodedImage, rect: &InclusiveRectangle)`。
-//   接法：把那个钩子的实现包成 `crate::frame::FrameTap`（`FrameTap::on_frame` 的签名已经
-//   对齐成 `&mut rusttsc_common::frame::Frame` + `InclusiveRectangle`），在
-//   `SessionCfg` 里挂上，然后在 `run_worker` 的 `SessionEvent::Graphics` 分支里
-//   不必再做任何事——像素会由钩子直接写进当场复用的帧缓冲。
-//   在那之前，本文件的默认实现是 `NullTap`：**窗口不会显示远端画面**，
-//   只显示 `present::demo` 自绘的图案，日志与状态栏都会说明这一点。
+//! 远端像素走 `SessionIo.tap`：[`crate::tap::RemoteTap`] 实现 `rusttsc_net::session::FrameTap`，
+//! 在会话循环里按脏矩形直接写进 [`crate::frame::SharedFrame`]；本文件只负责把那份共享缓冲
+//! 与计数交给窗口线程（[`UiMsg::Connected`]），`SessionEvent::Graphics` 只用来唤醒重绘。
+//! `--host` 为空时（`--self-test` 路径）不挂 tap，窗口画 [`crate::demo`] 的本地图案。
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -29,8 +17,9 @@ use rusttsc_net::{run_session, CertPolicy, ChanCfg, ConnectOpts, NetMetrics, Ses
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use crate::frame::NullTap;
+use crate::frame::RemoteLayer;
 use crate::stats::Fps;
+use crate::tap::RemoteTap;
 
 /// 会话事件队列深度（与 rusttsc-net 的默认一致）。
 pub const EVENT_QUEUE: usize = 128;
@@ -112,6 +101,8 @@ pub enum UiMsg {
         desktop: (u16, u16),
         /// 是否走了 NLA。
         nla: bool,
+        /// 远端像素层（共享帧缓冲 + 计数）；没挂 tap 时为 `None`（本地图案模式）。
+        layer: Option<RemoteLayer>,
     },
     /// 有新的像素/脏区需要重绘（真实场景由 [`FrameSignal`] 发）。
     Frame,
@@ -306,6 +297,9 @@ fn run_worker(
             connected.result.desktop_size.width,
             connected.result.desktop_size.height,
         );
+        // 远端像素层：窗口线程拿这一份，网络线程拿 tap 里那一份。
+        let tap = RemoteTap::spawn(u32::from(desktop.0), u32::from(desktop.1));
+        let layer = tap.as_ref().map(|t| t.layer.clone());
         signal.notify();
         let _ = ui.send(UiMsg::Connected {
             server: connected.server.clone(),
@@ -314,15 +308,23 @@ fn run_worker(
             fingerprint16: connected.tls.fingerprint.chars().take(16).collect(),
             desktop,
             nla: connected.nla.is_some(),
+            layer: layer.clone(),
         });
 
         let metrics = connected.metrics.clone();
         let (hub, _ends, out_rx) = connected.channels(ChanCfg::default());
         let session_cancel = CancellationToken::new();
         let cfg_session = connected.session_cfg();
-        let (mut handle, io) = session_io(&cfg_session, metrics.clone(), session_cancel.clone());
+        let (mut handle, mut io) = session_io(&cfg_session, metrics.clone(), session_cancel.clone());
 
-        let mut tap = NullTap;
+        // 有远端像素层就挂上去（`--host` 路径）；没有则留 `None`，窗口画本地图案。
+        match tap {
+            Some(t) => {
+                io.tap = Some(Box::new(t));
+                tracing::info!(desktop = %format!("{}x{}", desktop.0, desktop.1), "remote pixel tap attached");
+            }
+            None => tracing::info!("no remote pixel layer; window keeps the local test pattern"),
+        }
         let runner = run_session(
             connected.framed,
             connected.result,
@@ -354,10 +356,7 @@ fn run_worker(
                 },
                 ev = handle.events.recv() => match ev {
                     Some(SessionEvent::Graphics(_rect)) => {
-                        // 像素由 FrameTap 写进帧缓冲，这里只负责唤醒窗口重绘。
-                        // 现在挂的是 NullTap，所以这一支只统计帧数，不产生远端画面。
-                        // 换成真实现时，`tap` 直接接过 on_frame 就行，本循环不用改。
-                        let _ = &mut tap;
+                        // 像素由 `RemoteTap` 写进共享帧缓冲，这里只唤醒窗口重绘。
                         signal.notify();
                     }
                     Some(SessionEvent::Terminate(msg)) => break format!("server terminated: {msg}"),
@@ -478,5 +477,24 @@ mod tests {
         let d = describe(&e);
         assert!(d.contains("credential"), "{d}");
         assert!(d.starts_with('['), "{d}");
+    }
+
+    /// 连上之后窗口线程拿到的层与网络线程挂上去的是同一份像素与计数。
+    #[test]
+    fn the_connected_layer_shares_one_frame_with_the_tap() {
+        let tap = RemoteTap::spawn(64, 32).expect("layer");
+        let layer = tap.layer.clone();
+        assert!(Arc::ptr_eq(&layer.frame, &tap.layer.frame));
+        assert!(Arc::ptr_eq(&layer.sink, &tap.layer.sink));
+        assert_eq!(layer.frame.size(), Some((64, 32)));
+        assert_eq!(layer.sink.frames(), 0);
+    }
+
+    /// 颜色深、只挂到 `SessionIo.tap` 上就不怕类型不匹配。
+    #[test]
+    fn the_tap_is_a_boxed_net_frame_tap() {
+        let tap = RemoteTap::spawn(8, 8).expect("layer");
+        let boxed: Box<dyn rusttsc_net::session::FrameTap + Send> = Box::new(tap);
+        assert!(std::mem::size_of_val(&boxed) > 0);
     }
 }

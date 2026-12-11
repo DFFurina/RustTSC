@@ -5,6 +5,28 @@
 
 pub use crate::simd::masked_row_copy;
 
+/// 4 字节源像素在内存里的排布，帧缓冲只认这个，不直接依赖 ironrdp 的类型。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SrcLayout {
+    /// B,G,R,A：与帧缓冲同一序，可以整行按 u32 掩码搬。
+    Bgra,
+    /// R,G,B,A：要交换 R/B。
+    Rgba,
+    /// 大端排布（ARgb32/XRgb32/ABgr32/XBgr32），读进来先 `swap_bytes`。
+    Marshalled,
+}
+
+impl SrcLayout {
+    /// `(swap, marshalled)`，给 [`crate::frame::FrameBuf::blit_clamped`] 用。
+    pub const fn flags(self) -> (bool, bool) {
+        match self {
+            Self::Bgra => (false, false),
+            Self::Rgba => (true, false),
+            Self::Marshalled => (false, true),
+        }
+    }
+}
+
 /// BGRA8888 字节流 → u32 帧缓冲。
 pub fn load_bgra_u32(
     dst: &mut [u32],

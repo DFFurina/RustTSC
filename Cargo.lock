@@ -4101,6 +4101,7 @@ dependencies = [
  "android-activity",
  "ironrdp-input",
  "ironrdp-pdu 0.9.0",
+ "ironrdp-session",
  "raw-window-handle",
  "rusttsc-common",
  "rusttsc-graphics",

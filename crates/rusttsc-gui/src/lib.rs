@@ -2,16 +2,17 @@
 //!
 //! 模块分工：
 //! - [`dirty`] / [`geom`] / [`pixfmt`] / [`simd`]：渲染底座（脏区、几何、像素格式、SSE2 内核）；
-//! - [`frame`]：远端帧缓冲与像素源接缝 [`frame::FrameTap`]；
+//! - [`frame`]：远端帧缓冲、跨线程共享与像素源接缝 [`frame::FrameTap`]；
+//! - [`tap`]：把 `rusttsc-net` 的解码画面写进帧缓冲的真实现（[`tap::RemoteTap`]）；
 //! - [`present`]：具等比缩放、画布、softbuffer 搬运，热路径零分配；
 //! - [`font`] / [`demo`]：内置 5x7 点阵字模、连上之前的自检图案；
 //! - [`input`]：winit 事件 → `FastPathInputEvent`，鼠标坐标按缩放换算回远端；
 //! - [`session`]：tokio 后台线程里的 `connect` + `run_session`；
 //! - [`app`]：winit 事件循环与状态机；[`cli`]：参数。
 //!
-//! 当前**已知缺口**（不伪装）：`rusttsc-net` 的公开面只给出脏区矩形，
-//! 拿不到解码后的像素，所以窗口现在显示的是自检图案而不是远端画面。
-//! 接法与证据见 [`session`] 顶部的 `TODO(link)`。
+//! 像素来源有两条：连上服务端时走 [`tap::RemoteTap`]（真实远端画面，脏矩形直接进
+//! [`frame::FrameBuf`]）；`--host` 为空（`--self-test` 路径）时挂 [`frame::NullTap`]，
+//! 窗口画 [`demo`] 的本地图案。当前是哪一条，看状态栏与自检报告的 `pixel_source`。
 
 pub mod app;
 pub mod cli;
@@ -27,6 +28,7 @@ pub mod session;
 pub mod simd;
 pub mod stats;
 pub mod status;
+pub mod tap;
 
 #[cfg(test)]
 pub mod alloc_probe;
@@ -37,14 +39,15 @@ pub mod alloc_probe;
 pub static COUNTING_ALLOC: alloc_probe::CountingAlloc = alloc_probe::CountingAlloc;
 
 pub use dirty::{Damage, MAX_RECTS};
-pub use frame::{FrameBuf, FrameTap, NullTap};
+pub use frame::{FrameBuf, FrameTap, NullTap, RemoteLayer, SharedFrame, TapSink};
 pub use geom::Rect;
 pub use input::{scancode_of, InputTranslator};
-pub use pixfmt::{load_bgra_u32, rgb565_to_u32, store_bgra_u32, u32_to_rgb565};
+pub use pixfmt::{load_bgra_u32, rgb565_to_u32, store_bgra_u32, u32_to_rgb565, PixLayout};
 pub use present::{Canvas, PresentStats, Presenter, Viewport};
 pub use session::{SessionBridge, SessionConfig, UiMsg};
 pub use simd::masked_row_copy;
-pub use status::{ConnStage, StatusInput};
+pub use status::{ConnStage, PixelSource, StatusInput};
+pub use tap::RemoteTap;
 
 /// 日志初始化。正文一律英文；默认 `info`，`--trace` 或 `RUSTTSC_LOG` 可以调。
 pub fn tracing_init() {

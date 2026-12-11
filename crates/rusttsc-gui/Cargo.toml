@@ -28,6 +28,8 @@ tokio-util = { version = "0.7", features = ["rt"] }
 # 与 rusttsc-net 同一代：ironrdp-input 0.7 / ironrdp-pdu 0.9（见 docs/stack/crate-matrix.md）。
 ironrdp-input = "0.7"
 ironrdp-pdu = "0.9"
+# 远端像素出口：`FrameTap::on_frame` 收的是 `DecodedImage`；与 rusttsc-cli 同一版本。
+ironrdp-session = "0.11"
 
 [target.'cfg(target_os = "android")'.dependencies]
 android-activity = { version = "0.6", features = ["native-activity"] }

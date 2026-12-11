@@ -33,6 +33,40 @@ impl ConnStage {
     }
 }
 
+/// 窗口里画的像素从哪来：本地自检图案，还是真实远端画面。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PixelSource {
+    /// 还没连（或 `--host` 为空）：画内置图案。
+    #[default]
+    Local,
+    /// 已连上，但远端还没送来第一块脏矩形。
+    Waiting,
+    /// 正在画远端画面。
+    Remote,
+}
+
+impl PixelSource {
+    /// 状态栏/日志里的一句话。
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Local => "local pattern",
+            Self::Waiting => "waiting remote pixels",
+            Self::Remote => "remote pixels",
+        }
+    }
+
+    /// 由「会话阶段 + 远端脏矩形计数」定状态。
+    pub const fn of(stage: ConnStage, remote_rects: u64) -> Self {
+        if remote_rects > 0 {
+            Self::Remote
+        } else if matches!(stage, ConnStage::Connecting | ConnStage::Live) {
+            Self::Waiting
+        } else {
+            Self::Local
+        }
+    }
+}
+
 /// 状态文本需要的全部读数。
 #[derive(Debug, Clone, Default)]
 pub struct StatusInput {
@@ -40,6 +74,8 @@ pub struct StatusInput {
     pub server: String,
     /// 连接阶段。
     pub stage: ConnStage,
+    /// 像素来源。
+    pub source: PixelSource,
     /// TLS 版本，例如 `TLSv1_3`。
     pub tls_version: Option<String>,
     /// 证书链长度。
@@ -132,7 +168,7 @@ pub fn format_title(s: &StatusInput) -> String {
 /// 状态栏一行（窗口内，用内置点阵字模画）。
 pub fn format_bar(s: &StatusInput) -> String {
     let mut line = format!(
-        "{} {} {}x{} scale {:.2} {:.1}fps rx {} tx {} rtt {} drop {}",
+        "{} {} {}x{} scale {:.2} {:.1}fps rx {} tx {} rtt {} drop {} | {}",
         s.stage.label(),
         short_server(&s.server),
         s.desktop.0,
@@ -143,6 +179,7 @@ pub fn format_bar(s: &StatusInput) -> String {
         human_bytes(s.tx_bytes),
         human_rtt(s.rtt),
         s.dropped,
+        s.source.label(),
     );
     if let Some(f) = &s.failure {
         line.push_str(" | ");
@@ -178,6 +215,7 @@ mod tests {
         StatusInput {
             server: "10.0.0.5:3389".into(),
             stage: ConnStage::Live,
+            source: PixelSource::Remote,
             tls_version: Some("TLSv1_3".into()),
             tls_chain: 2,
             tls_fp16: "0123456789abcdef".into(),
@@ -242,6 +280,33 @@ mod tests {
         let b = format_bar(&sample());
         assert!(!b.contains('\n'));
         assert!(b.contains("drop 3"));
+    }
+
+    #[test]
+    fn bar_says_where_the_pixels_come_from() {
+        // 本地图案模式必须与远端画面在状态栏上分得清。
+        assert!(format_bar(&StatusInput::default()).contains("local pattern"));
+        let mut s = sample();
+        s.source = PixelSource::Waiting;
+        assert!(format_bar(&s).contains("waiting remote pixels"));
+        assert!(format_bar(&s).contains("remote pixels"));
+        assert!(format_bar(&sample()).contains("remote pixels"));
+    }
+
+    #[test]
+    fn pixel_source_follows_stage_and_remote_count() {
+        assert_eq!(PixelSource::of(ConnStage::Idle, 0), PixelSource::Local);
+        assert_eq!(PixelSource::of(ConnStage::Connecting, 0), PixelSource::Waiting);
+        assert_eq!(PixelSource::of(ConnStage::Live, 0), PixelSource::Waiting);
+        assert_eq!(PixelSource::of(ConnStage::Live, 7), PixelSource::Remote);
+        assert_eq!(PixelSource::of(ConnStage::Closed, 0), PixelSource::Local);
+        for s in [
+            PixelSource::Local,
+            PixelSource::Waiting,
+            PixelSource::Remote,
+        ] {
+            assert!(!s.label().is_empty());
+        }
     }
 
     #[test]

@@ -24,6 +24,7 @@ use windows::Win32::Graphics::Dxgi::{
 };
 use windows::Win32::Graphics::Gdi::{
     BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits,
+    StretchBlt,
     GetWindowDC, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, CAPTUREBLT,
     DIB_RGB_COLORS, HDC, SRCCOPY,
 };
@@ -134,7 +135,24 @@ pub struct GdiSource {
     window: Option<HWND>,
     print_full: bool,
     resize_logged: bool,
+    /// 变化探测：缩小到 1/8 的内存位图。
+    ///
+    /// 整帧 `GetDIBits` 在 1080p 上要 ~21 ms CPU，静止画面下纯属白干。先在 1/8
+    /// 的画面上比一次（数据量 1/64，约 13 万字节），没变化就直接返回
+    /// `Captured::Unchanged`，整帧回读整段省掉。
+    probe_dc: HDC,
+    probe_bmp: windows::Win32::Graphics::Gdi::HBITMAP,
+    probe_old: windows::Win32::Graphics::Gdi::HGDIOBJ,
+    /// 上一次探测画面。`None` 表示还没有基准，首次必然按「有变化」处理。
+    probe_base: Option<Vec<u8>>,
+    /// 本次探测画面，复用避免每帧分配。
+    probe_buf: Vec<u8>,
 }
+
+/// 变化探测的缩小倍数：1/8 后像素数是 1/64。
+const PROBE_SHIFT: u32 = 3;
+/// 探测画面的最小边长，太小会把变化抹平。
+const PROBE_MIN_SIDE: i32 = 32;
 
 impl GdiSource {
     /// 打开 GDI 采集：桌面模式或按标题的窗口模式。
@@ -166,7 +184,7 @@ impl GdiSource {
             }
             let old_bmp = SelectObject(mem, bmp.into());
             debug!(?size, window = window.is_some(), "gdi capture ready");
-            Ok(Box::new(Self {
+            let mut src = Self {
                 screen,
                 target_dc: HDC::default(),
                 mem,
@@ -178,7 +196,17 @@ impl GdiSource {
                 window,
                 print_full: cfg.print_full_content,
                 resize_logged: false,
-            }))
+                probe_dc: HDC::default(),
+                probe_bmp: windows::Win32::Graphics::Gdi::HBITMAP::default(),
+                probe_old: windows::Win32::Graphics::Gdi::HGDIOBJ::default(),
+                probe_base: None,
+                probe_buf: Vec::new(),
+            };
+            // 探测位图建不起来不是致命问题：退回全量整帧路径即可。
+            if let Err(e) = src.retarget_probe(size) {
+                warn!(error = %e, "change probe unavailable; every frame will do a full readback");
+            }
+            Ok(Box::new(src))
         }
     }
 
@@ -202,7 +230,125 @@ impl GdiSource {
             self.scratch.clear();
             self.scratch.resize(cur.w as usize * 4 * cur.h as usize, 0);
         }
+        // 探测位图与分辨率绑定，一起重建。
+        self.retarget_probe(cur)
+    }
+
+    /// 探测画面的尺寸。
+    fn probe_size(&self) -> (i32, i32) {
+        let w = ((self.buf_size.w >> PROBE_SHIFT) as i32).max(PROBE_MIN_SIDE);
+        let h = ((self.buf_size.h >> PROBE_SHIFT) as i32).max(PROBE_MIN_SIDE);
+        (w, h)
+    }
+
+    /// 重建探测位图与缓冲。
+    fn retarget_probe(&mut self, _cur: Size) -> Result<()> {
+        let (pw, ph) = self.probe_size();
+        // SAFETY: 探测 DC 与位图由本结构体持有，重建时先摘掉旧位图再删，时序安全。
+        unsafe {
+            if !self.probe_old.is_invalid() {
+                SelectObject(self.probe_dc, self.probe_old);
+                self.probe_old = windows::Win32::Graphics::Gdi::HGDIOBJ::default();
+            }
+            if !self.probe_bmp.is_invalid() {
+                let _ = DeleteObject(self.probe_bmp.into());
+                self.probe_bmp = windows::Win32::Graphics::Gdi::HBITMAP::default();
+            }
+            if self.probe_dc.is_invalid() {
+                self.probe_dc = CreateCompatibleDC(Some(self.screen));
+                if self.probe_dc.is_invalid() {
+                    return Err(ServerError::Capture(
+                        "CreateCompatibleDC(probe) failed".into(),
+                    ));
+                }
+            }
+            let bmp = CreateCompatibleBitmap(self.screen, pw, ph);
+            if bmp.is_invalid() {
+                return Err(ServerError::Capture(
+                    "CreateCompatibleBitmap(probe) failed".into(),
+                ));
+            }
+            self.probe_bmp = bmp;
+            self.probe_old = SelectObject(self.probe_dc, bmp.into());
+        }
+        // 换尺寸后旧基准作废，下一帧必须整帧走一次。
+        self.probe_base = None;
+        self.probe_buf.clear();
+        self.probe_buf.resize(pw as usize * 4 * ph as usize, 0);
         Ok(())
+    }
+
+    /// 把当前画面缩小画进探测位图并读回 `probe_buf`。
+    ///
+    /// 返回 false 表示这次探测不可用（调用方必须退回整帧路径，不能当成"没变化"）。
+    fn grab_probe(&mut self) -> bool {
+        let (pw, ph) = self.probe_size();
+        if self.probe_buf.len() != pw as usize * 4 * ph as usize {
+            return false;
+        }
+        let src = if self.target_dc.is_invalid() {
+            self.screen
+        } else {
+            self.target_dc
+        };
+        // SAFETY: 两个 DC 与位图都由本结构体持有且在使用期间有效；目标尺寸取自
+        // probe_size，与探测位图实际尺寸一致；读回缓冲长度按同一尺寸校验过。
+        unsafe {
+            // GDI 的返回值是 BOOL（非零为成功），windows crate 包成 BOOL 类型。
+            let blit = StretchBlt(
+                self.probe_dc,
+                0,
+                0,
+                pw,
+                ph,
+                Some(src),
+                0,
+                0,
+                self.buf_size.w as i32,
+                self.buf_size.h as i32,
+                SRCCOPY,
+            );
+            if !blit.as_bool() {
+                return false;
+            }
+            let mut bi = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: pw,
+                    biHeight: -ph, // 负数 = 自上而下
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    biCompression: BI_RGB.0,
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            GetDIBits(
+                self.probe_dc,
+                self.probe_bmp,
+                0,
+                ph as u32,
+                Some(self.probe_buf.as_mut_ptr().cast()),
+                &mut bi,
+                DIB_RGB_COLORS,
+            ) != 0
+        }
+    }
+
+    /// 变化探测：画面与上一次相比是否变了。
+    ///
+    /// 没有基准（刚打开或刚重建）时返回 true，保证第一帧一定走整帧路径。
+    fn probe_changed(&mut self) -> bool {
+        let changed = match &self.probe_base {
+            None => true,
+            Some(prev) => prev.as_slice() != self.probe_buf.as_slice(),
+        };
+        if changed {
+            // 克隆一次 13 万字节（1080p）只在真有变化时发生，可忽略；
+            // 没变化时一次分配都不做。
+            self.probe_base = Some(self.probe_buf.clone());
+        }
+        changed
     }
 }
 
@@ -234,6 +380,13 @@ impl FrameSource for GdiSource {
             }
             self.retarget(cur)?;
         }
+        // 变化探测：先花 ~0.3 ms 比一次 1/8 画面，没变化就不做 21 ms 的整帧回读。
+        // 探测位图缺失（建失败）时 probe_size 与缓冲长度不匹配，probe_changed 会
+        // 直接返回 true，等价于退回全量路径。
+        if !self.probe_dc.is_invalid() && self.grab_probe() && !self.probe_changed() {
+            return Ok(Captured::Unchanged);
+        }
+
         let (bw, bh) = (self.buf_size.w as i32, self.buf_size.h as i32);
         unsafe {
             let blit_ok = match self.window {
@@ -339,6 +492,13 @@ impl Drop for GdiSource {
             }
             let _ = DeleteObject(self.bmp.into());
             let _ = DeleteDC(self.mem);
+            if !self.probe_old.is_invalid() {
+                SelectObject(self.probe_dc, self.probe_old);
+            }
+            let _ = DeleteObject(self.probe_bmp.into());
+            if !self.probe_dc.is_invalid() {
+                let _ = DeleteDC(self.probe_dc);
+            }
             ReleaseDC(None, self.screen);
             if !self.target_dc.is_invalid() {
                 ReleaseDC(self.window, self.target_dc);

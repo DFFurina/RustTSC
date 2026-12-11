@@ -1,8 +1,13 @@
-//! 远端帧缓冲与像素源接缝。
+//! 远端帧缓冲、像素源接缝与跨线程共享。
 //!
 //! 本 crate 持有「远端桌面像素」的唯一一份缓冲（`rusttsc_common::frame::Frame`）。
-//! 脏区来自 [`rusttsc_net::SessionEvent::Graphics`]，只给出矩形；像素按 [`FrameTap`]
-//! 契约写进缓冲——这是与网络层之间唯一的接缝，见 `TODO(link)`。
+//! 脏区来自 [`rusttsc_net::SessionEvent::Graphics`]，像素由
+//! `rusttsc_net::session::FrameTap` 的实现（[`crate::tap::RemoteTap`]）直接写进缓冲。
+//! 网络线程与窗口线程之间用 [`SharedFrame`] 交接：写的一方加锁后按行拷脏矩形，
+//! 画的一方把缓冲短暂「借出」（[`SharedFrame::take`]）再放回。
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 use ironrdp_pdu::geometry::InclusiveRectangle;
 use rusttsc_common::frame::Frame;
@@ -11,6 +16,7 @@ use rusttsc_net::SessionEvent;
 
 use crate::dirty::Damage;
 use crate::geom::Rect;
+use crate::pixfmt::PixLayout;
 
 /// 远端像素源：把某个非远端系统的已解码画面写进远端帧缓冲。
 ///
@@ -23,8 +29,8 @@ pub trait FrameTap {
 
 /// 没有接入像素源的实现：什么都写。
 ///
-/// 用它时窗口只画这个 crate 自己生成的图案（`present::demo::paint`），
-/// 远端画面**不会**出现，日志里也会明说。
+/// 用它时窗口只画这个 crate 自己生成的图案（[`crate::demo::paint`]），
+/// 远端画面**不会**出现，日志与状态栏都会标成「本地图案」。
 #[derive(Debug, Default, Clone, Copy)]
 pub struct NullTap;
 
@@ -32,6 +38,28 @@ impl FrameTap for NullTap {
     fn on_frame(&mut self, _image: &mut Frame, _rect: InclusiveRectangle) -> bool {
         false
     }
+}
+
+/// 源图的一个 4 字节像素 → `0x00RRGGBB`。
+///
+/// `swap` 表示内存里是 RGB 序，`marshalled` 表示大端排布（RDP 把像素当 u32 大端写盘，
+/// 落到 x86 小端内存里就是反的）；判断见 [`crate::pixfmt::SrcLayout`]。
+#[inline]
+pub(crate) fn bgra_to_u32(p: &[u8]) -> u32 {
+    u32::from_le_bytes([p[0], p[1], p[2], p[3]]) & 0x00ff_ffff
+}
+
+/// 一个源像素 → `0x00RRGGBB`；`swap` 表示内存里是 RGB 序，`marshalled` 表示大端排布。
+#[inline]
+fn px_to_u32(p: &[u8], swap: bool, marshalled: bool) -> u32 {
+    let v = u32::from_le_bytes([p[0], p[1], p[2], p[3]]);
+    let v = if marshalled { v.swap_bytes() } else { v };
+    let v = if swap {
+        ((v & 0x00ff_0000) >> 16) | (v & 0x0000_ff00) | ((v & 0x0000_00ff) << 16)
+    } else {
+        v
+    };
+    v & 0x00ff_ffff
 }
 
 /// 远端帧缓冲：像素 + 本帧脏区。
@@ -170,9 +198,57 @@ impl FrameBuf {
             // 逐像素摊成 0x00RRGGBB：BGRA 字节序在 u32 里就是 B,G,R,A，
             // 只把 alpha 清成 0（softbuffer 要求高 8 位为 0）。
             for (d, s) in dst.chunks_exact_mut(4).zip(row.chunks_exact(4)) {
-                d.copy_from_slice(
-                    &(u32::from_le_bytes([s[0], s[1], s[2], s[3]]) & 0x00ff_ffff).to_le_bytes(),
-                );
+                d.copy_from_slice(&bgra_to_u32(s).to_le_bytes());
+            }
+        }
+        true
+    }
+
+    /// 把 `DecodedImage` 的某个矩形写进帧：源与目标一起夹紧，只拷相交部分。
+    ///
+    /// 源行偏移用 `sstride`，目标行偏移用本帧的 stride，两者可以不同；
+    /// 矩形越界只裁不 panic，裁剪后为空（或源缓冲区装不下这块矩形）返回 `false` 且不写像素。
+    /// `sfmt` 说明源像素的排布（见 [`crate::pixfmt::SrcLayout`]）。
+    pub fn blit_clamped(
+        &mut self,
+        src: &[u8],
+        sstride: usize,
+        sfmt: SrcLayout,
+        r: Rect,
+    ) -> bool {
+        if src.is_empty() || sstride == 0 || r.is_empty() {
+            return false;
+        }
+        let (w, h) = self.size();
+        let d = r.clamp(w, h);
+        if d.is_empty() {
+            return false;
+        }
+        // 源缓冲区至少要装得下矩形右下角那一个像素，否则这块矩形根本不在源里。
+        let need = (d.y.saturating_add(d.h) as usize)
+            .saturating_mul(sstride)
+            .saturating_add(d.x.saturating_add(d.w) as usize * 4);
+        if src.len() < need {
+            return false;
+        }
+        let (swap, marshalled) = sfmt.flags();
+        let dstride = self.img.stride;
+        // 源是 BGRA 序时整行可以按 u32 掩码搬，比逐字节解释快。
+        let fast = !swap && !marshalled;
+        for i in 0..d.h {
+            let so = (d.y + i) as usize * sstride + d.x as usize * 4;
+            let dofs = (d.y + i) as usize * dstride + d.x as usize * 4;
+            let n = d.w as usize * 4;
+            let row = &src[so..so + n];
+            let dst = &mut self.img.data[dofs..dofs + n];
+            if fast {
+                for (d4, s4) in dst.chunks_exact_mut(4).zip(row.chunks_exact(4)) {
+                    d4.copy_from_slice(&bgra_to_u32(s4).to_le_bytes());
+                }
+            } else {
+                for (d4, s4) in dst.chunks_exact_mut(4).zip(row.chunks_exact(4)) {
+                    d4.copy_from_slice(&px_to_u32(s4, swap, marshalled).to_le_bytes());
+                }
             }
         }
         true
@@ -186,6 +262,129 @@ impl FrameBuf {
         }
         self.mark_full();
     }
+}
+
+/// 跨线程共享的远端帧缓冲：网络线程写，窗口线程画。
+///
+/// 写的一方用互斥锁短临界区（只拷脏矩形），画的一方用 [`Self::take`] 先借出再画，
+/// 避免整帧拷贝与长时间持锁。
+pub struct SharedFrame {
+    inner: Mutex<FrameBuf>,
+}
+
+impl SharedFrame {
+    /// 用一块已建好的帧缓冲包一层。
+    pub fn new(buf: FrameBuf) -> Self {
+        Self {
+            inner: Mutex::new(buf),
+        }
+    }
+
+    /// 建一块 w×h 的共享帧。
+    pub fn with_size(w: u32, h: u32) -> Option<Self> {
+        FrameBuf::new(w, h).map(Self::new)
+    }
+
+    /// 借出缓冲；锁被占用或中毒时返回 `None`。
+    pub fn take(&self) -> Option<FrameBuf> {
+        self.inner.lock().ok()?.take()
+    }
+
+    /// 把借出的缓冲放回。
+    pub fn put(&self, buf: FrameBuf) {
+        match self.inner.lock() {
+            Ok(mut g) => *g = buf,
+            Err(_) => tracing::error!("shared frame lock poisoned"),
+        }
+    }
+
+    /// 是否正有人在用这块缓冲（呈现线程在画）。
+    pub fn is_taken(&self) -> bool {
+        match self.inner.try_lock() {
+            Ok(g) => g.is_none(),
+            Err(_) => true,
+        }
+    }
+
+    /// 有没有现成的远端像素可画。
+    pub fn has_pending(&self) -> bool {
+        match self.inner.try_lock() {
+            Ok(g) => g.is_some(),
+            Err(_) => true,
+        }
+    }
+
+    /// 尺寸；锁被占用时返回 `None`。
+    pub fn size(&self) -> Option<(u32, u32)> {
+        self.inner.lock().ok().and_then(|g| g.as_ref().map(|f| f.size()))
+    }
+}
+
+impl FrameBuf {
+    /// 把缓冲取走，留下一个空的（用于「借出去画」）。
+    fn take(&mut self) -> Option<FrameBuf> {
+        if self.img.w == 0 || self.img.h == 0 {
+            return None;
+        }
+        let empty = FrameBuf::new(1, 1)?;
+        Some(std::mem::replace(self, empty))
+    }
+}
+
+/// 远端像素成败计数：由 [`crate::tap::RemoteTap`] 累加，窗口线程只读。
+///
+/// 用原子而不是锁：写发生在网络线程热路径上，读只为了状态栏与自检报告。
+#[derive(Debug, Default)]
+pub struct TapSink {
+    frames: AtomicU64,
+    rects: AtomicU64,
+    skipped: AtomicU64,
+}
+
+impl TapSink {
+    /// 新建全零计数。
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// 一次 `on_frame` 调用（＝一个远端脏矩形）。
+    pub(crate) fn note_frame(&self, ok: bool) {
+        self.frames.fetch_add(1, Ordering::Relaxed);
+        if ok {
+            self.rects.fetch_add(1, Ordering::Relaxed);
+        } else {
+            self.skipped.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    /// 收到过多少个远端脏矩形。
+    pub fn frames(&self) -> u64 {
+        self.frames.load(Ordering::Relaxed)
+    }
+
+    /// 其中真正写进帧缓冲的个数。
+    pub fn rects(&self) -> u64 {
+        self.rects.load(Ordering::Relaxed)
+    }
+
+    /// 被跳过（缓冲被占用/中毒/矩形不在源里）的个数。
+    pub fn skipped(&self) -> u64 {
+        self.skipped.load(Ordering::Relaxed)
+    }
+
+    /// 是否已经写进过远端像素。
+    pub fn seen(&self) -> bool {
+        self.frames() > 0
+    }
+}
+
+/// 共享缓冲 + 远端计数：窗口线程与网络线程之间传递的那一个把手。
+#[derive(Clone)]
+pub struct RemoteLayer {
+    /// 跨线程共享的远端帧缓冲。
+    pub frame: Arc<SharedFrame>,
+    /// 远端像素计数。
+    pub sink: Arc<TapSink>,
 }
 
 /// `InclusiveRectangle`（右下闭区间）→ 本 crate 的 [`Rect`]（右下开区间）。
@@ -209,6 +408,22 @@ mod tests {
             right: r,
             bottom: b,
         }
+    }
+
+    /// 一张宽 8 高 4 的 BgrA32 源图，每行行尾多 8 字节填充（stride 40）。
+    fn padded_src() -> Vec<u8> {
+        let mut v = vec![0u8; 40 * 4];
+        let (x, y, px_) = (0usize, 0usize, [1u8, 2, 3, 0xff]);
+        v[y * 40 + x * 4..y * 40 + x * 4 + 4].copy_from_slice(&px_);
+        let (x, y, px_) = (7usize, 3usize, [10u8, 11, 12, 0xff]);
+        v[y * 40 + x * 4..y * 40 + x * 4 + 4].copy_from_slice(&px_);
+        v
+    }
+
+    fn px(f: &FrameBuf, x: u32, y: u32) -> [u8; 4] {
+        let o = y as usize * f.image().stride + x as usize * 4;
+        let d = &f.image().data;
+        [d[o], d[o + 1], d[o + 2], d[o + 3]]
     }
 
     #[test]
@@ -287,7 +502,10 @@ mod tests {
         assert_eq!(&f.image().data[ofs..ofs + 4], &[10, 11, 12, 0]);
         // 填充区不该被搬进来。
         assert_eq!(&f.image().data[0..4], &[0, 0, 0, 0]);
-        assert_eq!(&f.image().data[f.image().stride..f.image().stride + 4], &[0, 0, 0, 0]);
+        assert_eq!(
+            &f.image().data[f.image().stride..f.image().stride + 4],
+            &[0, 0, 0, 0]
+        );
     }
 
     #[test]
@@ -299,6 +517,65 @@ mod tests {
         assert!(!f.blit_bgra(&src, 16, Rect::EMPTY));
         // 源缓冲比声明的区域小：必须拒绝，不能越界读。
         assert!(!f.blit_bgra(&src[..12], 16, Rect::new(0, 0, 2, 2)));
+    }
+
+    #[test]
+    fn clamped_blit_only_writes_the_intersection() {
+        let mut f = FrameBuf::new(4, 4).unwrap();
+        f.clear_damage();
+        let src = vec![0xab; 8 * 4 * 4];
+        // 6x4 的矩形只有右下角 2x1 落在目标里。
+        assert!(f.blit_clamped(&src, 32, TestFmt::Bgra, Rect::new(2, 3, 6, 4)));
+        assert_eq!(px(&f, 2, 3), [0xab, 0xab, 0xab, 0x00]);
+        assert_eq!(px(&f, 3, 3), [0xab, 0xab, 0xab, 0x00]);
+        // 越界的那些列没被写。
+        assert_eq!(px(&f, 1, 3), [0, 0, 0, 0]);
+        assert_eq!(px(&f, 0, 0), [0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn clamped_blit_survives_a_rect_beyond_both_buffers() {
+        let mut f = FrameBuf::new(4, 4).unwrap();
+        let src = vec![0u8; 16];
+        assert!(!f.blit_clamped(&src, 8, TestFmt::Bgra, Rect::new(9, 9, 2, 3)));
+        assert!(f.image().data.iter().all(|b| *b == 0));
+    }
+
+    #[test]
+    fn clamped_blit_takes_the_source_stride_not_the_frame_stride() {
+        let mut f = FrameBuf::new(8, 4).unwrap();
+        let src = padded_src();
+        // 源行距 40、目标行距 32，只拷 (7,3) 一个像素。
+        assert!(f.blit_clamped(&src, 40, TestFmt::Bgra, Rect::new(7, 3, 1, 1)));
+        assert_eq!(px(&f, 7, 3), [10, 11, 12, 0x00]);
+        assert_eq!(px(&f, 0, 0), [0, 0, 0, 0]);
+        assert_eq!(px(&f, 0, 3), [0, 0, 0, 0], "row padding must not land in the frame");
+    }
+
+    #[test]
+    fn clamped_blit_swaps_channels_for_rgb_sources() {
+        let mut f = FrameBuf::new(2, 1).unwrap();
+        // RgbA32：内存里是 R,G,B,A，写进帧后应是 0x00RRGGBB 的小端字节序。
+        let src = [0x11u8, 0x22, 0x33, 0xff];
+        assert!(f.blit_clamped(&src, 4, TestFmt::Rgba, Rect::new(0, 0, 1, 1)));
+        assert_eq!(px(&f, 0, 0), [0x33, 0x22, 0x11, 0x00]);
+    }
+
+    #[test]
+    fn clamped_blit_rejects_a_short_source() {
+        let mut f = FrameBuf::new(4, 4).unwrap();
+        let src = vec![0u8; 8];
+        // 声明的矩形比源缓冲大：拒绝，不能越界读。
+        assert!(!f.blit_clamped(&src, 16, TestFmt::Bgra, Rect::new(0, 0, 3, 3)));
+        assert!(f.image().data.iter().all(|b| *b == 0));
+    }
+
+    #[test]
+    fn clamped_blit_rejects_empty_input() {
+        let mut f = FrameBuf::new(4, 4).unwrap();
+        assert!(!f.blit_clamped(&[], 16, TestFmt::Bgra, Rect::new(0, 0, 1, 1)));
+        assert!(!f.blit_clamped(&[0; 16], 0, TestFmt::Bgra, Rect::new(0, 0, 1, 1)));
+        assert!(!f.blit_clamped(&[0; 16], 16, TestFmt::Bgra, Rect::EMPTY));
     }
 
     #[test]
@@ -325,5 +602,32 @@ mod tests {
         let mut tap = NullTap;
         assert!(!tap.on_frame(f.image_mut(), tap_rect(0, 0, 3, 3)));
         assert!(f.image().data.iter().all(|b| *b == 0));
+    }
+
+    #[test]
+    fn shared_frame_can_be_taken_and_put_back() {
+        let sh = SharedFrame::with_size(4, 4).expect("frame");
+        assert!(sh.has_pending());
+        let mut b = sh.take().expect("borrowed buffer");
+        assert_eq!(b.size(), (4, 4));
+        assert!(sh.is_taken());
+        assert!(!sh.has_pending());
+        // 被借走时不能再借，也不能报有没有像素。
+        assert!(sh.take().is_none());
+        b.fill(0x0000_00ff);
+        sh.put(b);
+        assert!(sh.has_pending());
+        assert_eq!(sh.size(), Some((4, 4)));
+    }
+
+    #[test]
+    fn tap_sink_counts_attempts_and_rejections() {
+        let s = TapSink::new();
+        assert!(!s.seen());
+        s.note_frame(true);
+        s.note_frame(true);
+        s.note_frame(false);
+        assert_eq!((s.frames(), s.rects(), s.skipped()), (3, 2, 1));
+        assert!(s.seen());
     }
 }
