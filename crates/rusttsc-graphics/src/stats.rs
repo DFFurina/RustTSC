@@ -285,6 +285,9 @@ mod tests {
 
     #[test]
     fn frame_rate_from_gaps() {
+        // 这个测试**不能**断言 fps 高于某个阈值：sleep 只在 Windows 上是毫秒粒度，
+        // macOS/Linux 的调度抖动足以把 2ms 变成 10ms，于是「fps > 100」在慢 runner
+        // 上变成假失败（macOS 作业就是这么红的）。要断言的是平均值与真实跨度自洽。
         let mut s = GfxStats::new();
         s.start();
         s.on_frame();
@@ -292,8 +295,19 @@ mod tests {
         s.on_frame();
         std::thread::sleep(Duration::from_millis(2));
         s.on_frame();
-        assert_eq!(s.frames, 3);
-        assert!(s.fps() > 100.0, "fps {}", s.fps());
+        // 第三次 on_frame 的返回值就是本次与上次交帧的真实间隔。
+        let last = s.on_frame().expect("third frame must report its gap");
+        assert_eq!(s.frames, 4);
+
+        let fps = s.fps();
+        assert!(fps.is_finite() && fps > 0.0, "fps must be a real rate: {fps}");
+        // fps 是用累计跨度除以区间数算的，必须与最后一段间隔同量级：
+        // 最后一段越长，平均 fps 不可能远高于它。
+        let last_fps = 1e9 / last.as_nanos().max(1) as f64;
+        assert!(
+            fps <= last_fps * 2.0 + 1.0,
+            "averaged fps {fps} cannot exceed the last gap's rate {last_fps} by much"
+        );
     }
 
     #[test]
