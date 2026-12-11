@@ -293,10 +293,41 @@ RESULT: colored pixels present, consistent with real remote content
 黑色采样点），非灰阶像素 4912 个——**本地测试图案是纯几何图形，彩色像素只能来自真实
 内容**，这就是判定依据。
 
-### 已知的代价
+### 编码成本：已定位，已并行化，并实测
 
-服务端每次都打 `Encoding bitmap took 29~32 ms`（640x1138）。这在 30 fps 下会成为
-瓶颈，和 GAPS.md 第 1 条同源（无 GPU 时的位图编码成本），尚未优化。
+服务端之前每帧都打 `Encoding bitmap took 29~32 ms`（640x1138）。定位结果：这是
+`ironrdp-server` 的 `RemoteFxHandler::handle`（`encoder/mod.rs:339` 计时），卡在单核
+的原因是**我们自己的 manifest** 把 `ironrdp-server` 的 `rayon` 特性关掉了——那个特性
+才把 `encoder/rfx.rs` 的 64x64 分块循环切到 `par_chunks_mut`。客户端又因为广告了
+`SurfaceCommands`，走 surface-bits 分支，**永远到不了位图 RLE 那条路**，所以 RemoteFX
+就是唯一相关的编码器。
+
+打开 rayon 之后，用新增的 `selftest encode` 在本机（CI 出的 release 二进制）实测
+640x1138 桌面内容、180 个分块：
+
+| 路径 | 墙钟 |
+| --- | --- |
+| 串行（单次） | **22.198 ms** |
+| 2 线程 | 17.592 ms |
+| 4 线程 | 8.918 ms |
+| 8 线程 | **7.011 ms** |
+| 原始位图（对照） | 1.897 ms |
+
+1080p 桌面内容、510 个分块：串行单次 56.315 ms → 8 线程 **14.488 ms**，原始位图 4.439 ms。
+
+**两个必须说清的边界**：
+
+1. `enc_seq_avg_ms` 那一行（20070.053）是把 20 次迭代**累加**的，不是单次值；单次是
+   `enc_seq_first_ms` / `enc_par*_ms` 那个量级（22 ms）。不要引用那行。
+2. 编码耗时只与**客户端能力协商选中的编码器**以及**变化了多少个 64 像素块**有关，
+   与我们下发矩形的面积无关——脏区检测在 ironrdp 内部，它的 `TILE_SIZE = 64`。
+
+**原始位图更快**（1.897 ms vs 7.011 ms），但那是**编码时间**：它发出的字节量是压缩路径的
+约 30 倍（`enc_raw_bytes=2913280` 对 `enc_seq_bytes=95480`）。所以 RemoteFX 并行化仍然
+是默认选择——「省流」优先于本机 CPU。
+
+**仍未做的**：`rayon` 只降每帧墙钟（不再把帧率钉在单核上），**不降总 CPU**；要降总 CPU
+只能换编码器。这个取舍写在 `GAPS.md` 第 14 条，回退方式是删掉 manifest 里一个词。
 
 ## 与真实 Windows RDP 服务端的互通（实测）
 
