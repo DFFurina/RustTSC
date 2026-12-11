@@ -45,7 +45,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: install gui deps
         run: |
-          sudo apt-get update
+          # runner 镜像有时会把 packages.microsoft.com 配成 403，导致整个
+          # apt-get update 失败。这里只要求我们的这几个包能装上，所以先正常更新；
+          # 失败就临时摘掉微软源再更一次。
+          sudo apt-get update || {
+            sudo find /etc/apt/sources.list.d -name '*microsoft*' -print -delete
+            sudo apt-get update
+          }
           sudo apt-get install -y --no-install-recommends \
             libxkbcommon-dev libwayland-dev libx11-dev libxi-dev libgl1-mesa-dev \
             libasound2-dev pkg-config xvfb

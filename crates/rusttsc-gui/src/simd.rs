@@ -1,25 +1,44 @@
-//! x86/x86_64 的 SSE2 像素内核。本文件是本 crate 唯一允许 `unsafe` 的地方：
-//! `std::arch` 内在函数本身是 unsafe，而像素转换在热路径上，必须用它。
-#![allow(unsafe_code)]
+//! x86/x86_64 的 SSE2 像素内核；其它架构（含 aarch64）走 `pixfmt::scalar`。
+//!
+//! 本文件是本 crate 允许 `unsafe` 的地方之一：`std::arch` 内在函数本身是 unsafe，
+//! 而像素转换在热路径上，必须用它。
 
-#[cfg(target_arch = "x86")]
-use core::arch::x86 as arch;
-#[cfg(target_arch = "x86_64")]
-use core::arch::x86_64 as arch;
+#![cfg_attr(any(target_arch = "x86", target_arch = "x86_64"), allow(unsafe_code))]
 
-/// 一次处理的像素数（128 位）。
-const L4: usize = 4;
+// aarch64 等非 x86 目标：整份 SSE2 实现不参与编译，改为转发到可移植实现。
+// 少了这个分支，macOS arm64 会以「cannot find module or crate `arch`」失败。
+#[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+pub use crate::pixfmt::scalar::{
+    load_bgra_u32, rgb565_to_u32, store_bgra_u32, u32_to_rgb565,
+};
 
-/// 每行能安全处理的行数，避免 stride 与缓冲长度不匹配时越界。
-fn rows(dst_len: usize, dstride: usize, src_len: usize, sstride: usize, h: usize) -> usize {
-    if dstride == 0 || sstride == 0 {
-        return 0;
-    }
-    h.min(dst_len / dstride).min(src_len / sstride)
+/// BGRA8888 字节行 → u32 行，可移植版。
+#[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+pub fn masked_row_copy(dst: &mut [u32], src: &[u32], n: usize) {
+    let n = n.min(dst.len()).min(src.len());
+    dst[..n].copy_from_slice(&src[..n]);
 }
 
-/// 清 alpha 的 32 位掩码。
-const MASK: i32 = 0x00ff_ffff;
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+pub mod sse2 {
+    #[cfg(target_arch = "x86")]
+    use core::arch::x86 as arch;
+    #[cfg(target_arch = "x86_64")]
+    use core::arch::x86_64 as arch;
+
+    /// 一次处理的像素数（128 位）。
+    const L4: usize = 4;
+
+    /// 每行能安全处理的行数，避免 stride 与缓冲长度不匹配时越界。
+    fn rows(dst_len: usize, dstride: usize, src_len: usize, sstride: usize, h: usize) -> usize {
+        if dstride == 0 || sstride == 0 {
+            return 0;
+        }
+        h.min(dst_len / dstride).min(src_len / sstride)
+    }
+
+    /// 清 alpha 的 32 位掩码。
+    const MASK: i32 = 0x00ff_ffff;
 
 /// BGRA8888 字节行 → u32 行，SSE2 版。
 pub fn load_bgra_u32(
@@ -140,7 +159,7 @@ pub fn rgb565_to_u32(
 
 /// 4 个 565 值（已展成 u32）→ 4 个 0x00RRGGBB。
 #[inline]
-fn unpack565(v: arch::__m128i) -> arch::__m128i {
+    fn unpack565(v: arch::__m128i) -> arch::__m128i {
     // SAFETY: 全是寄存器运算，无内存访问。
     unsafe {
         let m5 = arch::_mm_set1_epi32(0x1f);
@@ -180,7 +199,12 @@ pub fn masked_row_copy(dst: &mut [u32], src: &[u32], n: usize) {
     }
 }
 
-#[cfg(test)]
+} // mod sse2
+
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+pub use sse2::{load_bgra_u32, masked_row_copy, rgb565_to_u32, store_bgra_u32};
+
+#[cfg(all(test, any(target_arch = "x86", target_arch = "x86_64")))]
 mod tests {
     use super::*;
     use crate::pixfmt::scalar;
