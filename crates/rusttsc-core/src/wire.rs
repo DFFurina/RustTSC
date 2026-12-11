@@ -9,7 +9,7 @@
 use crate::error::{CoreError, CoreResult};
 use crate::input::InputEvent;
 pub use crate::wire_types::ChannelDef;
-use crate::wire_types::{SecurityProtocol, SessionCfg};
+use crate::wire_types::SessionCfg;
 
 // ---------------------------------------------------------------- 常量
 
@@ -111,15 +111,6 @@ fn ber_len_size(len: usize) -> usize {
     let mut off = 0;
     ber_len(&mut buf, &mut off, len);
     off
-}
-
-/// 写入完整 BER 元素：tag + 长度 + 内容。
-fn ber_write(out: &mut [u8], off: &mut usize, tag: u8, body: &[u8]) {
-    out[*off] = tag;
-    *off += 1;
-    ber_len(out, off, body.len());
-    out[*off..*off + body.len()].copy_from_slice(body);
-    *off += body.len();
 }
 
 /// 读取一个 BER 长度，返回 (长度, 长度字段字节数)。
@@ -298,8 +289,6 @@ pub fn decode_mcs_connect_response(buf: &[u8]) -> CoreResult<&[u8]> {
     }
     Ok(ud)
 }
-
-fn rest_advance(_off: &mut usize, _used: usize) {}
 
 // ---------------------------------------------------------------- GCC user data 块
 
@@ -594,7 +583,7 @@ pub fn encode_cs_monitor(cfg: &SessionCfg) -> Vec<u8> {
 // ---------------------------------------------------------------- 客户端信息
 
 /// TS_INFO_PACKET 的构造参数。
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct InfoPacketCfg<'a> {
     /// 用户名。
     pub username: &'a str,
@@ -608,19 +597,6 @@ pub struct InfoPacketCfg<'a> {
     pub working_dir: &'a str,
     /// 自动重连 cookie。
     pub auto_reconnect_cookie: &'a [u8],
-}
-
-impl Default for InfoPacketCfg<'_> {
-    fn default() -> Self {
-        InfoPacketCfg {
-            username: "",
-            domain: "",
-            password: "",
-            alternate_shell: "",
-            working_dir: "",
-            auto_reconnect_cookie: &[],
-        }
-    }
 }
 
 /// INFO_* 标志位。
@@ -651,7 +627,7 @@ pub fn encode_info_packet(c: &InfoPacketCfg<'_>) -> (Vec<u8>, u32) {
     w.u32(0); // CodePage: Unicode
     w.u32(0); // flags 占位
 
-    let mut put_str = |w: &mut ByteWriter, s: &str| {
+    let put_str = |w: &mut ByteWriter, s: &str| {
         // 长度字段是「含结尾 NUL 的字节数」。
         let mut b: Vec<u8> = s.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
         b.extend_from_slice(&[0, 0]);

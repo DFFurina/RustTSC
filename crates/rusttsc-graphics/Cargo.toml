@@ -10,6 +10,14 @@ repository.workspace = true
 
 [dependencies]
 thiserror = "2"
+tracing = "0.1"
+byteorder = "1.5"
+rusttsc-common = { path = "../rusttsc-common" }
+rusttsc-pdu = { path = "../rusttsc-pdu" }
+ironrdp-graphics = "0.11.0"
+ironrdp-pdu = "0.11.0"
+zune-jpeg = "0.5.15"
 
-[lints]
-workspace = true
+[dev-dependencies]
+# bench 用墙钟计时，不引入额外计时框架
+# 见 benches/dec.rs，用 `cargo test -p rusttsc-graphics --release -- --nocapture perf`

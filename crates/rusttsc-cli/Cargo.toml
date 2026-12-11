@@ -1,6 +1,6 @@
 [package]
 name = "rusttsc-cli"
-description = "Command line client"
+description = "Command line RDP client"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,14 +9,15 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-anyhow = "1"
-tokio = { version = "1", features = ["rt-multi-thread","net","time","sync","macros"] }
+thiserror = "2"
 tracing = "0.1"
-tracing-subscriber = "0.3"
+tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter", "ansi"] }
+rusttsc-common = { path = "../rusttsc-common" }
+rusttsc-core = { path = "../rusttsc-core" }
+
+[lints]
+workspace = true
 
 [[bin]]
 name = "rusttsc"
 path = "src/main.rs"
-
-[lints]
-workspace = true

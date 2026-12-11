@@ -9,7 +9,13 @@ use crate::clip::Clipboard;
 use crate::PlatformError;
 
 /// 命令行工具后端。
+///
+/// `Pb` 只在 macOS 上被 `detect()` 选中，Linux 编译时因此没有构造点。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    dead_code,
+    reason = "Pb is only selected on macOS; Linux builds never construct it"
+)]
 enum Backend {
     /// macOS pbcopy/pbpaste。
     Pb,

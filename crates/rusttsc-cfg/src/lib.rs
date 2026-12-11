@@ -8,11 +8,19 @@ pub mod experience;
 pub mod rdpfile;
 pub mod registry;
 pub mod settings;
+pub mod sign;
 
 pub use error::{CfgError, CfgResult, SignError, SignStage};
 pub use experience::{auto_profile, profile_for, ExperienceProfile};
+pub use rdpfile::{RdpFile, RdpKey, RdpLine, RdpValue};
 pub use settings::{
     CertPolicy, CodecPref, ConnectSettings, ConnectionType, CredentialSource, DisplaySettings,
     GraphicsSettings, Logging, Reconnect, RedirectItem, Redirection, RemoteApp, SecuritySettings,
     SessionSettings, SettingSource, TlsVersion,
+};
+pub use sign::{
+    build_sign_scope, cert_thumbprints, cms_parse, cms_sign_detached, decide, decide_unsigned,
+    sign_file, strip_whitespace, unwrap_signature, verify_file, wrap_signature, SignDecision,
+    SignFailure, TrustPolicy, VerifiedSignature, MANDATORY_KEYS, PROTECTED_KEYS,
+    SIGNATURE_HEADER_LEN,
 };

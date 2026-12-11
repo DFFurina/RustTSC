@@ -1,7 +1,42 @@
-﻿//! Windows 端 RDP 服务端。
+//! Windows 端 RDP 服务端。
+//!
+//! 分层：`config`/`error` 打底 → `capture` 采屏 → `codec` 编码策略 → `input` 注入
+//! → `tls`/`nla` 安全 → `handshake` 连接序列 → `session`/`listener` 会话管理
+//! → `audio`/`clip` 重定向 → `service` 服务模式。
+//!
+//! 无 GPU 约束：采集只走 GDI（Desktop Duplication 仅作可选加速，探测失败自动回退），
+//! 编码只走 CPU；无人操作时不采帧、不编码。
+
+pub mod audio;
+pub mod caps;
+pub mod capture;
+pub mod clip;
+pub mod codec;
+pub mod config;
+pub mod error;
+pub mod handshake;
+pub mod input;
+pub mod listener;
+pub mod nla;
+pub mod selftest;
+pub mod service;
+pub mod session;
+pub mod tls;
+
+pub use config::Config;
+pub use error::{Result, ServerError};
+
+/// 日志与审计里用的名字。
+pub const NAME: &str = "rusttsc-server";
+
+/// Windows API 封装。unsafe 只出现在 `win/` 下的文件里，每个文件头写明原因。
+#[cfg(windows)]
+pub mod win;
 
 #[cfg(test)]
 mod tests {
     #[test]
-    fn smoke() {}
+    fn crate_compiles() {
+        assert_eq!(super::NAME, "rusttsc-server");
+    }
 }

@@ -33,7 +33,7 @@ categories = ["network-programming", "gui"]
 opt-level = 3
 lto = "fat"
 codegen-units = 1
-panic = "abort"
+panic = "unwind"
 strip = "symbols"
 incremental = false
 overflow-checks = false
@@ -45,7 +45,7 @@ inherits = "release"
 opt-level = "z"
 lto = "fat"
 codegen-units = 1
-panic = "abort"
+panic = "unwind"
 strip = "symbols"
 
 # 开发档也开一点优化，否则解码/渲染卡得没法调。

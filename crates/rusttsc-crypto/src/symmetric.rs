@@ -18,9 +18,6 @@ pub const FIPS_IV: [u8; 8] = [0x12, 0x34, 0x56, 0x78, 0x90, 0xAB, 0xCD, 0xEF];
 /// 非 FIPS 每 4096 个包更新一次密钥。
 pub const KEY_UPDATE_INTERVAL: u32 = 4096;
 
-type TdesCbcEnc = cbc::Encryptor<TdesEde3>;
-type TdesCbcDec = cbc::Decryptor<TdesEde3>;
-
 /// RC4 双向流。
 ///
 /// `enc` 用于本端发出的数据，`dec` 用于收到的数据；两侧各自维护 4096 包计数。

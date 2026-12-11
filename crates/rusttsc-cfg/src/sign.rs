@@ -20,6 +20,7 @@
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine as _;
+use rsa::pkcs1::{DecodeRsaPublicKey, EncodeRsaPublicKey};
 use rsa::pkcs1v15::{Signature, SigningKey, VerifyingKey};
 use rsa::signature::{SignatureEncoding, Signer, Verifier};
 use rsa::{RsaPrivateKey, RsaPublicKey};
@@ -27,6 +28,9 @@ use sha2::{Digest, Sha256};
 
 use crate::error::{CfgError, CfgResult, SignError};
 use crate::rdpfile::{RdpFile, RdpKey, RdpLine, RdpValue};
+
+#[cfg(test)]
+mod test_support;
 
 /// 签名头部的 4 字节魔数。
 pub const SIGNATURE_MAGIC_FIRST: u32 = 0x0001_0001;
@@ -77,7 +81,10 @@ impl SignDecision {
 
     /// 是否放行。
     pub fn is_allowed(self) -> bool {
-        matches!(self, SignDecision::Allow | SignDecision::User | SignDecision::ThirdParty)
+        matches!(
+            self,
+            SignDecision::Allow | SignDecision::User | SignDecision::ThirdParty
+        )
     }
 }
 
@@ -297,7 +304,9 @@ pub fn strip_whitespace(s: &str) -> String {
 /// 拆开 `signature` 值：返回 (版本, CMS 字节)。
 pub fn unwrap_signature(value: &str) -> Result<(u32, Vec<u8>), SignError> {
     let clean = strip_whitespace(value);
-    let raw = B64.decode(clean.as_bytes()).map_err(|e| SignError::BadBase64(e.to_string()))?;
+    let raw = B64
+        .decode(clean.as_bytes())
+        .map_err(|e| SignError::BadBase64(e.to_string()))?;
     if raw.len() < SIGNATURE_HEADER_LEN {
         return Err(SignError::SignatureTooShort { got: raw.len() });
     }
@@ -364,6 +373,11 @@ impl Der {
         Der::tlv(0x04, body)
     }
 
+    /// 把 OCTET STRING 包成一个完整 TLV，便于拼进 SEQUENCE 的 body。
+    fn octet_field(body: &[u8]) -> Vec<u8> {
+        Der::octet(body)
+    }
+
     /// NULL。
     fn null() -> Vec<u8> {
         vec![0x05, 0x00]
@@ -392,12 +406,7 @@ fn encode_len(len: usize) -> Vec<u8> {
     } else if len <= 0xFFFF {
         vec![0x82, (len >> 8) as u8, len as u8]
     } else {
-        vec![
-            0x83,
-            (len >> 16) as u8,
-            (len >> 8) as u8,
-            len as u8,
-        ]
+        vec![0x83, (len >> 16) as u8, (len >> 8) as u8, len as u8]
     }
 }
 
@@ -534,13 +543,11 @@ pub fn cms_sign_detached(
     let digest = Sha256::digest(message);
 
     // SignedAttrs: contentType + messageDigest
-    let attr_ct = Der::seq(
-        &[Der::oid(OID_CONTENT_TYPE), Der::set(&Der::oid(OID_DATA))].concat(),
-    );
+    let attr_ct = Der::seq(&[Der::oid(OID_CONTENT_TYPE), Der::set(&Der::oid(OID_DATA))].concat());
     let attr_md = Der::seq(
         &[
             Der::oid(OID_MESSAGE_DIGEST),
-            Der::set(&Der::octet(&digest)).concat(),
+            Der::set(&[Der::octet_field(&digest)].concat()),
         ]
         .concat(),
     );
@@ -560,12 +567,12 @@ pub fn cms_sign_detached(
     let issuer_and_serial = issuer_and_serial(certs[0].as_slice())?;
     let signer_info = Der::seq(
         &[
-            Der::int_u(1),                     // version
-            issuer_and_serial,                 // sid
-            sha256_sig_alg.clone(),            // digestAlgorithm
-            signed_attrs_field,                // signedAttrs
+            Der::int_u(1),                                        // version
+            issuer_and_serial,                                    // sid
+            sha256_sig_alg.clone(),                               // digestAlgorithm
+            signed_attrs_field,                                   // signedAttrs
             Der::seq(&[Der::oid(OID_RSA), Der::null()].concat()), // signatureAlgorithm
-            Der::octet(&sig.to_vec()),         // signature
+            Der::octet(&sig.to_vec()),                            // signature
         ]
         .concat(),
     );
@@ -582,7 +589,7 @@ pub fn cms_sign_detached(
 
     let signed_data = Der::seq(
         &[
-            Der::int_u(1), // version
+            Der::int_u(1),             // version
             Der::set(&sha256_sig_alg), // digestAlgorithms
             encap,
             certs_field,
@@ -605,7 +612,9 @@ fn issuer_and_serial(cert: &[u8]) -> CfgResult<Vec<u8>> {
 /// 从 X.509 证书 DER 取 (issuer 原始 Name DER, serial INTEGER DER)。
 pub fn x509_issuer_and_serial(cert: &[u8]) -> CfgResult<(Vec<u8>, Vec<u8>)> {
     let mut r = DerReader::new(cert);
-    let tbs = r.expect(0x30).map_err(|e| SignError::BadCertificateChain(e.to_string()))?;
+    let tbs = r
+        .expect(0x30)
+        .map_err(|e| SignError::BadCertificateChain(e.to_string()))?;
     let mut t = DerReader::new(tbs);
     // version [0] 可选
     let _ = t.opt(0xA0).map_err(bad_cert)?;
@@ -614,10 +623,7 @@ pub fn x509_issuer_and_serial(cert: &[u8]) -> CfgResult<(Vec<u8>, Vec<u8>)> {
     let _ = t.expect(0x30).map_err(bad_cert)?;
     // issuer
     let issuer = t.expect(0x30).map_err(bad_cert)?;
-    Ok((
-        Der::tlv(0x30, issuer),
-        Der::tlv(0x02, serial),
-    ))
+    Ok((Der::tlv(0x30, issuer), Der::tlv(0x02, serial)))
 }
 
 fn bad_cert(e: SignError) -> SignError {
@@ -699,9 +705,12 @@ pub fn cms_parse(der: &[u8]) -> Result<CmsSignedData, SignError> {
 }
 
 /// 从证书 DER 取 RSA 公钥。
+///
+/// [`x509_spki`] 返回的是 SubjectPublicKeyInfo 内 BIT STRING 里那段 **PKCS#1**
+/// RSAPublicKey 字节，所以这里按 PKCS#1 解析，不能按 SPKI 解析。
 pub fn rsa_public_key_from_cert(cert: &[u8]) -> CfgResult<RsaPublicKey> {
-    let spki = crate::sign::x509_spki(cert)?;
-    RsaPublicKey::from_pkcs1_der(&spki)
+    let pkcs1 = crate::sign::x509_spki(cert)?;
+    RsaPublicKey::from_pkcs1_der(&pkcs1)
         .map_err(|e| SignError::BadCertificateChain(format!("spki: {e}")).into())
 }
 
@@ -752,7 +761,13 @@ pub fn cert_thumbprints(cert: &[u8]) -> (String, String) {
 /// 内部 SHA-1，避免为一个指纹引入外部 crate 的公开 API。
 fn sha1_digest(data: &[u8]) -> [u8; 20] {
     // 直接用 sha2 的兄弟实现不合适，这里手写最小 SHA-1：只用于指纹显示
-    let mut h: [u32; 5] = [0x6745_2301, 0xEFCD_AB89, 0x98BA_DCFE, 0x1032_5476, 0xC3D2_E1F0];
+    let mut h: [u32; 5] = [
+        0x6745_2301,
+        0xEFCD_AB89,
+        0x98BA_DCFE,
+        0x1032_5476,
+        0xC3D2_E1F0,
+    ];
     let ml = (data.len() as u64) * 8;
     let mut msg = data.to_vec();
     msg.push(0x80);
@@ -868,6 +883,8 @@ fn verify_inner(file: &RdpFile, policy: &TrustPolicy) -> Result<VerifiedSignatur
         stage: e.stage(),
         error: e,
     };
+    // 证书链解析走 `CfgError`，统一折算成第 11 步（证书链）失败。
+    let step_cert = |e: CfgError| step(SignError::BadCertificateChain(e.to_string()));
 
     // 1. 取签名
     let sig_line = file
@@ -923,9 +940,7 @@ fn verify_inner(file: &RdpFile, policy: &TrustPolicy) -> Result<VerifiedSignatur
     // 8. 必填保护设置
     for k in MANDATORY_KEYS {
         match file.get_str(*k) {
-            None => {
-                return Err(step(SignError::MandatoryMissing(k.name().to_string())))
-            }
+            None => return Err(step(SignError::MandatoryMissing(k.name().to_string()))),
             Some(v) if v.trim().is_empty() => {
                 return Err(step(SignError::MandatoryEmpty(k.name().to_string())))
             }
@@ -952,7 +967,7 @@ fn verify_inner(file: &RdpFile, policy: &TrustPolicy) -> Result<VerifiedSignatur
         )));
     }
     let leaf = &cms.certs[0];
-    let pk = rsa_public_key_from_cert(leaf).map_err(step)?;
+    let pk = rsa_public_key_from_cert(leaf).map_err(step_cert)?;
 
     // 有 SignedAttrs 时，签名对象是 SET OF attrs，摘要取其中的 messageDigest
     let to_verify: Vec<u8> = if cms.signer.signed_attrs.is_empty() {
@@ -989,8 +1004,8 @@ fn verify_inner(file: &RdpFile, policy: &TrustPolicy) -> Result<VerifiedSignatur
 
     // 11. 证书链：链内每一级都要能解析出 issuer 与公钥
     for cert in &cms.certs {
-        crate::sign::x509_issuer_and_serial(cert).map_err(step)?;
-        crate::sign::x509_spki(cert).map_err(step)?;
+        crate::sign::x509_issuer_and_serial(cert).map_err(step_cert)?;
+        crate::sign::x509_spki(cert).map_err(step_cert)?;
     }
 
     // 12. 信任策略
@@ -1029,7 +1044,9 @@ fn extract_message_digest(signed_attrs: &[u8]) -> Result<Vec<u8>, SignError> {
         let oct = sr.expect(0x04)?;
         return Ok(oct.to_vec());
     }
-    Err(SignError::BadCms("messageDigest attribute not found".into()))
+    Err(SignError::BadCms(
+        "messageDigest attribute not found".into(),
+    ))
 }
 
 /// 按策略给出判定结果。
@@ -1091,7 +1108,13 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
         let f = minimal_file();
         let b = build_sign_scope(&f);
         assert_eq!(
-            String::from_utf16(&b.message.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>()).unwrap(),
+            String::from_utf16(
+                &b.message
+                    .chunks_exact(2)
+                    .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                    .collect::<Vec<_>>()
+            )
+            .unwrap(),
             CANONICAL_MESSAGE
         );
     }
@@ -1153,7 +1176,10 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
     fn explicit_alt_address_is_not_replaced() {
         let mut f = RdpFile::new();
         f.set(RdpKey::FullAddress, RdpValue::Str("a.example".into()));
-        f.set(RdpKey::AlternateFullAddress, RdpValue::Str("b.example".into()));
+        f.set(
+            RdpKey::AlternateFullAddress,
+            RdpValue::Str("b.example".into()),
+        );
         let b = build_sign_scope(&f);
         assert_eq!(b.lines[1], "alternate full address:s:b.example");
     }
@@ -1267,7 +1293,9 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
             SignError::BadSignature,
             SignError::OverrideOfProtectedKey("x".into()),
             SignError::BadCertificateChain("x".into()),
-            SignError::UntrustedPublisher { thumbprint: "x".into() },
+            SignError::UntrustedPublisher {
+                thumbprint: "x".into(),
+            },
         ];
         for (i, e) in all.iter().enumerate() {
             assert_eq!(e.stage() as u8, (i + 1) as u8, "{e:?}");
@@ -1280,7 +1308,10 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
     fn step1_missing_signature_field() {
         let f = minimal_file();
         let r = verify_file(&f, &TrustPolicy::default());
-        assert_eq!(r.unwrap_err().stage, crate::error::SignStage::SignatureField);
+        assert_eq!(
+            r.unwrap_err().stage,
+            crate::error::SignStage::SignatureField
+        );
     }
 
     #[test]
@@ -1312,10 +1343,7 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
     #[test]
     fn step3_too_few_bytes() {
         let mut f = minimal_file();
-        f.set(
-            RdpKey::Signature,
-            RdpValue::Str(B64.encode([1u8, 2, 3, 4])),
-        );
+        f.set(RdpKey::Signature, RdpValue::Str(B64.encode([1u8, 2, 3, 4])));
         assert_eq!(
             verify_file(&f, &TrustPolicy::default()).unwrap_err().stage,
             crate::error::SignStage::SignatureLength
@@ -1340,7 +1368,10 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
     #[test]
     fn step5_missing_signscope_field() {
         let mut f = minimal_file();
-        f.set(RdpKey::Signature, RdpValue::Str(wrap_signature(&valid_cms_placeholder())));
+        f.set(
+            RdpKey::Signature,
+            RdpValue::Str(wrap_signature(&valid_cms_placeholder())),
+        );
         assert_eq!(
             verify_file(&f, &TrustPolicy::default()).unwrap_err().stage,
             crate::error::SignStage::SignScopePresence
@@ -1350,7 +1381,10 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
     #[test]
     fn step6_empty_signscope_field() {
         let mut f = minimal_file();
-        f.set(RdpKey::Signature, RdpValue::Str(wrap_signature(&valid_cms_placeholder())));
+        f.set(
+            RdpKey::Signature,
+            RdpValue::Str(wrap_signature(&valid_cms_placeholder())),
+        );
         f.set(RdpKey::SignScope, RdpValue::Str("   ".into()));
         assert_eq!(
             verify_file(&f, &TrustPolicy::default()).unwrap_err().stage,
@@ -1361,7 +1395,10 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
     #[test]
     fn step7_scope_field_missing_from_file() {
         let mut f = minimal_file();
-        f.set(RdpKey::Signature, RdpValue::Str(wrap_signature(&valid_cms_placeholder())));
+        f.set(
+            RdpKey::Signature,
+            RdpValue::Str(wrap_signature(&valid_cms_placeholder())),
+        );
         f.set(
             RdpKey::SignScope,
             RdpValue::Str("Full Address,Alternate Full Address,Server Port".into()),
@@ -1375,7 +1412,10 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
     #[test]
     fn step7_scope_order_mismatch() {
         let mut f = minimal_file();
-        f.set(RdpKey::Signature, RdpValue::Str(wrap_signature(&valid_cms_placeholder())));
+        f.set(
+            RdpKey::Signature,
+            RdpValue::Str(wrap_signature(&valid_cms_placeholder())),
+        );
         f.set(
             RdpKey::SignScope,
             RdpValue::Str("Alternate Full Address,Full Address".into()),
@@ -1389,7 +1429,10 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
     #[test]
     fn step8_mandatory_full_address_missing() {
         let mut f = RdpFile::new();
-        f.set(RdpKey::Signature, RdpValue::Str(wrap_signature(&valid_cms_placeholder())));
+        f.set(
+            RdpKey::Signature,
+            RdpValue::Str(wrap_signature(&valid_cms_placeholder())),
+        );
         f.set(RdpKey::SignScope, RdpValue::Str("Full Address".into()));
         assert_eq!(
             verify_file(&f, &TrustPolicy::default()).unwrap_err().stage,
@@ -1402,7 +1445,10 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
         let mut f = minimal_file();
         f.set(RdpKey::FullAddress, RdpValue::Str("   ".into()));
         f.set(RdpKey::AlternateFullAddress, RdpValue::Str("h".into()));
-        f.set(RdpKey::Signature, RdpValue::Str(wrap_signature(&valid_cms_placeholder())));
+        f.set(
+            RdpKey::Signature,
+            RdpValue::Str(wrap_signature(&valid_cms_placeholder())),
+        );
         f.set(
             RdpKey::SignScope,
             RdpValue::Str("Full Address,Alternate Full Address".into()),
@@ -1416,7 +1462,10 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
     #[test]
     fn step9_crypto_failure_on_garbage_cms() {
         let mut f = minimal_file();
-        f.set(RdpKey::Signature, RdpValue::Str(wrap_signature(&[0xDE, 0xAD, 0xBE, 0xEF])));
+        f.set(
+            RdpKey::Signature,
+            RdpValue::Str(wrap_signature(&[0xDE, 0xAD, 0xBE, 0xEF])),
+        );
         f.set(
             RdpKey::SignScope,
             RdpValue::Str("Full Address,Alternate Full Address".into()),
@@ -1468,7 +1517,10 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
 
     #[test]
     fn decide_prompts_when_no_list() {
-        assert_eq!(decide(&TrustPolicy::default(), "X", "Y"), SignDecision::Prompt);
+        assert_eq!(
+            decide(&TrustPolicy::default(), "X", "Y"),
+            SignDecision::Prompt
+        );
     }
 
     #[test]
@@ -1553,7 +1605,9 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
             "DA39A3EE5E6B4B0D3255BFEF95601890AFD80709"
         );
         assert_eq!(
-            hex_upper(&sha1_digest(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")),
+            hex_upper(&sha1_digest(
+                b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"
+            )),
             "84983E441C3BD26EBAAE4AA1F95129E5E54670F1"
         );
     }
@@ -1701,7 +1755,10 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
         let second = f.get_str(RdpKey::Signature).unwrap();
         assert_eq!(first, second, "deterministic RSA signature");
         assert_eq!(
-            f.lines.iter().filter(|l| l.key == Some(RdpKey::Signature)).count(),
+            f.lines
+                .iter()
+                .filter(|l| l.key == Some(RdpKey::Signature))
+                .count(),
             1
         );
     }
@@ -1743,61 +1800,5 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
         let key = RsaPrivateKey::new(&mut rng, 1024).unwrap();
         let cert = crate::sign::test_support::make_self_signed(&key);
         (key, cert)
-    }
-
-    /// 测试用最小的自签证书构造器。
-    pub mod test_support {
-        use super::*;
-
-        /// X.509 Name：CN=rusttsc-test
-        fn name() -> Vec<u8> {
-            // SEQUENCE { SET { SEQUENCE { OID 2.5.4.3, UTF8String "rusttsc-test" } } }
-            let oid = Der::oid(&[0x55, 0x04, 0x03]);
-            let val = Der::tlv(0x0C, b"rusttsc-test");
-            let atv = Der::seq(&[oid, val].concat());
-            let rdn = Der::set(&atv);
-            Der::seq(&rdn)
-        }
-
-        /// 用给定私钥生成一张最小自签证书的 DER。
-        pub fn make_self_signed(key: &RsaPrivateKey) -> Vec<u8> {
-            let spki_inner = key.to_public_key().to_pkcs1_der().unwrap();
-            let alg = Der::seq(&[Der::oid(OID_RSA), Der::null()].concat());
-            let mut bits = vec![0x00u8];
-            bits.extend_from_slice(&spki_inner);
-            let spki = Der::seq(&[alg.clone(), Der::tlv(0x03, &bits)].concat());
-            let name = name();
-            // UTCTime "250101000000Z"
-            let validity = Der::seq(
-                &[
-                    Der::tlv(0x17, b"250101000000Z"),
-                    Der::tlv(0x17, b"350101000000Z"),
-                ]
-                .concat(),
-            );
-            let tbs = Der::seq(
-                &[
-                    Der::int_u(2), // v3
-                    Der::int_u(0x1234_5678), // serial
-                    alg.clone(),
-                    name.clone(),
-                    validity,
-                    name.clone(),
-                    spki,
-                ]
-                .concat(),
-            );
-
-            let signing_key = SigningKey::<Sha256>::new(key.clone());
-            let sig = signing_key.try_sign(&tbs).unwrap();
-            Der::seq(
-                &[
-                    tbs,
-                    alg,
-                    Der::tlv(0x03, &[&[0x00u8][..], &sig.to_vec()].concat()),
-                ]
-                .concat(),
-            )
-        }
     }
 }

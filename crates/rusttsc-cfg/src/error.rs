@@ -60,7 +60,7 @@ pub enum CfgError {
 /// 签名校验/生成的失败阶段。
 ///
 /// 阶段名与 mstsc 的诊断串一一对应，便于对照排查。
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum SignError {
     /// 第 1 步：文件里没有 signature 字段
     NoSignatureField,

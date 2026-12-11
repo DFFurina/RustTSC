@@ -24,6 +24,9 @@ rusttsc-security = { path = "../rusttsc-security" }
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"
 
+[dev-dependencies]
+rand = "0.8"
+
 [features]
 default = []
 registry = []

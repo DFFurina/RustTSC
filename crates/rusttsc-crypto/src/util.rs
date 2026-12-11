@@ -7,14 +7,13 @@ use subtle::{Choice, ConstantTimeEq};
 /// 规范里的 `First128Bits` / `Last40Bits` 都在整字节边界上取值，
 /// 唯一的非整字节用法是 `Last40Bits(First64Bits(x))`，即先取前 8 字节再取后 5 字节。
 pub fn first_bits(src: &[u8], bits: usize) -> Vec<u8> {
-    let n = (bits + 7) / 8;
+    let n = bits.div_ceil(8);
     src[..n.min(src.len())].to_vec()
 }
 
 /// 按 MSB 优先取后 n 个 bit 对应的字节后缀。
 pub fn last_bits(src: &[u8], bits: usize) -> Vec<u8> {
-    let n = (bits + 7) / 8;
-    let n = n.min(src.len());
+    let n = bits.div_ceil(8).min(src.len());
     src[src.len() - n..].to_vec()
 }
 

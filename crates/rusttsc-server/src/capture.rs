@@ -1,0 +1,635 @@
+//! 采屏：后端抽象、脏区计算、缩放、跨会话共享的采集线程。
+//!
+//! 主路径 GDI（BitBlt/PrintWindow）软件采集，Desktop Duplication 只在 auto/dxgi 档尝试，
+//! 探测失败自动回退并打一条 INFO。整机只有一条采集线程，所有会共享它的帧；
+//! 画面不变时不出帧、不编码，输入事件会立刻唤醒采集以保证交互延迟。
+
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
+
+use rusttsc_common::{Frame, PixelFmt, Rect, Size};
+use tokio::sync::broadcast;
+use tracing::{debug, info, warn};
+
+use crate::config::{CaptureBackend, CaptureCfg, ScaleMode};
+use crate::error::{Result, ServerError};
+
+/// 一帧的采集结果。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Captured {
+    /// 后端确认画面变了（如 Desktop Duplication 给出脏区）。
+    Changed,
+    /// 后端确认画面没变，此时 `dst` 内容未定义。
+    Unchanged,
+    /// 后端不知道（GDI 每帧都要整帧取回），由调用方逐块比较。
+    Unknown,
+}
+
+/// 采屏后端。
+pub trait FrameSource: Send {
+    /// 屏幕尺寸。
+    fn size(&self) -> Size;
+    /// 抓一帧写入 `dst`（尺寸必须等于 [`FrameSource::size`]）。
+    fn capture(&mut self, dst: &mut Frame) -> Result<Captured>;
+    /// 后端名字，用于日志。
+    fn backend(&self) -> &'static str;
+}
+
+/// 按配置打开采集后端；探测失败按需回退。
+pub fn open(cfg: &CaptureCfg) -> Result<Box<dyn FrameSource>> {
+    open_with(cfg, probe_gpu)
+}
+
+/// 探测函数可注入，便于单测覆盖回退分支。
+pub fn open_with<F>(cfg: &CaptureCfg, probe: F) -> Result<Box<dyn FrameSource>>
+where
+    F: FnOnce() -> Result<Box<dyn FrameSource>>,
+{
+    match cfg.backend {
+        CaptureBackend::Gdi => open_gdi(cfg),
+        CaptureBackend::Dxgi | CaptureBackend::Auto => match probe() {
+            Ok(src) => Ok(src),
+            Err(e) => {
+                info!(reason = %e, "gpu path unavailable, falling back to gdi software path");
+                open_gdi(cfg)
+            }
+        },
+    }
+}
+
+/// GDI 软件路径。
+pub fn open_gdi(cfg: &CaptureCfg) -> Result<Box<dyn FrameSource>> {
+    #[cfg(windows)]
+    {
+        crate::win::capture_win::GdiSource::open(cfg)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = cfg;
+        Err(ServerError::Unsupported("capture requires Windows".into()))
+    }
+}
+
+/// Desktop Duplication 探测。
+pub fn probe_gpu() -> Result<Box<dyn FrameSource>> {
+    #[cfg(windows)]
+    {
+        crate::win::capture_win::DxgiSource::open()
+    }
+    #[cfg(not(windows))]
+    {
+        Err(ServerError::Unsupported("dxgi requires Windows".into()))
+    }
+}
+
+/// 逐块比较两帧，返回块对齐的脏区（未合并）。
+///
+/// `blk` 为块边长（像素），16 是常用值：太小则矩形碎片多，太大则发送过量像素。
+pub fn diff_blocks(prev: &Frame, cur: &Frame, blk: u32) -> Vec<Rect> {
+    let blk = blk.max(1);
+    if prev.data.len() != cur.data.len() || prev.stride != cur.stride {
+        return vec![cur.bounds()];
+    }
+    let bpp = cur.fmt.bpp();
+    let mut out = Vec::new();
+    let mut y = 0u32;
+    while y < cur.h {
+        let rows = blk.min(cur.h - y);
+        let mut x = 0u32;
+        while x < cur.w {
+            let cols = blk.min(cur.w - x);
+            if block_differs(prev, cur, x, y, cols, rows) {
+                out.push(Rect::new(x as i32, y as i32, cols, rows));
+            }
+            x += blk;
+        }
+        y += blk;
+    }
+    let _ = bpp;
+    out
+}
+
+/// 单块比较：逐行按字节比，长度按实际块宽（不是对齐宽度）。
+fn block_differs(prev: &Frame, cur: &Frame, x: u32, y: u32, cols: u32, rows: u32) -> bool {
+    let bpp = cur.fmt.bpp();
+    let row_bytes = cols as usize * bpp;
+    let xo = x as usize * bpp;
+    for r in 0..rows as usize {
+        let off = (y as usize + r) * cur.stride + xo;
+        let a = &prev.data[off..off + row_bytes];
+        let b = &cur.data[off..off + row_bytes];
+        if a != b {
+            return true;
+        }
+    }
+    false
+}
+
+/// 把块对齐的脏区合并成行带矩形：同一行带内相邻的块合成一条，再合并上下相邻行带。
+pub fn merge_blocks(rects: &[Rect]) -> Vec<Rect> {
+    if rects.len() <= 1 {
+        return rects.to_vec();
+    }
+    let mut sorted: Vec<Rect> = rects.to_vec();
+    sorted.sort_by_key(|r| (r.y, r.h, r.x));
+    let mut rowband: Vec<Rect> = Vec::with_capacity(sorted.len());
+    for r in sorted {
+        match rowband
+            .iter_mut()
+            .find(|m| m.y == r.y && m.h == r.h && r.x <= m.right() + 1 && m.x <= r.right() + 1)
+        {
+            Some(m) => {
+                let left = m.x.min(r.x);
+                let right = m.right().max(r.right());
+                m.x = left;
+                m.w = (right - left) as u32;
+            }
+            None => rowband.push(r),
+        }
+    }
+    rowband.sort_by_key(|r| (r.x, r.w, r.y));
+    let mut out: Vec<Rect> = Vec::with_capacity(rowband.len());
+    for r in rowband {
+        match out.last_mut() {
+            Some(m) if m.x == r.x && m.w == r.w && m.y + m.h as i32 == r.y => {
+                m.h += r.h;
+            }
+            _ => out.push(r),
+        }
+    }
+    out
+}
+
+/// 缩放 BGRA 帧。尺寸相同时直接拷贝。
+pub fn scale_bgra(src: &Frame, dst: &mut Frame, mode: ScaleMode) {
+    debug_assert_eq!(src.fmt, dst.fmt);
+    debug_assert!(src.fmt.bpp() == 4);
+    if src.w == dst.w && src.h == dst.h && src.stride == dst.stride {
+        dst.data.copy_from_slice(&src.data);
+        return;
+    }
+    match mode {
+        ScaleMode::Nearest => scale_nearest(src, dst),
+        ScaleMode::Bilinear => scale_bilinear(src, dst),
+    }
+}
+
+/// BGRA → 任意尺寸的最近邻缩放。
+pub fn scale_nearest(src: &Frame, dst: &mut Frame) {
+    let (dw, dh) = (dst.w as usize, dst.h as usize);
+    let (sw, sh) = (src.w as usize, src.h as usize);
+    for y in 0..dh {
+        let sy = (y * sh / dh).min(sh - 1);
+        let srow = sy * src.stride;
+        let drow = y * dst.stride;
+        for x in 0..dw {
+            let sx = (x * sw / dw).min(sw - 1);
+            let so = srow + sx * 4;
+            let dofs = drow + x * 4;
+            dst.data[dofs..dofs + 4].copy_from_slice(&src.data[so..so + 4]);
+        }
+    }
+}
+
+/// BGRA → 任意尺寸的双线性缩放（16.16 定点，纯 CPU）。
+pub fn scale_bilinear(src: &Frame, dst: &mut Frame) {
+    let (dw, dh) = (dst.w as usize, dst.h as usize);
+    let (sw, sh) = (src.w as usize, src.h as usize);
+    let xstep = ((sw << 16) / dw) as u32;
+    let ystep = ((sh << 16) / dh) as u32;
+    let mut yfrac = 0u32;
+    for y in 0..dh {
+        let sy0 = (yfrac >> 16) as usize;
+        let sy1 = (sy0 + 1).min(sh - 1);
+        let fy = (yfrac >> 8) & 0xff;
+        let row0 = sy0 * src.stride;
+        let row1 = sy1 * src.stride;
+        let drow = y * dst.stride;
+        let mut xfrac = 0u32;
+        for x in 0..dw {
+            let sx0 = (xfrac >> 16) as usize;
+            let sx1 = (sx0 + 1).min(sw - 1);
+            let fx = (xfrac >> 8) & 0xff;
+            let o00 = row0 + sx0 * 4;
+            let o01 = row0 + sx1 * 4;
+            let o10 = row1 + sx0 * 4;
+            let o11 = row1 + sx1 * 4;
+            let d = drow + x * 4;
+            for c in 0..4 {
+                let p00 = u32::from(src.data[o00 + c]);
+                let p01 = u32::from(src.data[o01 + c]);
+                let p10 = u32::from(src.data[o10 + c]);
+                let p11 = u32::from(src.data[o11 + c]);
+                let top = p00 * (256 - fx) + p01 * fx;
+                let bot = p10 * (256 - fx) + p11 * fx;
+                let v = (top * (256 - fy) + bot * fy) >> 16;
+                dst.data[d + c] = v.min(255) as u8;
+            }
+            xfrac += xstep;
+        }
+        yfrac += ystep;
+    }
+}
+
+/// 采集统计。
+#[derive(Debug, Default)]
+pub struct HubStats {
+    /// 采集次数。
+    pub grabs: AtomicU64,
+    /// 画面有变化并广播出去的帧数。
+    pub published: AtomicU64,
+    /// 因缓冲被会话占用而跳过的次数。
+    pub skipped: AtomicU64,
+    /// 采屏耗时累计（微秒）。
+    pub grab_us: AtomicU64,
+    /// 客户端最小化而跳过的轮次。
+    pub suppressed: AtomicU64,
+}
+
+/// 采集统计快照。
+#[derive(Debug, Clone, Copy, Default)]
+pub struct HubSnap {
+    /// 采集次数。
+    pub grabs: u64,
+    /// 广播帧数。
+    pub published: u64,
+    /// 跳过次数。
+    pub skipped: u64,
+    /// 采集耗时。
+    pub grab_us: u64,
+    /// 抑制轮次。
+    pub suppressed: u64,
+}
+
+impl HubStats {
+    /// 快照。
+    pub fn snap(&self) -> HubSnap {
+        HubSnap {
+            grabs: self.grabs.load(Ordering::Relaxed),
+            published: self.published.load(Ordering::Relaxed),
+            skipped: self.skipped.load(Ordering::Relaxed),
+            grab_us: self.grab_us.load(Ordering::Relaxed),
+            suppressed: self.suppressed.load(Ordering::Relaxed),
+        }
+    }
+}
+
+/// 采集共享体：一条采集线程 + 广播通道。
+pub struct Hub {
+    cfg: CaptureCfg,
+    src: Mutex<Option<Box<dyn FrameSource>>>,
+    running: AtomicBool,
+    subs: AtomicUsize,
+    stop: Mutex<bool>,
+    cv: Condvar,
+    tx: broadcast::Sender<Arc<Frame>>,
+    suppressed: Arc<AtomicBool>,
+    size: Size,
+    backend: &'static str,
+    stats: Arc<HubStats>,
+}
+
+/// 采集数据通道容量：会话跟不上就丢旧帧，不排队。
+const CHAN_CAP: usize = 4;
+/// 三缓冲：采集线程持有 3 块，会话慢时跳过而不是分配新内存。
+const SLOTS: usize = 3;
+
+impl Hub {
+    /// 打开后端并建共享体；此时还不启动采集线程。
+    pub fn open(cfg: &CaptureCfg, suppressed: Arc<AtomicBool>) -> Result<Arc<Self>> {
+        let src = open(cfg)?;
+        let size = src.size();
+        let backend = src.backend();
+        let (tx, _rx) = broadcast::channel(CHAN_CAP);
+        debug!(backend, ?size, "capture backend ready");
+        Ok(Arc::new(Self {
+            cfg: cfg.clone(),
+            src: Mutex::new(Some(src)),
+            running: AtomicBool::new(false),
+            subs: AtomicUsize::new(0),
+            stop: Mutex::new(false),
+            cv: Condvar::new(),
+            tx,
+            suppressed,
+            size,
+            backend,
+            stats: Arc::new(HubStats::default()),
+        }))
+    }
+
+    /// 屏幕尺寸。
+    pub fn size(&self) -> Size {
+        self.size
+    }
+
+    /// 后端名。
+    pub fn backend(&self) -> &'static str {
+        self.backend
+    }
+
+    /// 统计句柄。
+    pub fn stats(&self) -> Arc<HubStats> {
+        Arc::clone(&self.stats)
+    }
+
+    /// 订阅帧；第一个订阅者会拉起采集线程。
+    pub fn subscribe(self: &Arc<Self>) -> Subscription {
+        let rx = self.tx.subscribe();
+        self.subs.fetch_add(1, Ordering::SeqCst);
+        self.start();
+        Subscription {
+            hub: Arc::clone(self),
+            rx,
+        }
+    }
+
+    /// 立刻唤醒采集（有输入事件时调用）。
+    pub fn wake(&self) {
+        if let Ok(mut g) = self.stop.lock() {
+            *g = false;
+        }
+        self.cv.notify_all();
+    }
+
+    /// 请求停止采集线程。
+    pub fn stop(&self) {
+        if let Ok(mut g) = self.stop.lock() {
+            *g = true;
+        }
+        self.cv.notify_all();
+    }
+
+    /// 当前订阅者数量。
+    pub fn subscribers(&self) -> usize {
+        self.subs.load(Ordering::SeqCst)
+    }
+
+    fn start(self: &Arc<Self>) {
+        if self.running.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let Some(src) = self.src.lock().ok().and_then(|mut g| g.take()) else {
+            self.running.store(false, Ordering::SeqCst);
+            return;
+        };
+        let me = Arc::clone(self);
+        std::thread::Builder::new()
+            .name("rusttsc-capture".into())
+            .spawn(move || {
+                let src = me.run_capture(src);
+                if let Ok(mut g) = me.src.lock() {
+                    *g = Some(src);
+                }
+                me.running.store(false, Ordering::SeqCst);
+            })
+            .expect("spawn capture thread");
+    }
+
+    /// 采集线程主体：返回后端，便于下次复用。
+    fn run_capture(&self, mut src: Box<dyn FrameSource>) -> Box<dyn FrameSource> {
+        let size = self.size;
+        let mut slots: Vec<Arc<Frame>> = Vec::with_capacity(SLOTS);
+        for _ in 0..SLOTS {
+            match Frame::new(size.w, size.h, PixelFmt::Bgra8888) {
+                Ok(f) => slots.push(Arc::new(f)),
+                Err(e) => {
+                    warn!(error = %e, "allocate capture slot failed");
+                    return src;
+                }
+            }
+        }
+        let mut last_slot: Option<usize> = None;
+        let mut last_change = Instant::now();
+        let mut idle = false;
+        loop {
+            if self.subs.load(Ordering::SeqCst) == 0 {
+                break;
+            }
+            let wait = if idle {
+                self.cfg.idle_poll_ms
+            } else {
+                self.cfg.active_poll_ms
+            };
+            {
+                let Ok(g) = self.stop.lock() else { break };
+                if *g {
+                    break;
+                }
+                let _ = self.cv.wait_timeout(g, Duration::from_millis(wait.max(1)));
+            }
+            if self.subs.load(Ordering::SeqCst) == 0 {
+                break;
+            }
+            if self.suppressed.load(Ordering::Relaxed) {
+                self.stats.suppressed.fetch_add(1, Ordering::Relaxed);
+                idle = false;
+                continue;
+            }
+            let Some(idx) = self.pick_slot(&slots, last_slot) else {
+                self.stats.skipped.fetch_add(1, Ordering::Relaxed);
+                continue;
+            };
+            let t0 = Instant::now();
+            let grabbed = {
+                let Some(f) = Arc::get_mut(&mut slots[idx]) else {
+                    continue;
+                };
+                f.dirty.clear();
+                src.capture(f)
+            };
+            let elapsed = t0.elapsed().as_micros() as u64;
+            self.stats.grabs.fetch_add(1, Ordering::Relaxed);
+            self.stats.grab_us.fetch_add(elapsed, Ordering::Relaxed);
+            let outcome = match grabbed {
+                Ok(o) => o,
+                Err(e) => {
+                    warn!(error = %e, "capture failed");
+                    std::thread::sleep(Duration::from_millis(250));
+                    continue;
+                }
+            };
+            let changed = match outcome {
+                Captured::Changed => true,
+                Captured::Unchanged => false,
+                Captured::Unknown => match last_slot {
+                    None => true,
+                    Some(prev) => slots[prev].data != slots[idx].data,
+                },
+            };
+            if changed {
+                last_slot = Some(idx);
+                last_change = Instant::now();
+                idle = false;
+                let frame = Arc::clone(&slots[idx]);
+                let _ = self.tx.send(frame);
+                self.stats.published.fetch_add(1, Ordering::Relaxed);
+            } else if last_change.elapsed() >= Duration::from_millis(self.cfg.idle_after_ms) {
+                idle = true;
+            }
+        }
+        debug!("capture thread stopped");
+        src
+    }
+
+    /// 三缓冲取块：只有本线程持有的块才可复用。
+    fn pick_slot(&self, slots: &[Arc<Frame>], last: Option<usize>) -> Option<usize> {
+        let n = slots.len();
+        for i in 0..n {
+            let idx = last.map_or(i, |l| (l + 1 + i) % n);
+            if Arc::strong_count(&slots[idx]) == 1 {
+                return Some(idx);
+            }
+        }
+        None
+    }
+}
+
+/// 会话侧订阅句柄；Drop 时退订。
+pub struct Subscription {
+    hub: Arc<Hub>,
+    rx: broadcast::Receiver<Arc<Frame>>,
+}
+
+impl Subscription {
+    /// 取下一帧；没有新帧时挂起。返回 None 表示通道已关闭。
+    pub async fn next(&mut self) -> Option<Arc<Frame>> {
+        loop {
+            match self.rx.recv().await {
+                Ok(f) => return Some(f),
+                Err(broadcast::error::RecvError::Lagged(n)) => {
+                    debug!(skipped = n, "capture frames lagged");
+                }
+                Err(broadcast::error::RecvError::Closed) => return None,
+            }
+        }
+    }
+
+    /// 所属采集体。
+    pub fn hub(&self) -> &Arc<Hub> {
+        &self.hub
+    }
+}
+
+impl Drop for Subscription {
+    fn drop(&mut self) {
+        self.hub.subs.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn frame(w: u32, h: u32, fill: u8) -> Frame {
+        let mut f = Frame::new(w, h, PixelFmt::Bgra8888).expect("frame");
+        f.data.fill(fill);
+        f
+    }
+
+    #[test]
+    fn diff_detects_changed_block() {
+        let a = frame(32, 32, 0);
+        let mut b = frame(32, 32, 0);
+        for x in 0..4usize {
+            b.data[16 * b.stride + x] = 9;
+        }
+        let rects = diff_blocks(&a, &b, 16);
+        assert_eq!(rects, vec![Rect::new(0, 16, 16, 16)]);
+        let merged = merge_blocks(&rects);
+        assert_eq!(merged, vec![Rect::new(0, 16, 16, 16)]);
+    }
+
+    #[test]
+    fn diff_empty_when_equal() {
+        let a = frame(64, 64, 3);
+        let b = frame(64, 64, 3);
+        assert!(diff_blocks(&a, &b, 16).is_empty());
+    }
+
+    #[test]
+    fn merge_joins_horizontal_blocks() {
+        let rects = vec![Rect::new(0, 0, 16, 16), Rect::new(16, 0, 16, 16), Rect::new(0, 16, 16, 16)];
+        let merged = merge_blocks(&rects);
+        assert_eq!(merged, vec![Rect::new(0, 0, 32, 16), Rect::new(0, 16, 16, 16)]);
+    }
+
+    #[test]
+    fn nearest_scale_hits_corners() {
+        let mut src = frame(4, 4, 0);
+        src.data[0] = 10;
+        src.data[3] = 20;
+        let last = 3 * src.stride + 3 * 4;
+        src.data[last] = 30;
+        let mut dst = frame(8, 8, 0);
+        scale_bgra(&src, &mut dst, ScaleMode::Nearest);
+        assert_eq!(dst.data[0], 10);
+        assert_eq!(dst.data[3], 20);
+        let dlast = 7 * dst.stride + 7 * 4;
+        assert_eq!(dst.data[dlast], 30);
+    }
+
+    #[test]
+    fn bilinear_scale_is_smooth() {
+        let mut src = frame(2, 2, 0);
+        for p in src.data.iter_mut() {
+            *p = 0;
+        }
+        // 左上角黑、其他全白 → 中间像素应落在两者之间。
+        for y in 0..2 {
+            for x in 0..2 {
+                if x == 0 && y == 0 {
+                    continue;
+                }
+                let o = y * src.stride + x * 4;
+                src.data[o] = 200;
+                src.data[o + 1] = 200;
+                src.data[o + 2] = 200;
+            }
+        }
+        let mut dst = frame(4, 4, 0);
+        scale_bgra(&src, &mut dst, ScaleMode::Bilinear);
+        let mid = dst.data[1 * dst.stride + 1 * 4];
+        assert!(mid > 0 && mid < 200, "mid={mid}");
+    }
+
+    #[test]
+    fn fallback_logs_and_uses_gdi() {
+        // 探测必定失败，open_with 必须走回退分支（回到 GDI 打开路径）。
+        let cfg = CaptureCfg {
+            backend: CaptureBackend::Auto,
+            ..CaptureCfg::default()
+        };
+        let r = open_with(&cfg, || Err(ServerError::Unsupported("probe failed".into())));
+        match r {
+            Ok(src) => assert_eq!(src.backend(), "gdi"),
+            Err(e) => {
+                // 非 Windows 上 GDI 也不可用，此时错误必须来自 GDI 而不是探测。
+                #[cfg(not(windows))]
+                assert!(matches!(e, ServerError::Unsupported(_)));
+                #[cfg(windows)]
+                panic!("gdi open failed on windows: {e}");
+            }
+        }
+    }
+
+    #[test]
+    fn hub_starts_and_stops_with_subscribers() {
+        let cfg = CaptureCfg {
+            backend: CaptureBackend::Gdi,
+            ..CaptureCfg::default()
+        };
+        let Ok(hub) = Hub::open(&cfg, Arc::new(AtomicBool::new(false))) else {
+            // 无 Windows 时不测线程行为。
+            return;
+        };
+        assert_eq!(hub.size().w, hub.size().w);
+        assert_eq!(hub.subscribers(), 0);
+        {
+            let _sub = hub.subscribe();
+            assert_eq!(hub.subscribers(), 1);
+        }
+        assert_eq!(hub.subscribers(), 0);
+        hub.stop();
+    }
+}

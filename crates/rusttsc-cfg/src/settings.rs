@@ -35,9 +35,10 @@ impl SettingSource {
 }
 
 /// 凭据来源。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum CredentialSource {
     /// 交互输入
+    #[default]
     Prompt,
     /// 已登录的当前凭据
     Current,
@@ -47,12 +48,6 @@ pub enum CredentialSource {
     Smartcard,
     /// 密码直接给出（/p: 或环境变量）
     Password,
-}
-
-impl Default for CredentialSource {
-    fn default() -> Self {
-        CredentialSource::Prompt
-    }
 }
 
 /// 服务端证书校验策略。
@@ -74,22 +69,17 @@ impl Default for CertPolicy {
 }
 
 /// 最低 TLS 版本。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
 pub enum TlsVersion {
     /// TLS 1.0
     Tls10,
     /// TLS 1.1
     Tls11,
     /// TLS 1.2
+    #[default]
     Tls12,
     /// TLS 1.3
     Tls13,
-}
-
-impl Default for TlsVersion {
-    fn default() -> Self {
-        TlsVersion::Tls12
-    }
 }
 
 /// 连接速度档位，取值与 .rdp 的 `connection type` 一致。
@@ -148,9 +138,10 @@ impl ConnectionType {
 }
 
 /// 编解码偏好。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum CodecPref {
     /// 自动，由能力协商决定
+    #[default]
     Auto,
     /// 强制 RemoteFX/位图路径
     RemoteFx,
@@ -158,12 +149,6 @@ pub enum CodecPref {
     Avc,
     /// 优先 AVC444
     Avc444,
-}
-
-impl Default for CodecPref {
-    fn default() -> Self {
-        CodecPref::Auto
-    }
 }
 
 /// 连接相关设置。
@@ -343,21 +328,12 @@ impl Default for SecuritySettings {
 }
 
 /// 单项重定向开关：bool 加可选配置串。
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct RedirectItem {
     /// 是否启用
     pub enabled: bool,
     /// `drivestoredirect` / `devicestoredirect` 这类配置串
     pub spec: Option<String>,
-}
-
-impl Default for RedirectItem {
-    fn default() -> Self {
-        RedirectItem {
-            enabled: false,
-            spec: None,
-        }
-    }
 }
 
 impl RedirectItem {

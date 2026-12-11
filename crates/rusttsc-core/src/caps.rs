@@ -5,7 +5,7 @@
 //! 与 2.2.7.2（服务端）。
 
 use crate::error::{CoreError, CoreResult};
-use crate::wire::{ByteReader, ByteWriter, ChannelDef};
+use crate::wire::{ByteReader, ByteWriter};
 use crate::wire_types::SessionCfg;
 
 /// capsetType 取值。
@@ -580,13 +580,11 @@ pub fn parse_server_caps(blocks: &[Vec<u8>]) -> CoreResult<SessionParams> {
                 let _ = r.u32();
                 p.rfx_supported = true;
             }
-            cap_type::BITMAP_CACHE => {
+            cap_type::BITMAP_CACHE if b.len() >= 8 => {
                 // 只关心是否有持久缓存声明，尺寸用服务端给出的值。
-                if b.len() >= 8 {
-                    let cell = u32::from_le_bytes([b[4], b[5], b[6], b[7]]);
-                    if cell != 0 && p.bitmap_cache_size == 0 {
-                        p.bitmap_cache_size = 8192;
-                    }
+                let cell = u32::from_le_bytes([b[4], b[5], b[6], b[7]]);
+                if cell != 0 && p.bitmap_cache_size == 0 {
+                    p.bitmap_cache_size = 8192;
                 }
             }
             _ => {}
@@ -628,6 +626,7 @@ pub fn resolve_graphics(cfg: &SessionCfg, caps: &CapSets, params: &mut SessionPa
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ChannelDef;
 
     fn cfg() -> SessionCfg {
         SessionCfg::default()

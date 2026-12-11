@@ -419,7 +419,9 @@ impl RdpFile {
     }
 
     /// 生成文件文本。按 [`RdpKey::ALL`] 顺序输出已知键，末尾跟未识别键，行分隔 CRLF。
-    pub fn to_string(&self) -> String {
+    ///
+    /// 与 `Display` 同源；需要显式取文本时用这个，避免与 `ToString` 抢名字。
+    pub fn to_text(&self) -> String {
         let mut out = String::new();
         // 已知键按固定键序输出，与 mstsc 保存的文件一致
         for key in RdpKey::ALL {
@@ -437,6 +439,13 @@ impl RdpFile {
             ));
         }
         out
+    }
+}
+
+impl std::fmt::Display for RdpFile {
+    /// 输出 `.rdp` 文件正文，见 [`RdpFile::to_text`]。
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.to_text())
     }
 }
 

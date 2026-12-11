@@ -10,8 +10,48 @@ repository.workspace = true
 
 [dependencies]
 thiserror = "2"
-tokio = { version = "1", features = ["rt-multi-thread","net","time","sync","macros"] }
+tokio = { version = "1", features = ["rt-multi-thread","net","time","sync","macros","signal","io-util"] }
 tracing = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+clap = { version = "4", features = ["derive"] }
+bytes = "1"
+# rustls provider 固定 ring：不引入 aws-lc-rs，避免额外 C 工具链与体积。
+rustls = { version = "0.23", default-features = false, features = ["ring","logging","std","tls12"] }
+tokio-rustls = "0.26"
+rcgen = { version = "0.14", default-features = false, features = ["crypto","pem","ring"] }
+# ironrdp：pdu 用于能力集裁剪，cliprdr 用于剪贴板后端类型。
+ironrdp = { version = "0.17", default-features = false, features = ["pdu","cliprdr"] }
+# 服务端骨架：连接序列、能力协商、编码器与 PDU 收发。nscodec 让老客户端也能走压缩路径。
+ironrdp-server = { version = "0.13", features = ["helper","nscodec"] }
+rusttsc-common = { path = "../rusttsc-common", version = "0.1.0" }
+rusttsc-core = { path = "../rusttsc-core", version = "0.1.0" }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Media_Audio",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_Environment",
+    "Win32_System_Memory",
+    "Win32_System_ProcessStatus",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+windows-service = "0.8"
+winreg = "0.56"
 
 [[bin]]
 name = "rusttsc-server"

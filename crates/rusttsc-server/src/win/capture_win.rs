@@ -1,0 +1,395 @@
+#![allow(unsafe_code)]
+//! 原因：GDI / DXGI 采屏入口在 windows crate 里都是 unsafe fn（裸句柄、裸指针缓冲），
+//! 这里集中封装句柄生命周期、DIB 缓冲与 COM 对象，业务层只拿 `Frame`。
+//!
+//! GDI 路径：BitBlt 桌面向内存 DC → GetDIBits 取 BGRA；窗口模式用 PrintWindow。
+//! DXGI 路径：Desktop Duplication，只做可选加速，构造期任一步失败都返回 Err 交给上层回退。
+
+use std::ffi::c_void;
+
+use rusttsc_common::{Frame, Size};
+use tracing::debug;
+use windows::core::Interface;
+use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
+use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE_HARDWARE, D3D_FEATURE_LEVEL_11_0};
+use windows::Win32::Graphics::Direct3D11::{
+    D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION,
+    D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING, D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext,
+    ID3D11Texture2D,
+};
+use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
+use windows::Win32::Graphics::Dxgi::{
+    CreateDXGIFactory1, DXGI_ERROR_ACCESS_LOST, DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTDUPL_FRAME_INFO, IDXGIFactory1,
+    IDXGIOutput1, IDXGIResource,
+};
+use windows::Win32::Graphics::Gdi::{
+    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, CreateCompatibleBitmap, CreateCompatibleDC,
+    DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, GetWindowDC, HDC, ReleaseDC, SRCCOPY, SelectObject,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, GetSystemMetrics, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, IsWindowVisible,
+    PW_RENDERFULLCONTENT, SM_CXSCREEN, SM_CYSCREEN,
+};
+
+use crate::capture::{Captured, FrameSource};
+use crate::config::CaptureCfg;
+use crate::error::{Result, ServerError};
+
+// PrintWindow 在 windows 0.101 里被归到 Win32::Storage::Xps，这里直接声明 user32 的符号。
+windows::core::link!("user32.dll" "system" fn PrintWindow(hwnd: HWND, hdc: HDC, flags: u32) -> i32);
+
+/// 主显示器尺寸。
+pub fn primary_size() -> Size {
+    unsafe {
+        let w = GetSystemMetrics(SM_CXSCREEN);
+        let h = GetSystemMetrics(SM_CYSCREEN);
+        Size::new(w.max(1) as u32, h.max(1) as u32)
+    }
+}
+
+/// 按标题找第一个可见窗口。
+pub fn find_window(title: &str) -> Option<HWND> {
+    struct Ctx<'a> {
+        want: &'a str,
+        found: Option<HWND>,
+    }
+    unsafe extern "system" fn cb(hwnd: HWND, l: LPARAM) -> BOOL {
+        let ctx = unsafe { &mut *(l.0 as *mut Ctx<'_>) };
+        if !unsafe { IsWindowVisible(hwnd).as_bool() } {
+            return BOOL(1);
+        }
+        let len = unsafe { GetWindowTextLengthW(hwnd) };
+        if len <= 0 {
+            return BOOL(1);
+        }
+        let mut buf = vec![0u16; len as usize + 1];
+        let n = unsafe { GetWindowTextW(hwnd, &mut buf) };
+        if n <= 0 {
+            return BOOL(1);
+        }
+        let text = String::from_utf16_lossy(&buf[..n as usize]);
+        if text.contains(ctx.want) {
+            ctx.found = Some(hwnd);
+            return BOOL(0);
+        }
+        BOOL(1)
+    }
+
+    let mut ctx = Ctx {
+        want: title,
+        found: None,
+    };
+    unsafe {
+        let _ = EnumWindows(Some(cb), LPARAM((&raw mut ctx) as isize));
+    }
+    ctx.found
+}
+
+/// 窗口外框尺寸。
+fn window_size(hwnd: HWND) -> Option<Size> {
+    let mut r = RECT::default();
+    unsafe { GetWindowRect(hwnd, &mut r).ok()? };
+    let w = (r.right - r.left).max(1) as u32;
+    let h = (r.bottom - r.top).max(1) as u32;
+    Some(Size::new(w, h))
+}
+
+/// GDI 软件采集。
+pub struct GdiSource {
+    screen: HDC,
+    target_dc: HDC,
+    mem: HDC,
+    bmp: windows::Win32::Graphics::Gdi::HBITMAP,
+    old_bmp: windows::Win32::Graphics::Gdi::HGDIOBJ,
+    size: Size,
+    window: Option<HWND>,
+    print_full: bool,
+}
+
+impl GdiSource {
+    /// 打开 GDI 采集：桌面模式或按标题的窗口模式。
+    pub fn open(cfg: &CaptureCfg) -> Result<Box<dyn FrameSource>> {
+        let window = cfg
+            .window_title
+            .as_deref()
+            .filter(|t| !t.is_empty())
+            .and_then(find_window);
+        let size = match window {
+            Some(h) => window_size(h).unwrap_or_else(primary_size),
+            None => primary_size(),
+        };
+        unsafe {
+            let screen = GetDC(None);
+            if screen.is_invalid() {
+                return Err(ServerError::Capture("GetDC(desktop) failed".into()));
+            }
+            let mem = CreateCompatibleDC(Some(screen));
+            if mem.is_invalid() {
+                ReleaseDC(None, screen);
+                return Err(ServerError::Capture("CreateCompatibleDC failed".into()));
+            }
+            let bmp = CreateCompatibleBitmap(screen, size.w as i32, size.h as i32);
+            if bmp.is_invalid() {
+                let _ = DeleteDC(mem);
+                ReleaseDC(None, screen);
+                return Err(ServerError::Capture("CreateCompatibleBitmap failed".into()));
+            }
+            let old_bmp = SelectObject(mem, bmp.into());
+            debug!(?size, window = window.is_some(), "gdi capture ready");
+            Ok(Box::new(Self {
+                screen,
+                target_dc: HDC::default(),
+                mem,
+                bmp,
+                old_bmp,
+                size,
+                window,
+                print_full: cfg.print_full_content,
+            }))
+        }
+    }
+}
+
+impl FrameSource for GdiSource {
+    fn size(&self) -> Size {
+        self.size
+    }
+
+    fn capture(&mut self, dst: &mut Frame) -> Result<Captured> {
+        if dst.w != self.size.w || dst.h != self.size.h {
+            return Err(ServerError::Capture(format!(
+                "frame size mismatch: {}x{} != {}x{}",
+                dst.w, dst.h, self.size.w, self.size.h
+            )));
+        }
+        let (w, h) = (self.size.w as i32, self.size.h as i32);
+        unsafe {
+            let blit_ok = match self.window {
+                Some(hwnd) => {
+                    let flags = if self.print_full { PW_RENDERFULLCONTENT } else { 0 };
+                    if PrintWindow(hwnd, self.mem, flags) != 0 {
+                        true
+                    } else {
+                        // 有些窗口不支持 PrintWindow，退回窗口 DC 的 BitBlt。
+                        if self.target_dc.is_invalid() {
+                            self.target_dc = GetWindowDC(Some(hwnd));
+                        }
+                        if self.target_dc.is_invalid() {
+                            false
+                        } else {
+                            BitBlt(
+                                self.mem,
+                                0,
+                                0,
+                                w,
+                                h,
+                                Some(self.target_dc),
+                                0,
+                                0,
+                                SRCCOPY | CAPTUREBLT,
+                            )
+                            .is_ok()
+                        }
+                    }
+                }
+                None => BitBlt(self.mem, 0, 0, w, h, Some(self.screen), 0, 0, SRCCOPY | CAPTUREBLT).is_ok(),
+            };
+            if !blit_ok {
+                return Err(ServerError::Capture("bitblt/printwindow failed".into()));
+            }
+
+            let mut bi = BITMAPINFO::default();
+            bi.bmiHeader = BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                biHeight: -h,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            };
+            let lines = GetDIBits(
+                self.mem,
+                self.bmp,
+                0,
+                h as u32,
+                Some(dst.data.as_mut_ptr().cast::<c_void>()),
+                &mut bi,
+                DIB_RGB_COLORS,
+            );
+            if lines == 0 {
+                return Err(ServerError::Capture("GetDIBits failed".into()));
+            }
+        }
+        Ok(Captured::Unknown)
+    }
+
+    fn backend(&self) -> &'static str {
+        "gdi"
+    }
+}
+
+impl Drop for GdiSource {
+    fn drop(&mut self) {
+        unsafe {
+            if !self.old_bmp.is_invalid() {
+                SelectObject(self.mem, self.old_bmp);
+            }
+            let _ = DeleteObject(self.bmp.into());
+            let _ = DeleteDC(self.mem);
+            ReleaseDC(None, self.screen);
+            if !self.target_dc.is_invalid() {
+                ReleaseDC(self.window, self.target_dc);
+            }
+        }
+    }
+}
+
+/// Desktop Duplication 采集。
+pub struct DxgiSource {
+    device: ID3D11Device,
+    context: ID3D11DeviceContext,
+    dupl: windows::Win32::Graphics::Dxgi::IDXGIOutputDuplication,
+    staging: ID3D11Texture2D,
+    size: Size,
+}
+
+impl DxgiSource {
+    /// 打开 Desktop Duplication；无 GPU / 无交互桌面 / 无输出时返回 Err。
+    pub fn open() -> Result<Box<dyn FrameSource>> {
+        unsafe {
+            let factory: IDXGIFactory1 =
+                CreateDXGIFactory1().map_err(|e| ServerError::Unsupported(format!("dxgi factory: {e}")))?;
+            let adapter = factory
+                .EnumAdapters1(0)
+                .map_err(|e| ServerError::Unsupported(format!("dxgi adapter: {e}")))?;
+            let output = adapter
+                .EnumOutputs(0)
+                .map_err(|e| ServerError::Unsupported(format!("dxgi output: {e}")))?;
+            let desc = output
+                .GetDesc()
+                .map_err(|e| ServerError::Unsupported(format!("dxgi output desc: {e}")))?;
+            let width = (desc.DesktopCoordinates.right - desc.DesktopCoordinates.left).max(1) as u32;
+            let height = (desc.DesktopCoordinates.bottom - desc.DesktopCoordinates.top).max(1) as u32;
+
+            let mut dev: Option<ID3D11Device> = None;
+            D3D11CreateDevice(
+                None,
+                D3D_DRIVER_TYPE_HARDWARE,
+                windows::Win32::Foundation::HMODULE(std::ptr::null_mut()),
+                D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                Some(&[D3D_FEATURE_LEVEL_11_0]),
+                D3D11_SDK_VERSION,
+                Some(&mut dev),
+                None,
+                None,
+            )
+            .map_err(|e| ServerError::Unsupported(format!("d3d11 device: {e}")))?;
+            let device = dev.ok_or_else(|| ServerError::Unsupported("d3d11 device missing".into()))?;
+            let context = device
+                .GetImmediateContext()
+                .map_err(|e| ServerError::Unsupported(format!("d3d11 context: {e}")))?;
+            let out1: IDXGIOutput1 = output
+                .cast()
+                .map_err(|e| ServerError::Unsupported(format!("dxgi output1: {e}")))?;
+            let dupl = out1
+                .DuplicateOutput(&device)
+                .map_err(|e| ServerError::Unsupported(format!("duplicate output: {e}")))?;
+
+            let td = D3D11_TEXTURE2D_DESC {
+                Width: width,
+                Height: height,
+                MipLevels: 1,
+                ArraySize: 1,
+                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                SampleDesc: windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                Usage: D3D11_USAGE_STAGING,
+                BindFlags: 0,
+                CPUAccessFlags: windows::Win32::Graphics::Direct3D11::D3D11_CPU_ACCESS_READ.0 as u32,
+                MiscFlags: 0,
+            };
+            let staging = device
+                .CreateTexture2D(&raw const td, None)
+                .map_err(|e| ServerError::Unsupported(format!("staging texture: {e}")))?;
+
+            debug!(width, height, "dxgi duplication ready");
+            let size = Size::new(width, height);
+            Ok(Box::new(Self {
+                device,
+                context,
+                dupl,
+                staging,
+                size,
+            }))
+        }
+    }
+}
+
+impl FrameSource for DxgiSource {
+    fn size(&self) -> Size {
+        self.size
+    }
+
+    fn capture(&mut self, dst: &mut Frame) -> Result<Captured> {
+        if dst.w != self.size.w || dst.h != self.size.h {
+            return Err(ServerError::Capture("dxgi frame size mismatch".into()));
+        }
+        unsafe {
+            let mut info = DXGI_OUTDUPL_FRAME_INFO::default();
+            let mut res: Option<IDXGIResource> = None;
+            match self.dupl.AcquireNextFrame(16, &mut info, &mut res) {
+                Ok(()) => {}
+                Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT => return Ok(Captured::Unchanged),
+                Err(e) if e.code() == DXGI_ERROR_ACCESS_LOST => {
+                    return Err(ServerError::Capture("dxgi access lost".into()));
+                }
+                Err(e) => return Err(ServerError::Capture(format!("acquire frame: {e}"))),
+            }
+            let res = res.ok_or_else(|| ServerError::Capture("acquire frame returned no resource".into()))?;
+            let tex: ID3D11Texture2D = res
+                .cast()
+                .map_err(|e| ServerError::Capture(format!("cast texture: {e}")))?;
+            self.context.CopyResource(&self.staging, &tex);
+            let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
+            self.context
+                .Map(&self.staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
+                .map_err(|e| ServerError::Capture(format!("map staging: {e}")))?;
+            let row = self.size.w as usize * 4;
+            for y in 0..self.size.h as usize {
+                let src = (mapped.pData as *const u8).add(y * mapped.RowPitch as usize);
+                let s = std::slice::from_raw_parts(src, row);
+                dst.data[y * dst.stride..y * dst.stride + row].copy_from_slice(s);
+            }
+            self.context.Unmap(&self.staging, 0);
+            let _ = self.dupl.ReleaseFrame();
+        }
+        Ok(Captured::Changed)
+    }
+
+    fn backend(&self) -> &'static str {
+        "dxgi"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gdi_capture_matches_screen_size() {
+        let cfg = CaptureCfg::default();
+        let mut src = match GdiSource::open(&cfg) {
+            Ok(s) => s,
+            Err(e) => {
+                // 无桌面会话时打不开，不视为失败。
+                eprintln!("skip: {e}");
+                return;
+            }
+        };
+        let size = src.size();
+        let mut f = Frame::new(size.w, size.h, rusttsc_common::PixelFmt::Bgra8888).expect("frame");
+        let r = src.capture(&mut f).expect("capture");
+        assert_eq!(r, Captured::Unknown);
+        assert_eq!(f.data.len(), size.w as usize * 4 * size.h as usize);
+    }
+}
