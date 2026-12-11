@@ -59,8 +59,9 @@ pub fn play_pcm(pcm: &[u8], sample_rate: u32, channels: u16, bits: u16) -> Resul
                 + 1000,
         );
         let deadline = Instant::now() + dur;
-        while hdr.dwFlags & WHDR_DONE == 0 {
-            if Instant::now() >= deadline {
+        // dwFlags 由驱动写内存，Rust 看不到写操作，用 loop + break 轮询。
+        loop {
+            if hdr.dwFlags & WHDR_DONE != 0 || Instant::now() >= deadline {
                 break;
             }
             std::thread::sleep(Duration::from_millis(5));

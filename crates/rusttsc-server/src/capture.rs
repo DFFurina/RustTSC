@@ -13,7 +13,7 @@ use tokio::sync::broadcast;
 use tracing::{debug, info, warn};
 
 use crate::config::{CaptureBackend, CaptureCfg, ScaleMode};
-use crate::error::{Result, ServerError};
+use crate::error::Result;
 
 /// 一帧的采集结果。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,7 +67,9 @@ pub fn open_gdi(cfg: &CaptureCfg) -> Result<Box<dyn FrameSource>> {
     #[cfg(not(windows))]
     {
         let _ = cfg;
-        Err(ServerError::Unsupported("capture requires Windows".into()))
+        Err(crate::error::ServerError::Unsupported(
+            "capture requires Windows".into(),
+        ))
     }
 }
 
@@ -79,7 +81,9 @@ pub fn probe_gpu() -> Result<Box<dyn FrameSource>> {
     }
     #[cfg(not(windows))]
     {
-        Err(ServerError::Unsupported("dxgi requires Windows".into()))
+        Err(crate::error::ServerError::Unsupported(
+            "dxgi requires Windows".into(),
+        ))
     }
 }
 
@@ -148,7 +152,7 @@ pub fn merge_blocks(rects: &[Rect]) -> Vec<Rect> {
             None => rowband.push(r),
         }
     }
-    rowband.sort_by_key(|r| (r.x, r.w, r.y));
+    rowband.sort_by_key(|r| (r.y, r.x));
     let mut out: Vec<Rect> = Vec::with_capacity(rowband.len());
     for r in rowband {
         match out.last_mut() {
@@ -596,7 +600,7 @@ mod tests {
         }
         let mut dst = frame(4, 4, 0);
         scale_bgra(&src, &mut dst, ScaleMode::Bilinear);
-        let mid = dst.data[1 * dst.stride + 1 * 4];
+        let mid = dst.data[dst.stride + 4];
         assert!(mid > 0 && mid < 200, "mid={mid}");
     }
 
@@ -608,14 +612,16 @@ mod tests {
             ..CaptureCfg::default()
         };
         let r = open_with(&cfg, || {
-            Err(ServerError::Unsupported("probe failed".into()))
+            Err(crate::error::ServerError::Unsupported(
+                "probe failed".into(),
+            ))
         });
         match r {
             Ok(src) => assert_eq!(src.backend(), "gdi"),
             Err(e) => {
                 // 非 Windows 上 GDI 也不可用，此时错误必须来自 GDI 而不是探测。
                 #[cfg(not(windows))]
-                assert!(matches!(e, ServerError::Unsupported(_)));
+                assert!(matches!(e, crate::error::ServerError::Unsupported(_)));
                 #[cfg(windows)]
                 panic!("gdi open failed on windows: {e}");
             }

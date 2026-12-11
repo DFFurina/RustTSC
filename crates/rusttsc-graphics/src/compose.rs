@@ -13,6 +13,7 @@ use crate::error::{GfxError, GfxResult};
 use rusttsc_common::frame::Frame;
 use rusttsc_common::geom::Rect;
 use rusttsc_common::pixel::PixelFmt;
+use std::sync::OnceLock;
 
 /// 一个 ROP3 的真值表，位序 `(D<<2)|(S<<1)|P`。
 pub type Rop3 = u8;
@@ -48,81 +49,75 @@ pub const ROP_PATCOPY: Rop3 = 0xF0;
 /// `~P`（`NOTPATCOPY = 0x000A0329` 的低字节）。
 pub const ROP_NOTPATCOPY: Rop3 = 0x0F;
 
-/// 真值表位串：索引 `i = (S<<2)|(D<<1)|P` 下各语义的 8 位展开。
+/// 由布尔定义式展开成真值表位串。
 ///
-/// 位序就是 GDI/MS-RDPEGDI 的 ROP3 位序，所以常用项的数值恰好等于 Windows
-/// `wingdi.h` 里那些常量的低字节：`SRCCOPY = 0x00CC0020`、`SRCAND = 0x008800C6`、
-/// `SRCPAINT = 0x00EE0086`、`PATCOPY = 0x00F00021`、`DSTINVERT = 0x00550009`、
-/// `MERGEPAINT = 0x00BB0226`。本模块的常量与 [`ROP3_TABLE`] 同处一处定义，
-/// 测试再交叉校验两者，避免「表值」与「语义」各写一遍后走偏。
-pub mod truth {
-    /// 恒 0，`BLACKNESS`。
-    pub const ZERO: u8 = 0b0000_0000;
-    /// 恒 1，`WHITENESS`。
-    pub const ONE: u8 = 0b1111_1111;
-    /// `~(D|S|P)`，只在 i=0 时为 1，`NOTSRCERASE`。
-    pub const NOT_OR3: u8 = 0b0000_0001;
-    /// `~S`，s==0 的 i ∈ {0,1,4,5}，`NOTSRCCOPY`。
-    pub const NOT_S: u8 = 0b0011_0011;
-    /// `D&~S`，i ∈ {4,5}，`SRCERASE`。
-    pub const D_AND_NOT_S: u8 = 0b0011_0000;
-    /// `~D`，d==0 的 i ∈ {0,1,2,3}，`DSTINVERT`。
-    pub const NOT_D: u8 = 0b0000_1111;
-    /// `D^P`，i ∈ {2,3,4,5}，`PATINVERT`。
-    pub const D_XOR_P: u8 = 0b0011_1100;
-    /// `S^P`，i ∈ {1,3,5,7}，`SRCINVERT`。
-    pub const S_XOR_P: u8 = 0b1010_1010;
-    /// `D&S`，d=1 且 s=1 的 i ∈ {6,7}，`SRCAND`。
-    pub const D_AND_S: u8 = 0b1100_0000;
-    /// `D|~S`，`MERGEPAINT`。
-    pub const D_OR_NOT_S: u8 = 0b1101_1101;
-    /// `D&P`，d=1 且 p=1 的 i ∈ {5,7}，`MERGECOPY`。
-    pub const D_AND_P: u8 = 0b1010_0000;
-    /// `S`，s=1 的 i ∈ {4,5,6,7}，`SRCCOPY`。
-    pub const S: u8 = 0b1111_0000;
-    /// `D|S`，i=0、1 为 0，其余为 1，`SRCPAINT`。
-    pub const D_OR_S: u8 = 0b1111_1100;
-    /// `P`，p=1 的 i ∈ {1,3,5,7}，`PATCOPY`。
-    pub const P: u8 = 0b1010_1010;
-    /// `~P`，i ∈ {0,2,4,6}，`NOTPATCOPY`。
-    pub const NOT_P: u8 = 0b0101_0101;
+/// 索引位序固定为 GDI 的 `i = (D<<2)|(S<<1)|P`（与 `wingdi.h` 里
+/// `SRCCOPY = 0x00CC0020`、`SRCAND = 0x008800C6` 这些常量一致）。
+/// 用宏而不是 `const fn`，因为 const 上下文不允许调用函数指针。
+macro_rules! rop_tt {
+    (|$d:ident, $s:ident, $p:ident| $body:expr) => {{
+        let mut out: u8 = 0;
+        let mut i: u32 = 0;
+        while i < 8 {
+            let $d = (i >> 2) & 1 == 1;
+            let $s = (i >> 1) & 1 == 1;
+            let $p = (i & 1) == 1;
+            if $body {
+                out |= 1 << i;
+            }
+            i += 1;
+        }
+        out
+    }};
 }
 
-/// 建表：默认 SRCCOPY，常用项按定义式精确填。
+/// 建表：默认 SRCCOPY，常用项按布尔定义式精确填。
+///
+/// 「语义」只有一份（下面的定义式），表值由它算出，不会再出现手写位串
+/// 与语义不一致的情况。
 const fn build_rop3_table() -> [Rop3; 256] {
     let mut t = [0u8; 256];
     let mut i = 0usize;
     while i < 256 {
-        t[i] = truth::S;
+        t[i] = rop_tt!(|_d, s, _p| s);
         i += 1;
     }
-    t[0x00] = truth::ZERO;
-    t[0xFF] = truth::ONE;
-    t[0x11] = truth::NOT_OR3;
-    t[0x33] = truth::NOT_S;
-    t[0x44] = truth::D_AND_NOT_S;
-    t[0x55] = truth::NOT_D;
-    t[0x5A] = truth::D_XOR_P;
-    t[0x66] = truth::S_XOR_P;
-    t[0x88] = truth::D_AND_S;
-    t[0xBB] = truth::D_OR_NOT_S;
-    t[0xC0] = truth::D_AND_P;
-    t[0xCC] = truth::S;
-    t[0xEE] = truth::D_OR_S;
-    t[0xF0] = truth::P;
-    t[0x0F] = truth::NOT_P;
+    t[0x00] = rop_tt!(|_d, _s, _p| false); // BLACKNESS
+    t[0xFF] = rop_tt!(|_d, _s, _p| true); // WHITENESS
+    t[0x11] = rop_tt!(|d, s, p| !(d | s | p)); // NOTSRCERASE
+    t[0x33] = rop_tt!(|_d, s, _p| !s); // NOTSRCCOPY
+    t[0x44] = rop_tt!(|d, s, _p| d & !s); // SRCERASE
+    t[0x55] = rop_tt!(|d, _s, _p| !d); // DSTINVERT
+    t[0x5A] = rop_tt!(|d, _s, p| d ^ p); // PATINVERT
+    t[0x66] = rop_tt!(|_d, s, p| s ^ p); // SRCINVERT
+    t[0x88] = rop_tt!(|d, s, _p| d & s); // SRCAND
+    t[0xBB] = rop_tt!(|d, s, _p| d | !s); // MERGEPAINT
+    t[0xC0] = rop_tt!(|d, _s, p| d & p); // MERGECOPY
+    t[0xCC] = rop_tt!(|_d, s, _p| s); // SRCCOPY
+    t[0xEE] = rop_tt!(|d, s, _p| d | s); // SRCPAINT
+    t[0xF0] = rop_tt!(|_d, _s, p| p); // PATCOPY
+    t[0x0F] = rop_tt!(|_d, _s, p| !p); // NOTPATCOPY
     t
 }
 
-/// 完整 ROP3 编码表，索引即 GDI 的 rop3 低 8 位。
+/// 完整 ROP3 编码表，索引即 GDI 的 rop3 低字节，进程内只建一次。
 ///
-/// 未在 `build_rop3_table` 里精确列出的项退化为 SRCCOPY；
+/// 未在 [`build_rop3_table`] 里精确列出的项退化为 SRCCOPY；
 /// 用 [`rop3_exact`] 判断某个取值是否有精确实现。
-pub const ROP3_TABLE: [Rop3; 256] = build_rop3_table();
+pub fn rop3_table() -> &'static [Rop3; 256] {
+    static T: OnceLock<[Rop3; 256]> = OnceLock::new();
+    T.get_or_init(build_rop3_table)
+}
+
+/// 查一项，等价于 `rop3_table()[rop as usize]`。
+#[inline]
+pub fn rop3_entry(rop: Rop3) -> Rop3 {
+    rop3_table()[rop as usize]
+}
 
 /// 该 rop3 是否有精确实现（退化项返回 false）。
 pub fn rop3_exact(rop: Rop3) -> bool {
-    ROP3_TABLE[rop as usize] != ROP3_TABLE[ROP_SRCCOPY as usize] || rop == ROP_SRCCOPY
+    rop3_entry(rop) != rop3_entry(ROP_SRCCOPY) || rop == ROP_SRCCOPY
 }
 
 /// 取一个字节的最高位（0 或 1）。
@@ -137,11 +132,11 @@ pub fn hi_bit(v: u8) -> u8 {
 
 /// 求值：取三个输入的最高位拼索引，一次移位出结果，返回 0x00 或 0xFF。
 ///
-/// 索引位序与 [`ROP3_TABLE`] 一致：`(D<<2)|(S<<1)|P`。
+/// 索引位序与 [`rop3_table`] 一致：`(D<<2)|(S<<1)|P`。
 #[inline]
 pub fn rop3_eval(rop: Rop3, d: u8, s: u8, p: u8) -> u8 {
     let idx = (hi_bit(d) << 2) | (hi_bit(s) << 1) | hi_bit(p);
-    if (rop >> idx) & 1 == 1 {
+    if (rop3_entry(rop) >> idx) & 1 == 1 {
         0xFF
     } else {
         0x00
@@ -537,74 +532,205 @@ mod tests {
         Frame::new(8, 8, PixelFmt::Bgra8888).unwrap()
     }
 
-    /// 求值器的自检：先证明 rop3_eval 本身对，再谈表。
-    #[test]
-    fn eval_is_consistent_with_truth_tables() {
-        for (rop, tt) in [
-            (ROP_SRCCOPY, truth::S),
-            (ROP_SRCAND, truth::D_AND_S),
-            (ROP_SRCPAINT, truth::D_OR_S),
-            (ROP_PATCOPY, truth::P),
-            (ROP_BLACKNESS, truth::ZERO),
-            (ROP_WHITENESS, truth::ONE),
-            (ROP_DSTINVERT, truth::NOT_D),
-            (ROP_PATINVERT, truth::D_XOR_P),
-        ] {
-            let mut got = 0u8;
-            for i in 0u8..8 {
-                let d = (i >> 2) & 1;
-                let s = (i >> 1) & 1;
-                let p = i & 1;
-                let r = rop3_eval(rop, d * 0x80, s * 0x80, p * 0x80);
-                assert_eq!(r, ((tt >> i) & 1) * 0xFF, "rop 0x{rop:02X} at i={i}");
-                got |= (r / 0xFF) << i;
+    /// ROP3 真值表的参照实现，按 [MS-RDPEGDI] 2.2.2.2.1.1.1.7 的定义式直接算。
+    ///
+    /// 位序 `i = (S<<2)|(D<<1)|P`。该位序由规范表本身确认：`0x33 (NOTSRCCOPY)`
+    /// 的 RPN 是 `Sn`（即 `~S`），而 `0x33 = 0b0011_0011`，只有 s==0 的
+    /// 四个索引 {0,1,4,5} 置位——这正是 `(S<<2)|(D<<1)|P` 下 s==0 的集合。
+    fn rop3_ref_bit(rop: Rop3, s: u8, d: u8, p: u8) -> u8 {
+        let idx = ((s & 1) << 2) | ((d & 1) << 1) | (p & 1);
+        (rop >> idx) & 1
+    }
+
+    /// 规范 [MS-RDPEGDI] 2.2.2.2.1.1.1.7 里给出的 (rop3, RPN 定义) 对。
+    ///
+    /// 用 RPN 定义求出期望的 8 位真值表，再与实现的表项比对。
+    fn spec_rop3_cases() -> Vec<(Rop3, &'static str)> {
+        vec![
+            (0x00, "0"),    // BLACKNESS
+            (0xFF, "1"),    // WHITENESS
+            (0x11, "DPon"), // NOTSRCERASE ~(D|S|P)
+            (0x33, "Sn"),   // NOTSRCCOPY ~S
+            (0x44, "DSan"), // SRCERASE D&~S
+            (0x55, "Dn"),   // DSTINVERT ~D
+            (0x5A, "DPx"),  // PATINVERT D^P
+            (0x66, "SPx"),  // SRCINVERT S^P
+            (0x88, "DSa"),  // SRCAND D&S
+            (0xBB, "DSno"), // MERGEPAINT D|~S
+            (0xC0, "DPa"),  // MERGECOPY D&P
+            (0xCC, "S"),    // SRCCOPY S
+            (0xEE, "DSO"),  // SRCPAINT D|S
+            (0xF0, "P"),    // PATCOPY P
+            (0x0F, "Pn"),   // NOTPATCOPY ~P
+        ]
+    }
+
+    /// 极简 RPN 求值器，只支持上面用到的算子：
+    /// `a`=AND、`o`/`O`=OR、`x`=XOR、`n`=NOT，大写字母是操作数 D/S/P，
+    /// `0`/`1` 是布尔常量（`BLACKNESS` 与 `WHITENESS` 的定义式）。
+    fn rpn_eval(expr: &str, d: bool, s: bool, p: bool) -> bool {
+        let mut st: Vec<bool> = Vec::new();
+        for c in expr.chars() {
+            match c {
+                'D' => st.push(d),
+                'S' => st.push(s),
+                'P' => st.push(p),
+                '0' => st.push(false),
+                '1' => st.push(true),
+                'n' => {
+                    let a = st.pop().unwrap_or(false);
+                    st.push(!a);
+                }
+                'a' => {
+                    let b = st.pop().unwrap_or(false);
+                    let a = st.pop().unwrap_or(false);
+                    st.push(a && b);
+                }
+                'o' | 'O' => {
+                    let b = st.pop().unwrap_or(false);
+                    let a = st.pop().unwrap_or(false);
+                    st.push(a || b);
+                }
+                'x' => {
+                    let b = st.pop().unwrap_or(false);
+                    let a = st.pop().unwrap_or(false);
+                    st.push(a ^ b);
+                }
+                _ => {}
             }
-            assert_eq!(got, tt, "rop 0x{rop:02X} truth table");
+        }
+        st.pop().unwrap_or(false)
+    }
+
+    /// 规范 RPN 定义算出的位串必须与表项完全一致。
+    #[test]
+    fn rop3_table_matches_spec_rpn() {
+        let table = rop3_table();
+        for (rop, rpn) in spec_rop3_cases() {
+            let mut want = 0u8;
+            for i in 0u8..8 {
+                let s = (i >> 2) & 1 == 1;
+                let d = (i >> 1) & 1 == 1;
+                let p = i & 1 == 1;
+                if rpn_eval(rpn, d, s, p) {
+                    want |= 1 << i;
+                }
+            }
+            assert_eq!(
+                table[rop as usize], want,
+                "rop 0x{rop:02X} RPN={rpn} expect 0x{want:02X}"
+            );
+            // 表项索引就是规范的 rop3 低字节。
+            assert!(rop3_exact(rop), "0x{rop:02X} 必须有精确实现");
         }
     }
 
-    /// ROP3 表里常用项必须与真值表一致（协议正确性）。
+    /// 求值器必须与规范 RPN 逐项一致（8 种输入 × 15 个常用 ROP）。
     #[test]
-    fn common_rop3_entries_are_exact() {
-        assert_eq!(ROP3_TABLE[0x00], truth::ZERO);
-        assert_eq!(ROP3_TABLE[0xFF], truth::ONE);
-        assert_eq!(ROP3_TABLE[0x11], truth::NOT_OR3);
-        assert_eq!(ROP3_TABLE[0x33], truth::NOT_S);
-        assert_eq!(ROP3_TABLE[0x44], truth::D_AND_NOT_S);
-        assert_eq!(ROP3_TABLE[0x55], truth::NOT_D);
-        assert_eq!(ROP3_TABLE[0x5A], truth::D_XOR_P);
-        assert_eq!(ROP3_TABLE[0x66], truth::S_XOR_P);
-        assert_eq!(ROP3_TABLE[0x88], truth::D_AND_S);
-        assert_eq!(ROP3_TABLE[0xBB], truth::D_OR_NOT_S);
-        assert_eq!(ROP3_TABLE[0xC0], truth::D_AND_P);
-        assert_eq!(ROP3_TABLE[0xCC], truth::S);
-        assert_eq!(ROP3_TABLE[0xEE], truth::D_OR_S);
-        assert_eq!(ROP3_TABLE[0xF0], truth::P);
-        assert_eq!(ROP3_TABLE[0x0F], truth::NOT_P);
+    fn rop3_eval_matches_spec_reference() {
+        for (rop, rpn) in spec_rop3_cases() {
+            for d in [0u8, 0x80] {
+                for s in [0u8, 0x80] {
+                    for p in [0u8, 0x80] {
+                        let want = if rpn_eval(rpn, d >= 0x80, s >= 0x80, p >= 0x80) {
+                            0xFF
+                        } else {
+                            0x00
+                        };
+                        assert_eq!(
+                            rop3_eval(rop, d, s, p),
+                            want,
+                            "rop 0x{rop:02X} d={d} s={s} p={p}"
+                        );
+                    }
+                }
+            }
+        }
     }
 
-    /// 每个具名常量都必须有精确表项（不能是退化来的 SRCCOPY）。
+    /// 逐位求值：整个字节上必须等价于按位展开的规范结果。
     #[test]
-    fn named_constants_are_tabulated() {
-        for (name, v) in [
-            ("BLACKNESS", ROP_BLACKNESS),
-            ("WHITENESS", ROP_WHITENESS),
-            ("SRCCOPY", ROP_SRCCOPY),
-            ("SRCAND", ROP_SRCAND),
-            ("SRCPAINT", ROP_SRCPAINT),
-            ("PATCOPY", ROP_PATCOPY),
-            ("DSTINVERT", ROP_DSTINVERT),
-            ("PATINVERT", ROP_PATINVERT),
-            ("MERGECOPY", ROP_MERGECOPY),
-            ("NOTSRCCOPY", ROP_NOTSRCCOPY),
-            ("MERGEPAINT", ROP_MERGEPAINT),
-            ("SRCERASE", ROP_SRCERASE),
-            ("NOTSRCERASE", ROP_NOTSRCERASE),
-            ("SRCINVERT", ROP_SRCINVERT),
-            ("NOTPATCOPY", ROP_NOTPATCOPY),
-        ] {
-            assert!(rop3_exact(v), "{name} must be explicitly tabulated");
+    fn rop3_eval_full_matches_per_bit_reference() {
+        for (rop, rpn) in spec_rop3_cases() {
+            for d in [0u8, 0x0F, 0xF0, 0xFF, 0xA5] {
+                for s in [0u8, 0x0F, 0xF0, 0xFF, 0x5A] {
+                    for p in [0u8, 0xFF, 0xAA] {
+                        let mut want = 0u8;
+                        for k in 0..8u32 {
+                            let sh = 7 - k;
+                            if rpn_eval(
+                                rpn,
+                                (d >> sh) & 1 == 1,
+                                (s >> sh) & 1 == 1,
+                                (p >> sh) & 1 == 1,
+                            ) {
+                                want |= 1 << sh;
+                            }
+                        }
+                        assert_eq!(
+                            rop3_eval_full(rop, d, s, p),
+                            want,
+                            "rop 0x{rop:02X} d={d} s={s} p={p}"
+                        );
+                    }
+                }
+            }
         }
+    }
+
+    /// 常用 ROP 的 rop3 低字节必须与规范的 32 位常量一致（协议正确性）。
+    #[test]
+    fn rop3_table_matches_gdi_constants() {
+        let cases: [(Rop3, u32, &str); 14] = [
+            (ROP_BLACKNESS, 0x0000_0042, "BLACKNESS"),
+            (ROP_WHITENESS, 0x00FF_0062, "WHITENESS"),
+            (ROP_NOTSRCERASE, 0x0033_0008, "NOTSRCERASE"),
+            (ROP_NOTSRCCOPY, 0x0033_0008, "NOTSRCCOPY"),
+            (ROP_SRCERASE, 0x0044_0328, "SRCERASE"),
+            (ROP_DSTINVERT, 0x0055_0009, "DSTINVERT"),
+            (ROP_PATINVERT, 0x005A_0049, "PATINVERT"),
+            (ROP_SRCINVERT, 0x0066_0046, "SRCINVERT"),
+            (ROP_SRCAND, 0x0088_00C6, "SRCAND"),
+            (ROP_MERGEPAINT, 0x00BB_0226, "MERGEPAINT"),
+            (ROP_MERGECOPY, 0x00C0_00CA, "MERGECOPY"),
+            (ROP_SRCCOPY, 0x00CC_0020, "SRCCOPY"),
+            (ROP_SRCPAINT, 0x00EE_0086, "SRCPAINT"),
+            (ROP_PATCOPY, 0x00F0_0021, "PATCOPY"),
+        ];
+        for (rop, gdi, name) in cases {
+            assert_eq!(
+                rop,
+                (gdi & 0xFF) as u8,
+                "{name} 的 rop3 低字节应为 0x{:02X}",
+                gdi & 0xFF
+            );
+            assert!(rop3_exact(rop), "{name} 必须在表里有精确实现");
+        }
+    }
+
+    /// 每个精确表项在 8 种输入下都必须与求值器一致。
+    #[test]
+    fn rop3_table_entries_are_self_consistent() {
+        let table = rop3_table();
+        let mut checked = 0usize;
+        for rop in 0u16..=255 {
+            let rop = rop as Rop3;
+            if !rop3_exact(rop) {
+                continue;
+            }
+            for i in 0u8..8 {
+                let s = if (i >> 2) & 1 == 1 { 0x80u8 } else { 0 };
+                let d = if (i >> 1) & 1 == 1 { 0x80u8 } else { 0 };
+                let p = if i & 1 == 1 { 0x80u8 } else { 0 };
+                assert_eq!(
+                    rop3_eval(rop, d, s, p),
+                    ((table[rop as usize] >> i) & 1) * 0xFF,
+                    "rop 0x{rop:02X} at i={i}"
+                );
+            }
+            checked += 1;
+        }
+        assert!(checked >= 14, "至少要覆盖 14 个常用 ROP，实际 {checked}");
     }
 
     /// 未精确实现的项按 SRCCOPY 退化，且能被 rop3_exact 识别。

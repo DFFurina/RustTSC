@@ -48,8 +48,21 @@ impl Identity {
     }
 }
 
+/// 安装 rustls 的进程级 crypto provider（ring）。
+///
+/// 依赖图里 rustls 同时开了 ring 与 aws-lc-rs 时无法自动判定，必须在建 config 前显式安装；
+/// ring 版本号里被标记 deprecated 是因为不支持后量子算法，RDP 的 TLS 1.2/1.3 互操作不需要。
+#[allow(deprecated)]
+pub fn install_provider() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    });
+}
+
 /// 确保证书存在：缺失则生成自签证书，存在则加载。
 pub fn ensure(cfg: &TlsCfg) -> Result<Identity> {
+    install_provider();
     let dir = if cfg.dir.is_empty() {
         crate::config::Config::data_dir()
     } else {
@@ -261,7 +274,7 @@ mod tests {
 
     #[test]
     fn generate_and_reload_cert() {
-        let dir = std::env::temp_dir().join(format!("rusttsc-tls-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rusttsc-tls-{}-gen", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let cfg = TlsCfg {
             dir: dir.to_string_lossy().into_owned(),
@@ -275,5 +288,14 @@ mod tests {
         assert_eq!(first.fingerprint, again.fingerprint);
         assert!(again.acceptor().is_ok());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sha256_is_stable_for_cert_der() {
+        let data = vec![7u8; 4096];
+        let a = hex(&sha256(&data));
+        let b = hex(&sha256(&data));
+        assert_eq!(a, b);
+        assert_eq!(a.len(), 64);
     }
 }

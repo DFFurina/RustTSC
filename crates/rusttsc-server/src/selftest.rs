@@ -9,11 +9,9 @@ use std::time::{Duration, Instant};
 use rusttsc_common::{Frame, PixelFmt, Size};
 use tracing::{info, warn};
 
-use crate::capture::{
-    diff_blocks, merge_blocks, open, probe_gpu, scale_bgra, Captured, FrameSource,
-};
+use crate::capture::{diff_blocks, merge_blocks, open, probe_gpu, scale_bgra, Captured};
 use crate::config::{CaptureBackend, CaptureCfg, ScaleMode};
-use crate::error::{Result, ServerError};
+use crate::error::Result;
 
 /// 自检命令。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -252,7 +250,7 @@ pub fn input() -> Result<()> {
     }
     #[cfg(not(windows))]
     {
-        Err(ServerError::Unsupported(
+        Err(crate::error::ServerError::Unsupported(
             "input selftest requires Windows".into(),
         ))
     }

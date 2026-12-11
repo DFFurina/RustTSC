@@ -300,7 +300,7 @@ async fn idle_watchdog(secs: u64, stats: Arc<InputStats>) {
     }
     let limit = secs * 1000;
     loop {
-        tokio::time::sleep(Duration::from_secs(secs.min(60).max(1))).await;
+        tokio::time::sleep(Duration::from_secs(secs.clamp(1, 60))).await;
         if let Some(idle) = stats.idle_ms() {
             if idle >= limit {
                 info!(idle_ms = idle, "session idle timeout");
@@ -429,7 +429,7 @@ impl Pump {
         if want.is_empty() {
             want = screen;
         }
-        let mut frames = FrameSet::new(screen, want);
+        let frames = FrameSet::new(screen, want);
         let Ok(mut prev) = frames.take_dst() else {
             warn!("allocate target frame failed");
             return;

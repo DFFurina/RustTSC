@@ -218,14 +218,16 @@ impl FrameSource for GdiSource {
                 return Err(ServerError::Capture("bitblt/printwindow failed".into()));
             }
 
-            let mut bi = BITMAPINFO::default();
-            bi.bmiHeader = BITMAPINFOHEADER {
-                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: w,
-                biHeight: -h,
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB.0,
+            let mut bi = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: w,
+                    biHeight: -h,
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    biCompression: BI_RGB.0,
+                    ..Default::default()
+                },
                 ..Default::default()
             };
             let lines = GetDIBits(
@@ -267,6 +269,8 @@ impl Drop for GdiSource {
 
 /// Desktop Duplication 采集。
 pub struct DxgiSource {
+    /// 持有设备以保住 context / staging / duplication 的 COM 生命周期。
+    #[allow(dead_code)]
     device: ID3D11Device,
     context: ID3D11DeviceContext,
     dupl: windows::Win32::Graphics::Dxgi::IDXGIOutputDuplication,

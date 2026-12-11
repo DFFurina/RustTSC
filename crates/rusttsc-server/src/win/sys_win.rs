@@ -33,8 +33,10 @@ fn filetime_ms(ft: &FILETIME) -> u64 {
 /// 进程工作集（常驻内存），字节。
 pub fn working_set() -> usize {
     unsafe {
-        let mut c = PROCESS_MEMORY_COUNTERS::default();
-        c.cb = std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+        let mut c = PROCESS_MEMORY_COUNTERS {
+            cb: std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32,
+            ..Default::default()
+        };
         let h: HANDLE = GetCurrentProcess();
         if GetProcessMemoryInfo(h, &mut c, c.cb).is_err() {
             return 0;

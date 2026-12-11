@@ -1,6 +1,6 @@
 [package]
 name = "rusttsc-security"
-description = "安全加固：凭据保险箱、内存零化、策略校验、审计脱敏"
+description = "Security hardening: credential vault, zeroization, policy, audit redaction"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -30,8 +30,9 @@ windows = { version = "0.58", default-features = false, features = [
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = { version = "2", default-features = false }
 
-[target.'cfg(target_os = "linux")'.dependencies]
-secret-service = { version = "3", default-features = false }
+# Linux 的 Secret Service 后端暂不接入：secret-service 3 依赖的 zbus 3.15 在
+# 当前 Rust 版本上编译失败（zbus 缺 async_fs），会连带打断整个工作区在 Linux 上的
+# 构建。平台后端通过 CredentialVault 的 trait 注入，等上游修好再补实现。
 
 [lints]
 workspace = true

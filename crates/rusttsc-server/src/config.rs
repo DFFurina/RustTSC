@@ -317,22 +317,13 @@ impl Default for TlsCfg {
 }
 
 /// NLA / CredSSP 配置。
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct NlaCfg {
     /// 是否广告 HYBRID（CredSSP）。需要配置账号密码。
     pub enabled: bool,
     /// 客户端必须走 NLA，否则拒绝。
     pub required: bool,
-}
-
-impl Default for NlaCfg {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            required: false,
-        }
-    }
 }
 
 /// 认证与登录限速配置。

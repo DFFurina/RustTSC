@@ -144,11 +144,7 @@ impl CodecStats {
     /// 平均每帧字节数。
     pub fn avg_frame_bytes(&self) -> u64 {
         let s = self.snap();
-        if s.frames == 0 {
-            0
-        } else {
-            s.bytes / s.frames
-        }
+        s.bytes.checked_div(s.frames).unwrap_or(0)
     }
 }
 
@@ -301,7 +297,7 @@ mod tests {
         let b = set.take_src().expect("frame");
         assert_eq!(b.w, 64);
         set.give_src(b);
-        let (reused, _) = set.src.stats().snap();
+        let (reused, _, _) = set.src.stats().snap();
         assert!(reused >= 1);
     }
 

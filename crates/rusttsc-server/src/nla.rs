@@ -99,7 +99,10 @@ mod tests {
         let mut cfg = Config::default();
         cfg.nla.enabled = true;
         let id = identity();
-        let e = security(&cfg, &id).unwrap_err();
+        let e = match security(&cfg, &id) {
+            Ok(_) => panic!("nla without account must fail"),
+            Err(e) => e,
+        };
         assert!(e.to_string().contains("nla"));
     }
 

@@ -622,59 +622,108 @@ fn issuer_and_serial(cert: &[u8]) -> CfgResult<Vec<u8>> {
 
 /// 从 X.509 证书 DER 取 (issuer 原始 Name DER, serial INTEGER DER)。
 pub fn x509_issuer_and_serial(cert: &[u8]) -> CfgResult<(Vec<u8>, Vec<u8>)> {
-    let mut r = DerReader::new(cert);
-    if std::env::var_os("RUSTTSC_DBG").is_some() {
-        eprintln!("DBG call with cert_len={}", cert.len());
+    // 用手工偏移遍历，逻辑与 x509_spki 保持一致（同一份字段顺序）。
+    let mut p = 0usize;
+    let outer = der_tlv(cert, &mut p).map_err(bad_cert_cfg)?;
+    if outer.0 != 0x30 {
+        return Err(SignError::BadCertificateChain(format!(
+            "certificate is not a SEQUENCE: {:02X}",
+            outer.0
+        ))
+        .into());
     }
-    let (tag0, body0) = r
-        .next()
-        .map_err(|e| SignError::BadCertificateChain(e.to_string()))?;
-    if std::env::var_os("RUSTTSC_DBG").is_some() {
-        eprintln!(
-            "DBG first_tlv tag={tag0:02X} body_len={} body_head={:02X?}",
-            body0.len(),
-            &body0[..8.min(body0.len())]
-        );
+    let mut q = outer.1 .0;
+    let tbs = der_tlv(cert, &mut q).map_err(bad_cert_cfg)?;
+    if tbs.0 != 0x30 {
+        return Err(SignError::BadCertificateChain(format!(
+            "certificate TBS is not a SEQUENCE: {:02X}",
+            tbs.0
+        ))
+        .into());
     }
-    let tbs = body0;
-    if std::env::var_os("RUSTTSC_DBG").is_some() {
-        eprintln!(
-            "DBG callsite tbs_len={} tbs0={:02X} body0_len={}",
-            tbs.len(),
-            tbs[0],
-            body0.len()
-        );
-    }
-    let mut t = DerReader::new(tbs);
-    if std::env::var_os("RUSTTSC_DBG").is_some() {
-        eprintln!(
-            "DBG outer_pos={} tbs_len={} cert_len={} tbs_head={:02X?}",
-            r.pos,
-            tbs.len(),
-            cert.len(),
-            &tbs[..10.min(tbs.len())]
-        );
-    }
+    let (tbs_start, tbs_end) = tbs.1;
+    let tbs_body = &cert[tbs_start..tbs_end];
+
+    // 在 TBS 内容里按序跳过 version [0]、serial、signatureAlgorithm，取 issuer。
+    let mut i = 0usize;
     // version [0] 可选
-    let _ = t.opt(0xA0).map_err(bad_cert)?;
-    if std::env::var_os("RUSTTSC_DBG").is_some() {
-        eprintln!(
-            "DBG after_version_pos={} head={:02X?}",
-            t.pos,
-            &t.buf[t.pos.min(t.buf.len())..(t.pos + 8).min(t.buf.len())]
-        );
+    if tbs_body.first() == Some(&0xA0) {
+        der_tlv(tbs_body, &mut i).map_err(bad_cert_cfg)?;
     }
-    let serial = t.expect(0x02).map_err(|e| {
-        if std::env::var_os("RUSTTSC_DBG").is_some() {
-            eprintln!("DBG serial_expect_failed pos={} err={e}", t.pos);
+    let serial = der_tlv(tbs_body, &mut i).map_err(bad_cert_cfg)?;
+    if serial.0 != 0x02 {
+        return Err(SignError::BadCertificateChain(format!(
+            "certificate serial is not an INTEGER: {:02X}",
+            serial.0
+        ))
+        .into());
+    }
+    let alg = der_tlv(tbs_body, &mut i).map_err(bad_cert_cfg)?;
+    if alg.0 != 0x30 {
+        return Err(SignError::BadCertificateChain(format!(
+            "certificate signatureAlgorithm is not a SEQUENCE: {:02X}",
+            alg.0
+        ))
+        .into());
+    }
+    let issuer = der_tlv(tbs_body, &mut i).map_err(bad_cert_cfg)?;
+    if issuer.0 != 0x30 {
+        return Err(SignError::BadCertificateChain(format!(
+            "certificate issuer is not a SEQUENCE: {:02X}",
+            issuer.0
+        ))
+        .into());
+    }
+
+    Ok((
+        Der::tlv(0x30, &tbs_body[issuer.1 .0..issuer.1 .1]),
+        Der::tlv(0x02, &tbs_body[serial.1 .0..serial.1 .1]),
+    ))
+}
+
+/// 读一个 TLV：返回 (tag, (内容起点, 内容终点))，并把 `pos` 推进到下一个 TLV。
+fn der_tlv(buf: &[u8], pos: &mut usize) -> Result<(u8, (usize, usize)), SignError> {
+    if *pos >= buf.len() {
+        return Err(SignError::BadCertificateChain("truncated DER".into()));
+    }
+    let tag = buf[*pos];
+    *pos += 1;
+    if *pos >= buf.len() {
+        return Err(SignError::BadCertificateChain(
+            "truncated DER length".into(),
+        ));
+    }
+    let first = buf[*pos];
+    *pos += 1;
+    let len = if first & 0x80 == 0 {
+        first as usize
+    } else {
+        let n = (first & 0x7F) as usize;
+        if n == 0 || n > 4 || *pos + n > buf.len() {
+            return Err(SignError::BadCertificateChain(
+                "unsupported DER length".into(),
+            ));
         }
-        bad_cert(e)
-    })?;
-    // signatureAlgorithm
-    let _ = t.expect(0x30).map_err(bad_cert)?;
-    // issuer
-    let issuer = t.expect(0x30).map_err(bad_cert)?;
-    Ok((Der::tlv(0x30, issuer), Der::tlv(0x02, serial)))
+        let mut v = 0usize;
+        for _ in 0..n {
+            v = (v << 8) | buf[*pos] as usize;
+            *pos += 1;
+        }
+        v
+    };
+    let start = *pos;
+    let end = start + len;
+    if end > buf.len() {
+        return Err(SignError::BadCertificateChain(
+            "DER length exceeds buffer".into(),
+        ));
+    }
+    *pos = end;
+    Ok((tag, (start, end)))
+}
+
+fn bad_cert_cfg(e: SignError) -> CfgError {
+    e.into()
 }
 
 fn bad_cert(e: SignError) -> SignError {
@@ -772,39 +821,91 @@ pub fn rsa_public_key_from_cert(cert: &[u8]) -> CfgResult<RsaPublicKey> {
 }
 
 /// 从 X.509 证书 DER 取 SubjectPublicKeyInfo 里的 RSAPublicKey（PKCS#1）字节。
+///
+/// 走 [`tbs_body`] + [`der_tlv`] 的显式偏移遍历。字段顺序固定为：
+/// `version [0]? / serial / signatureAlgorithm / issuer / validity / subject / subjectPublicKeyInfo`。
 pub fn x509_spki(cert: &[u8]) -> CfgResult<Vec<u8>> {
-    let mut r = DerReader::new(cert);
-    let tbs = r.expect(0x30).map_err(bad_cert)?;
-    let mut t = DerReader::new(tbs);
-    // 跳到 subjectPublicKeyInfo：version?, serial, sigAlg, issuer, validity, subject, spki
-    let _ = t.opt(0xA0).map_err(bad_cert)?;
-    t.expect(0x02).map_err(bad_cert)?; // serial
-    t.expect(0x30).map_err(bad_cert)?; // signatureAlgorithm
-    t.expect(0x30).map_err(bad_cert)?; // issuer
-    t.expect(0x30).map_err(bad_cert)?; // validity
-    t.expect(0x30).map_err(bad_cert)?; // subject
-    let spki = t.expect(0x30).map_err(bad_cert)?;
-    let mut s = DerReader::new(spki);
-    let _alg = s.expect(0x30).map_err(bad_cert)?;
-    let bits = s.expect(0x03).map_err(bad_cert)?;
+    let (tbs, tbs_body) = tbs_body(cert)?;
+    let _ = tbs;
+
+    let mut i = 0usize;
+    if tbs_body.first() == Some(&0xA0) {
+        der_tlv(tbs_body, &mut i).map_err(bad_cert_cfg)?;
+    }
+    der_tlv(tbs_body, &mut i).map_err(bad_cert_cfg)?; // serial
+    der_tlv(tbs_body, &mut i).map_err(bad_cert_cfg)?; // signatureAlgorithm
+    der_tlv(tbs_body, &mut i).map_err(bad_cert_cfg)?; // issuer
+    der_tlv(tbs_body, &mut i).map_err(bad_cert_cfg)?; // validity
+    der_tlv(tbs_body, &mut i).map_err(bad_cert_cfg)?; // subject
+
+    let (spki_tag, (spki_s, spki_e)) = der_tlv(tbs_body, &mut i).map_err(bad_cert_cfg)?;
+    if spki_tag != 0x30 {
+        return Err(SignError::BadCertificateChain(format!(
+            "subjectPublicKeyInfo is not a SEQUENCE: {spki_tag:02X}"
+        ))
+        .into());
+    }
+    let spki = &tbs_body[spki_s..spki_e];
+
+    let mut j = 0usize;
+    der_tlv(spki, &mut j).map_err(bad_cert_cfg)?; // algorithm
+    let (bits_tag, (bits_s, bits_e)) = der_tlv(spki, &mut j).map_err(bad_cert_cfg)?;
+    if bits_tag != 0x03 {
+        return Err(SignError::BadCertificateChain(format!(
+            "public key is not a BIT STRING: {bits_tag:02X}"
+        ))
+        .into());
+    }
+    let bits = &spki[bits_s..bits_e];
+    // BIT STRING 首字节是「未使用位数」，RSA 公钥必须为 0。
     if bits.is_empty() || bits[0] != 0 {
         return Err(SignError::BadCertificateChain("bad BIT STRING".into()).into());
     }
     Ok(bits[1..].to_vec())
 }
 
-/// 从 X.509 证书 DER 取 Subject。
+/// 从 X.509 证书 DER 取 Subject 的完整 TLV。
 pub fn x509_subject(cert: &[u8]) -> CfgResult<Vec<u8>> {
-    let mut r = DerReader::new(cert);
-    let tbs = r.expect(0x30).map_err(bad_cert)?;
-    let mut t = DerReader::new(tbs);
-    let _ = t.opt(0xA0).map_err(bad_cert)?;
-    t.expect(0x02).map_err(bad_cert)?;
-    t.expect(0x30).map_err(bad_cert)?;
-    t.expect(0x30).map_err(bad_cert)?;
-    t.expect(0x30).map_err(bad_cert)?;
-    let subject = t.expect(0x30).map_err(bad_cert)?;
-    Ok(Der::tlv(0x30, subject))
+    let (_tbs, tbs_body) = tbs_body(cert)?;
+    let mut i = 0usize;
+    if tbs_body.first() == Some(&0xA0) {
+        der_tlv(tbs_body, &mut i).map_err(bad_cert_cfg)?;
+    }
+    der_tlv(tbs_body, &mut i).map_err(bad_cert_cfg)?; // serial
+    der_tlv(tbs_body, &mut i).map_err(bad_cert_cfg)?; // signatureAlgorithm
+    der_tlv(tbs_body, &mut i).map_err(bad_cert_cfg)?; // issuer
+    der_tlv(tbs_body, &mut i).map_err(bad_cert_cfg)?; // validity
+    let (tag, (s, e)) = der_tlv(tbs_body, &mut i).map_err(bad_cert_cfg)?;
+    if tag != 0x30 {
+        return Err(SignError::BadCertificateChain(format!(
+            "subject is not a SEQUENCE: {tag:02X}"
+        ))
+        .into());
+    }
+    Ok(Der::tlv(0x30, &tbs_body[s..e]))
+}
+
+/// 取证书的 TBSCertificate 内容切片，返回 (TBS 内容偏移区间, TBS 内容)。
+fn tbs_body(cert: &[u8]) -> CfgResult<((usize, usize), &[u8])> {
+    let mut p = 0usize;
+    let outer = der_tlv(cert, &mut p).map_err(bad_cert_cfg)?;
+    if outer.0 != 0x30 {
+        return Err(SignError::BadCertificateChain(format!(
+            "certificate is not a SEQUENCE: {:02X}",
+            outer.0
+        ))
+        .into());
+    }
+    let mut q = outer.1 .0;
+    let tbs = der_tlv(cert, &mut q).map_err(bad_cert_cfg)?;
+    if tbs.0 != 0x30 {
+        return Err(SignError::BadCertificateChain(format!(
+            "certificate TBS is not a SEQUENCE: {:02X}",
+            tbs.0
+        ))
+        .into());
+    }
+    Ok((tbs.1, &cert[tbs.1 .0..tbs.1 .1]))
 }
 
 /// 计算证书指纹，返回 (SHA-1 大写, SHA-256 大写)。
@@ -965,12 +1066,17 @@ fn verify_inner(file: &RdpFile, policy: &TrustPolicy) -> Result<VerifiedSignatur
     }
 
     // 5. 取 signscope
+    //
+    // 注意：这里**不能**用 strip_whitespace。signscope 的值是显示名列表
+    // （"Full Address,Alternate Full Address"），显示名内部的空格有语义；
+    // 全量去空白会得到 "FullAddress,AlternateFullAddress" 从而比对必然失败。
+    // 只去首尾空白。
     let scope_line = file
         .lines
         .iter()
         .find(|l| l.key == Some(RdpKey::SignScope))
         .ok_or_else(|| step(SignError::NoSignScopeField))?;
-    let scope_value = strip_whitespace(&scope_line.raw_value);
+    let scope_value = scope_line.raw_value.trim();
 
     // 6. 范围非空
     if scope_value.is_empty() {
@@ -1851,27 +1957,61 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
         assert!(sig.len() > 64);
     }
 
+    /// 测试辅助：按偏移读 DER 长度，返回长度并把 pos 推进到内容起点。
+    fn read_len_at(buf: &[u8], pos: &mut usize) -> usize {
+        eprintln!(
+            "DBG2 read_len_at buf_len={} pos_in={} first={:02X}",
+            buf.len(),
+            *pos,
+            buf[*pos]
+        );
+        let b = buf[*pos];
+        *pos += 1;
+        if b & 0x80 == 0 {
+            return b as usize;
+        }
+        let n = (b & 0x7F) as usize;
+        let mut v = 0usize;
+        for _ in 0..n {
+            v = (v << 8) | buf[*pos] as usize;
+            *pos += 1;
+        }
+        v
+    }
+
     #[test]
     fn diag_reader_direct() {
-        // 直接构造 DerReader，验证 next() 的长度与切片是否一致。
-        let cert = [
-            0x30u8, 0x82, 0x01, 0xA5, 0x30, 0x82, 0x01, 0x0E, 0xA0, 0x03, 0x02, 0x01, 0x02,
-        ];
-        let mut r = DerReader::new(&cert);
-        let (t, body) = r.next().unwrap();
+        let mut f = minimal_file();
         println!(
-            "DIAG reader tag={t:02X} body_len={} pos={} head={:02X?}",
-            body.len(),
-            r.pos,
-            &body[..6.min(body.len())]
+            "DIAG keys={:?}",
+            f.lines
+                .iter()
+                .map(|l| (l.raw_key.clone(), (l.key, l.raw_value.clone())))
+                .collect::<Vec<_>>()
         );
-        let mut r2 = DerReader::new(body);
-        let (t2, b2) = r2.next().unwrap();
         println!(
-            "DIAG reader2 tag={t2:02X} body_len={} pos={} head={:02X?}",
-            b2.len(),
-            r2.pos,
-            &b2[..6.min(b2.len())]
+            "DIAG full={:?} alt={:?}",
+            f.get_str(RdpKey::FullAddress),
+            f.get_str(RdpKey::AlternateFullAddress)
+        );
+        println!(
+            "DIAG full_display={:?} alt_display={:?}",
+            RdpKey::FullAddress.display_name(),
+            RdpKey::AlternateFullAddress.display_name()
+        );
+        let b1 = build_sign_scope(&f);
+        println!(
+            "DIAG before scope_value={:?} names={:?} lines={:?}",
+            b1.scope_value, b1.display_names, b1.lines
+        );
+        let (key, cert) = self_signed_cert();
+        let names = sign_file(&mut f, &key, &[cert]).unwrap();
+        println!("DIAG sign_file names={names:?}");
+        println!("DIAG written signscope={:?}", f.get_str(RdpKey::SignScope));
+        let b2 = build_sign_scope(&f);
+        println!(
+            "DIAG after scope_value={:?} names={:?}",
+            b2.scope_value, b2.display_names
         );
     }
 

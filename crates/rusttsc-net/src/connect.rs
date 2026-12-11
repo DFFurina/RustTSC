@@ -405,6 +405,48 @@ pub async fn connect_with_cancel(
     })
 }
 
+/// 跑到 TLS 握手为止，只回报 TLS 事实。
+///
+/// 给 cli/gui 的「测试连接」按钮用：能连上但凭据不对时，这里也能拿到证书指纹与协商参数。
+/// 会先跑 X.224 协商（RDP 的 TLS 是嵌在协商之后握手），然后立刻断开。
+pub async fn probe_tls(opts: &ConnectOpts) -> Result<TlsInfo, NetError> {
+    let cancel = CancellationToken::new();
+    let server = opts.dial.host.clone();
+    let tcp = dial_tcp(&opts.dial, &cancel).await?;
+    let mut framed = TokioFramed::new(Box::new(tcp) as NetStream);
+    let config = build_config(opts);
+    let mut connector = ClientConnector::new(config, std::net::SocketAddr::from(([0, 0, 0, 0], 0)));
+
+    guarded(
+        async {
+            connect_begin(&mut framed, &mut connector)
+                .await
+                .map_err(|e| classify_connector(&e))
+        },
+        Stage::Post,
+        opts.dial.timeouts.post,
+        &cancel,
+    )
+    .await?;
+
+    if !connector.should_perform_security_upgrade() {
+        return Err(NetError::Protocol(
+            "server did not ask for a TLS security upgrade".into(),
+        ));
+    }
+
+    let (inner, _leftover) = framed.into_inner();
+    let (tls, info) = guarded(
+        crate::tls::upgrade(inner, &server, &opts.tls),
+        Stage::Tls,
+        opts.dial.timeouts.tls,
+        &cancel,
+    )
+    .await?;
+    drop(tls);
+    Ok(info)
+}
+
 /// 跑一个受超时与取消保护的操作。
 pub async fn guarded<T, F>(
     fut: F,

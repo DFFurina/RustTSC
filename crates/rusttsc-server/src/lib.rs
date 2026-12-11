@@ -7,6 +7,9 @@
 //! 无 GPU 约束：采集只走 GDI（Desktop Duplication 仅作可选加速，探测失败自动回退），
 //! 编码只走 CPU；无人操作时不采帧、不编码。
 
+// 配置与测试里逐字段赋值比一次性构造更清楚，关掉这条风格 lint。
+#![allow(clippy::field_reassign_with_default)]
+
 pub mod audio;
 pub mod caps;
 pub mod capture;

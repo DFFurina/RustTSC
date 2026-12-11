@@ -37,6 +37,8 @@ pub enum Stage {
     Synchronize,
     /// 其它服务端 Share Data PDU（字体表、控制应答等）。
     ServerData,
+    /// 服务端 MCS 层 PDU（Connect Response / Attach / Join / 未细分）。
+    ServerMcs,
     /// 第一个 FastPath 更新：会话可用。
     Ready,
 }
@@ -53,6 +55,7 @@ impl Stage {
             Self::DeactivateAll => "deactivate-all",
             Self::Synchronize => "synchronize",
             Self::ServerData => "server-data",
+            Self::ServerMcs => "server-mcs",
             Self::Ready => "ready",
         }
     }
@@ -166,21 +169,20 @@ pub fn classify(buf: &[u8]) -> Option<(Stage, usize)> {
     if buf.is_empty() {
         return None;
     }
-    if buf[0] == 0x00 {
-        // FastPath 更新（首字节高 4 位是 action=0），整包长度看 flag 的 bit0。
-        let len: usize = if buf[0] & 0x01 == 0 {
+    if buf[0] != 0x03 {
+        // FastPath 输出：首字节是 action/flags，不是 TPKT 的 0x03。
+        let len: usize = if buf[0] & 0x02 == 0 {
             2
         } else {
-            // 两字节长度：高位在前，去掉最低位长度的标志。
             let l = (usize::from(buf[0]) << 8) | usize::from(buf[1]);
-            (l & !0x0001).max(2)
+            (l & !0x0003).max(2)
         };
-        if buf.len() < len.max(2) {
+        if buf.len() < len {
             return None;
         }
-        return Some((Stage::Ready, len.max(2)));
+        return Some((Stage::Ready, len));
     }
-    if buf[0] != 0x03 || buf.len() < 6 {
+    if buf.len() < 6 {
         return None;
     }
     let tpkt_len = (usize::from(buf[2]) << 8) | usize::from(buf[3]);
@@ -192,42 +194,42 @@ pub fn classify(buf: &[u8]) -> Option<(Stage, usize)> {
     if body.len() > 1 && body[1] == 0xd0 {
         return Some((Stage::X224Cc, tpkt_len));
     }
-    // MCS：BER tag 0x7f + 具体 PDU 编号。
-    if body.len() > 3 && body[1] == 0x7f {
-        match body[2] {
-            0x66 => return Some((Stage::ConnectResponse, tpkt_len)),
-            0x6b => return Some((Stage::AttachUserConfirm, tpkt_len)),
-            0x6d => return Some((Stage::JoinConfirm, tpkt_len)),
-            0x71 => {
-                // Send Data Indication：2 字节 BER 长度后是 initiator(2)+channel(2)+priority(1)。
-                let mut off = 3;
-                if body[off] & 0x80 != 0 {
-                    off += 1 + usize::from(body[off] & 0x7f);
+    if let Some(i) = find_share_pdu(body) {
+        let kind = body[i + 3];
+        let stage = match kind {
+            0x01 => Stage::DemandActive,
+            0x06 => Stage::DeactivateAll,
+            0x07 => {
+                if body.len() > i + 14 && body[i + 14] == 0x1f {
+                    Stage::Synchronize
                 } else {
-                    off += 1;
+                    Stage::ServerData
                 }
-                off += 5;
-                if body.len() >= off + 6 {
-                    let pdu_type = (u16::from(body[off + 2]) << 8) | u16::from(body[off + 3]);
-                    match pdu_type {
-                        0x0001 => return Some((Stage::DemandActive, tpkt_len)),
-                        0x0006 => return Some((Stage::DeactivateAll, tpkt_len)),
-                        0x0007 => {
-                            // Share Data PDU：pduType2 在 Share Data Header 偏移 15。
-                            if body.len() >= off + 16 && body[off + 15] == 0x1f {
-                                return Some((Stage::Synchronize, tpkt_len));
-                            }
-                            return Some((Stage::ServerData, tpkt_len));
-                        }
-                        _ => return Some((Stage::ServerData, tpkt_len)),
-                    }
-                }
-                return None;
             }
-            _ => return Some((Stage::ServerData, tpkt_len)),
+            _ => Stage::ServerData,
+        };
+        return Some((stage, tpkt_len));
+    }
+    Some((Stage::ServerMcs, tpkt_len))
+}
+
+/// 在 TPKT 体里定位共享 PDU 起点。
+///
+/// 判据：Share Control Header 的 totalLength（小端 u16）恰好等于它之后的剩余字节数，
+/// 且 pduType 的高位字节是已知取值。这样不依赖 MCS 头的具体长度（BER 长度可变）。
+fn find_share_pdu(body: &[u8]) -> Option<usize> {
+    const KNOWN: [u8; 5] = [0x01, 0x03, 0x06, 0x07, 0x0a];
+    let max = body.len().saturating_sub(18).min(48);
+    for i in 4..max {
+        let total = usize::from(body[i]) | (usize::from(body[i + 1]) << 8);
+        if total != body.len() - i {
+            continue;
+        }
+        if KNOWN.contains(&body[i + 3]) {
+            return Some(i);
         }
     }
-    Some((Stage::ServerData, tpkt_len))
+    None
 }
 
 impl<S: AsyncRead + Unpin> AsyncRead for Tap<S> {
@@ -369,38 +371,61 @@ mod tests {
         v
     }
 
+    /// 组装一个服务端 Send Data Indication：X.224(3) + MCS 头 + Share Control Header + 负载。
+    fn send_data(pdu_type: u8, pdu_type2: u8, payload: &[u8]) -> Vec<u8> {
+        let mut share = Vec::new();
+        let total = 18 + payload.len();
+        share.extend_from_slice(&(total as u16).to_le_bytes()); // totalLength
+        share.extend_from_slice(&(0x10u16 | (u16::from(pdu_type) << 8)).to_le_bytes()); // pduType
+        share.extend_from_slice(&0x03EAu16.to_le_bytes()); // pduSource
+        share.extend_from_slice(&0u32.to_le_bytes()); // shareId
+        share.push(0); // pad1
+        share.push(3); // streamId
+        share.extend_from_slice(&(payload.len() as u16).to_le_bytes()); // uncompressedLength
+        share.push(pdu_type2);
+        share.push(0);
+        share.extend_from_slice(&0u16.to_le_bytes());
+        share.extend_from_slice(payload);
+        assert_eq!(share.len(), total);
+
+        let mut body = vec![0x02, 0xf0, 0x80];
+        body.extend_from_slice(&[0x7f, 0x71, 0x00, 0x00, 0x00, 0x03, 0x03, 0xea, 0x70, 0x1c]);
+        body.extend_from_slice(&share);
+        tpkt(&body)
+    }
+
     #[test]
     fn detects_x224_cc() {
         let mut body = vec![0x0d, 0xd0, 0x00, 0x00];
-        body.extend_from_slice(&[0x12, 0x34, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
+        body.extend_from_slice(&[0x12, 0x34, 0x00, 0x02, 0x00, 0x08, 0x00, 0x00, 0x00]);
         let p = tpkt(&body);
         assert_eq!(classify(&p), Some((Stage::X224Cc, p.len())));
     }
 
     #[test]
     fn detects_mcs_connect_response() {
-        let p = tpkt(&[0x02, 0x7f, 0x66, 0x00, 0x01]);
-        assert_eq!(classify(&p), Some((Stage::ConnectResponse, p.len())));
+        let mut body = vec![0x02, 0xf0, 0x80, 0x7f, 0x66, 0x00, 0x04, 0x01, 0x02, 0x03, 0x04];
+        body.extend_from_slice(&[0u8; 4]);
+        let p = tpkt(&body);
+        assert_eq!(classify(&p), Some((Stage::ServerMcs, p.len())));
     }
 
     #[test]
-    fn detects_demand_active_and_synchronize() {
-        // SendDataIndication + Share Control Header(pduType=0x0001) + 若干负载。
-        let mut body = vec![0x02, 0x7f, 0x71, 0x00];
-        body.extend_from_slice(&[0x00, 0x00, 0x00, 0x03, 0x03, 0x00]); // initiator/channel/priority
-        body.extend_from_slice(&[0x00, 0x20, 0x00, 0x01, 0x00, 0x03]); // share control header
-        body.extend_from_slice(&[0u8; 16]);
-        let p = tpkt(&body);
+    fn detects_demand_active() {
+        let p = send_data(0x01, 0x00, &[0u8; 32]);
         assert_eq!(classify(&p), Some((Stage::DemandActive, p.len())));
+    }
 
-        let mut body2 = vec![0x02, 0x7f, 0x71, 0x00];
-        body2.extend_from_slice(&[0x00, 0x00, 0x00, 0x03, 0x03, 0x00]);
-        body2.extend_from_slice(&[0x00, 0x20, 0x00, 0x07, 0x00, 0x03]);
-        body2.extend_from_slice(&[0u8; 6]);
-        body2.push(0x1f);
-        body2.extend_from_slice(&[0u8; 6]);
-        let p2 = tpkt(&body2);
-        assert_eq!(classify(&p2), Some((Stage::Synchronize, p2.len())));
+    #[test]
+    fn detects_synchronize() {
+        let p = send_data(0x07, 0x1f, &[0u8; 8]);
+        assert_eq!(classify(&p), Some((Stage::Synchronize, p.len())));
+    }
+
+    #[test]
+    fn detects_deactivate_all() {
+        let p = send_data(0x06, 0x00, &[0u8; 4]);
+        assert_eq!(classify(&p), Some((Stage::DeactivateAll, p.len())));
     }
 
     #[test]
@@ -411,7 +436,7 @@ mod tests {
 
     #[test]
     fn partial_packet_returns_none() {
-        let p = tpkt(&[0x02, 0x7f, 0x66, 0x00, 0x01]);
+        let p = send_data(0x01, 0x00, &[0u8; 32]);
         assert_eq!(classify(&p[..5]), None);
     }
 
@@ -419,7 +444,7 @@ mod tests {
     fn trace_records_order_and_setup_time() {
         let mut t = SeqTrace::default();
         t.push(Stage::X224Cc);
-        t.push(Stage::ConnectResponse);
+        t.push(Stage::ServerMcs);
         t.push(Stage::DemandActive);
         t.push(Stage::Ready);
         t.push(Stage::Ready);
