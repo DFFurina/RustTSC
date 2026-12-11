@@ -16,7 +16,7 @@ use rusttsc_net::SessionEvent;
 
 use crate::dirty::Damage;
 use crate::geom::Rect;
-use crate::pixfmt::PixLayout;
+use crate::pixfmt::SrcLayout;
 
 /// 远端像素源：把某个非远端系统的已解码画面写进远端帧缓冲。
 ///
@@ -224,10 +224,18 @@ impl FrameBuf {
         if d.is_empty() {
             return false;
         }
-        // 源缓冲区至少要装得下矩形右下角那一个像素，否则这块矩形根本不在源里。
-        let need = (d.y.saturating_add(d.h) as usize)
+        // 源缓冲区至少要装得下裁剪后矩形右下角那一个像素。
+        //
+        // 偏移用**相对** src 起点的量：`so` 就是按这个算的，用绝对画布坐标去比会把
+        // 已裁剪的合法矩形判成「源不够」。末尾像素的起点是 (rel_y+h-1) 行、
+        // (rel_x+w-1)*4 列，所以要按「少一个像素」算，不能按 rel+w*4。
+        let rel_x = (d.x - r.x) as usize;
+        let rel_y = (d.y - r.y) as usize;
+        let last_y = rel_y.saturating_add(d.h.saturating_sub(1) as usize);
+        let need = last_y
             .saturating_mul(sstride)
-            .saturating_add(d.x.saturating_add(d.w) as usize * 4);
+            .saturating_add(rel_x.saturating_add(d.w.saturating_sub(1) as usize) * 4)
+            .saturating_add(4);
         if src.len() < need {
             return false;
         }
@@ -285,13 +293,23 @@ impl SharedFrame {
         FrameBuf::new(w, h).map(Self::new)
     }
 
-    /// 借出缓冲；锁被占用或中毒时返回 `None`。
+    /// 借出缓冲；被借走、锁忙或中毒时返回 `None`。
+    ///
+    /// 借出期间缓冲位置放一个 1×1 的占位，[`Self::has_pending`] 与 [`Self::size`] 都能看出「没在手上」。
     pub fn take(&self) -> Option<FrameBuf> {
-        self.inner.lock().ok()?.take()
+        let mut g = self.inner.lock().ok()?;
+        if g.size() == (1, 1) {
+            return None;
+        }
+        let placeholder = FrameBuf::new(1, 1)?;
+        Some(std::mem::replace(&mut *g, placeholder))
     }
 
-    /// 把借出的缓冲放回。
+    /// 把借出的缓冲放回；占位帧不会被放回，免得顶掉真缓冲。
     pub fn put(&self, buf: FrameBuf) {
+        if buf.size() == (1, 1) {
+            return;
+        }
         match self.inner.lock() {
             Ok(mut g) => *g = buf,
             Err(_) => tracing::error!("shared frame lock poisoned"),
@@ -301,7 +319,7 @@ impl SharedFrame {
     /// 是否正有人在用这块缓冲（呈现线程在画）。
     pub fn is_taken(&self) -> bool {
         match self.inner.try_lock() {
-            Ok(g) => g.is_none(),
+            Ok(g) => g.size() == (1, 1),
             Err(_) => true,
         }
     }
@@ -309,25 +327,26 @@ impl SharedFrame {
     /// 有没有现成的远端像素可画。
     pub fn has_pending(&self) -> bool {
         match self.inner.try_lock() {
-            Ok(g) => g.is_some(),
+            Ok(g) => g.size() != (1, 1),
             Err(_) => true,
         }
     }
 
-    /// 尺寸；锁被占用时返回 `None`。
+    /// 尺寸；被借走或锁忙时返回 `None`。
     pub fn size(&self) -> Option<(u32, u32)> {
-        self.inner.lock().ok().and_then(|g| g.as_ref().map(|f| f.size()))
+        let g = self.inner.lock().ok()?;
+        let s = g.size();
+        if s == (1, 1) {
+            None
+        } else {
+            Some(s)
+        }
     }
 }
 
-impl FrameBuf {
-    /// 把缓冲取走，留下一个空的（用于「借出去画」）。
-    fn take(&mut self) -> Option<FrameBuf> {
-        if self.img.w == 0 || self.img.h == 0 {
-            return None;
-        }
-        let empty = FrameBuf::new(1, 1)?;
-        Some(std::mem::replace(self, empty))
+impl std::fmt::Debug for SharedFrame {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SharedFrame")
     }
 }
 
@@ -379,7 +398,7 @@ impl TapSink {
 }
 
 /// 共享缓冲 + 远端计数：窗口线程与网络线程之间传递的那一个把手。
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct RemoteLayer {
     /// 跨线程共享的远端帧缓冲。
     pub frame: Arc<SharedFrame>,
@@ -525,7 +544,7 @@ mod tests {
         f.clear_damage();
         let src = vec![0xab; 8 * 4 * 4];
         // 6x4 的矩形只有右下角 2x1 落在目标里。
-        assert!(f.blit_clamped(&src, 32, TestFmt::Bgra, Rect::new(2, 3, 6, 4)));
+        assert!(f.blit_clamped(&src, 32, SrcLayout::Bgra, Rect::new(2, 3, 6, 4)));
         assert_eq!(px(&f, 2, 3), [0xab, 0xab, 0xab, 0x00]);
         assert_eq!(px(&f, 3, 3), [0xab, 0xab, 0xab, 0x00]);
         // 越界的那些列没被写。
@@ -537,7 +556,7 @@ mod tests {
     fn clamped_blit_survives_a_rect_beyond_both_buffers() {
         let mut f = FrameBuf::new(4, 4).unwrap();
         let src = vec![0u8; 16];
-        assert!(!f.blit_clamped(&src, 8, TestFmt::Bgra, Rect::new(9, 9, 2, 3)));
+        assert!(!f.blit_clamped(&src, 8, SrcLayout::Bgra, Rect::new(9, 9, 2, 3)));
         assert!(f.image().data.iter().all(|b| *b == 0));
     }
 
@@ -546,7 +565,7 @@ mod tests {
         let mut f = FrameBuf::new(8, 4).unwrap();
         let src = padded_src();
         // 源行距 40、目标行距 32，只拷 (7,3) 一个像素。
-        assert!(f.blit_clamped(&src, 40, TestFmt::Bgra, Rect::new(7, 3, 1, 1)));
+        assert!(f.blit_clamped(&src, 40, SrcLayout::Bgra, Rect::new(7, 3, 1, 1)));
         assert_eq!(px(&f, 7, 3), [10, 11, 12, 0x00]);
         assert_eq!(px(&f, 0, 0), [0, 0, 0, 0]);
         assert_eq!(px(&f, 0, 3), [0, 0, 0, 0], "row padding must not land in the frame");
@@ -557,7 +576,7 @@ mod tests {
         let mut f = FrameBuf::new(2, 1).unwrap();
         // RgbA32：内存里是 R,G,B,A，写进帧后应是 0x00RRGGBB 的小端字节序。
         let src = [0x11u8, 0x22, 0x33, 0xff];
-        assert!(f.blit_clamped(&src, 4, TestFmt::Rgba, Rect::new(0, 0, 1, 1)));
+        assert!(f.blit_clamped(&src, 4, SrcLayout::Rgba, Rect::new(0, 0, 1, 1)));
         assert_eq!(px(&f, 0, 0), [0x33, 0x22, 0x11, 0x00]);
     }
 
@@ -566,16 +585,16 @@ mod tests {
         let mut f = FrameBuf::new(4, 4).unwrap();
         let src = vec![0u8; 8];
         // 声明的矩形比源缓冲大：拒绝，不能越界读。
-        assert!(!f.blit_clamped(&src, 16, TestFmt::Bgra, Rect::new(0, 0, 3, 3)));
+        assert!(!f.blit_clamped(&src, 16, SrcLayout::Bgra, Rect::new(0, 0, 3, 3)));
         assert!(f.image().data.iter().all(|b| *b == 0));
     }
 
     #[test]
     fn clamped_blit_rejects_empty_input() {
         let mut f = FrameBuf::new(4, 4).unwrap();
-        assert!(!f.blit_clamped(&[], 16, TestFmt::Bgra, Rect::new(0, 0, 1, 1)));
-        assert!(!f.blit_clamped(&[0; 16], 0, TestFmt::Bgra, Rect::new(0, 0, 1, 1)));
-        assert!(!f.blit_clamped(&[0; 16], 16, TestFmt::Bgra, Rect::EMPTY));
+        assert!(!f.blit_clamped(&[], 16, SrcLayout::Bgra, Rect::new(0, 0, 1, 1)));
+        assert!(!f.blit_clamped(&[0; 16], 0, SrcLayout::Bgra, Rect::new(0, 0, 1, 1)));
+        assert!(!f.blit_clamped(&[0; 16], 16, SrcLayout::Bgra, Rect::EMPTY));
     }
 
     #[test]

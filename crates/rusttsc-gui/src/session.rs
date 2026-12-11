@@ -495,6 +495,10 @@ mod tests {
     fn the_tap_is_a_boxed_net_frame_tap() {
         let tap = RemoteTap::spawn(8, 8).expect("layer");
         let boxed: Box<dyn rusttsc_net::session::FrameTap + Send> = Box::new(tap);
-        assert!(std::mem::size_of_val(&boxed) > 0);
+        let io = rusttsc_net::session::SessionIo {
+            tap: Some(boxed),
+            ..Default::default()
+        };
+        assert!(io.tap.is_some());
     }
 }

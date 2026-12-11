@@ -30,6 +30,9 @@ ironrdp-input = "0.7"
 ironrdp-pdu = "0.9"
 # 远端像素出口：`FrameTap::on_frame` 收的是 `DecodedImage`；与 rusttsc-cli 同一版本。
 ironrdp-session = "0.11"
+# `DecodedImage::pixel_format()` 的返回类型来自这里（ironrdp-session 没有再导出它），
+# 要按值判断源像素排布就得能写出这个类型名。
+ironrdp-graphics = "0.9"
 
 [target.'cfg(target_os = "android")'.dependencies]
 android-activity = { version = "0.6", features = ["native-activity"] }

@@ -9,21 +9,32 @@
 
 use std::sync::Arc;
 
+use ironrdp_graphics::image_processing::PixelFormat;
 use ironrdp_pdu::geometry::InclusiveRectangle;
 use ironrdp_session::image::DecodedImage;
 use rusttsc_net::session::FrameTap as NetFrameTap;
 
 use crate::frame::{inclusive_to_rect, RemoteLayer, SharedFrame, TapSink};
-use crate::pixfmt::PixLayout;
+use crate::pixfmt::SrcLayout;
 
-/// `ironrdp_session` 的像素格式在内存里的排布。
-impl PixLayout for ironrdp_session::image::PixelFormat {
-    fn layout(self) -> (bool, bool) {
-        use ironrdp_session::image::PixelFormat as P;
+/// 给「解码器的像素格式」用的转换口。
+///
+/// `DecodedImage::pixel_format()` 返回的 `ironrdp_graphics` 的 `PixelFormat`，
+/// `ironrdp-session` 没有再导出它，所以本 crate 直接依赖 `ironrdp-graphics`（同版本）。
+trait LayoutOf {
+    /// 这个格式在内存里怎么排。
+    fn layout(self) -> SrcLayout;
+}
+
+impl LayoutOf for PixelFormat {
+    fn layout(self) -> SrcLayout {
         match self {
-            P::BgrA32 | P::BgrX32 => (false, false),
-            P::RgbA32 | P::RgbX32 => (true, false),
-            P::ARgb32 | P::XRgb32 | P::ABgr32 | P::XBgr32 => (false, true),
+            PixelFormat::BgrA32 | PixelFormat::BgrX32 => SrcLayout::Bgra,
+            PixelFormat::RgbA32 | PixelFormat::RgbX32 => SrcLayout::Rgba,
+            PixelFormat::ARgb32
+            | PixelFormat::XRgb32
+            | PixelFormat::ABgr32
+            | PixelFormat::XBgr32 => SrcLayout::Marshalled,
         }
     }
 }
@@ -66,7 +77,12 @@ impl NetFrameTap for RemoteTap {
                     sink.note_frame(false);
                     return;
                 }
-                let copied = buf.blit_clamped(image.data(), image.stride(), image.pixel_format(), r);
+                let copied = buf.blit_clamped(
+                    image.data(),
+                    image.stride(),
+                    image.pixel_format().layout(),
+                    r,
+                );
                 if copied {
                     // 脏区跟着像素一起记，呈现层只重画这块。
                     buf.mark(r);
@@ -84,7 +100,6 @@ impl NetFrameTap for RemoteTap {
 mod tests {
     use super::*;
     use crate::geom::Rect;
-    use ironrdp_session::image::PixelFormat;
 
     fn rect(l: u16, t: u16, r: u16, b: u16) -> InclusiveRectangle {
         InclusiveRectangle {
@@ -137,6 +152,12 @@ mod tests {
     fn a_rect_beyond_the_canvas_is_clamped_not_panicking() {
         let mut t = tap(4, 4);
         let img = DecodedImage::new(PixelFormat::BgrA32, 4, 4);
+        // 新建的帧缓冲自带整屏脏区（第一帧必须全画），先清掉只看这次更新记了什么。
+        {
+            let mut b = t.layer.frame.take().expect("buffer");
+            b.clear_damage();
+            t.layer.frame.put(b);
+        }
         // 右下角越界的矩形：夹紧后仍有 2x2 可写。
         t.on_frame(&img, &rect(2, 2, 10, 10));
         let b = t.layer.frame.take().expect("buffer");
@@ -189,14 +210,13 @@ mod tests {
 
     #[test]
     fn pixel_layouts_cover_both_byte_orders() {
-        use ironrdp_session::image::PixelFormat as P;
-        assert_eq!(P::BgrA32.layout(), (false, false));
-        assert_eq!(P::RgbA32.layout(), (true, false));
-        assert_eq!(P::ARgb32.layout(), (false, true));
-        assert_eq!(P::XRgb32.layout(), (false, true));
-        assert_eq!(P::ABgr32.layout(), (false, true));
-        assert_eq!(P::XBgr32.layout(), (false, true));
-        assert_eq!(P::BgrX32.layout(), (false, false));
-        assert_eq!(P::RgbX32.layout(), (true, false));
+        assert_eq!(PixelFormat::BgrA32.layout(), SrcLayout::Bgra);
+        assert_eq!(PixelFormat::BgrX32.layout(), SrcLayout::Bgra);
+        assert_eq!(PixelFormat::RgbA32.layout(), SrcLayout::Rgba);
+        assert_eq!(PixelFormat::RgbX32.layout(), SrcLayout::Rgba);
+        assert_eq!(PixelFormat::ARgb32.layout(), SrcLayout::Marshalled);
+        assert_eq!(PixelFormat::XRgb32.layout(), SrcLayout::Marshalled);
+        assert_eq!(PixelFormat::ABgr32.layout(), SrcLayout::Marshalled);
+        assert_eq!(PixelFormat::XBgr32.layout(), SrcLayout::Marshalled);
     }
 }

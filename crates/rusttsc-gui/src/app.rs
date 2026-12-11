@@ -411,7 +411,9 @@ impl App {
                         layer.frame.put(buf);
                     }
                 }
-                None => presenter.paint(self.fb.image(), self.fb.damage(), full),
+                None => {
+                    presenter.paint(self.fb.image(), self.fb.damage(), full);
+                }
             }
         }
         self.fb.clear_damage();

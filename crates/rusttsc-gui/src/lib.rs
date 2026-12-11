@@ -42,7 +42,7 @@ pub use dirty::{Damage, MAX_RECTS};
 pub use frame::{FrameBuf, FrameTap, NullTap, RemoteLayer, SharedFrame, TapSink};
 pub use geom::Rect;
 pub use input::{scancode_of, InputTranslator};
-pub use pixfmt::{load_bgra_u32, rgb565_to_u32, store_bgra_u32, u32_to_rgb565, PixLayout};
+pub use pixfmt::{load_bgra_u32, rgb565_to_u32, store_bgra_u32, u32_to_rgb565, SrcLayout};
 pub use present::{Canvas, PresentStats, Presenter, Viewport};
 pub use session::{SessionBridge, SessionConfig, UiMsg};
 pub use simd::masked_row_copy;
