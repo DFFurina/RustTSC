@@ -229,13 +229,18 @@ EGFX Surface Commands 的 codecId 分发、GDI ROP3 合成、缩放、统计。�
 - 但「更省流、更流畅」这个目标的实际执行者是 ironrdp 的编解码器，不是我们的；
 - 因此这 134 个测试证明的是「我们的实现是对的」，不是「产品用的是我们的实现」。
 
-要接进去有两条路，按代价排序：
+要接进去**只有一条路**，而且只能在客户端：`rusttsc-graphics` 里没有编码器。
+除 `nsc.rs` 那个「写单个像素」的辅助函数外，全部是解码方向（位图、RFX、NSC、
+渐进式、JPEG、ROP3 合成、缩放）。服务端需要的是**编码**，那部分完全在
+`ironrdp-server` 里（它的 `bitmap.rs`/`rfx.rs` 是 `pub(crate)`），拿不出来也替不掉，
+所以「服务端先接」这条路不存在——我先前写在文档里，是错的。
 
-1. **服务端先接**（小得多）：`rusttsc-server` 自己的编码路径换成 `rusttsc-graphics` 的
-   位图/RFX/NSC 编码器，`ironrdp-server` 只负责协议与会话。服务端是我们独占的实现，
-   接进去不会跟 ironrdp 的解码器冲突。
-2. **客户端接**（大）：绕开 `ActiveStage` 的图形处理，自己处理 FastPath 更新——等于
-   重写会话层，不建议在验证充分之前动。
+客户端那条路的形状是：`rusttsc-net` 现在把整个图形处理交给
+`ironrdp_session::ActiveStage`，它在内部解码并只吐出脏矩形。要换成我们的解码器，
+就得自己处理 FastPath 图形更新——拿到 `TS_FP_UPDATE` 后按 `updateCode` 分发到
+`rusttsc_graphics::bitmap` / `rfx` / `nsc` / `progressive`，写进 `DecodedImage`，
+再由 `FrameTap` 交给上层。**`FrameTap` 这个钩子正好就是那个接入点**，不需要重写
+会话层，只需要在它前面多一层自己的图形分发。
 
 取舍没有隐藏在任何地方：要么接进去让它成为产品的一部分，要么承认它是参考实现并
 把结论写进文档。当前状态是后者，这一条就写在这里。
