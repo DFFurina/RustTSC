@@ -329,31 +329,43 @@ RESULT: colored pixels present, consistent with real remote content
 **仍未做的**：`rayon` 只降每帧墙钟（不再把帧率钉在单核上），**不降总 CPU**；要降总 CPU
 只能换编码器。这个取舍写在 `GAPS.md` 第 14 条，回退方式是删掉 manifest 里一个词。
 
-## 与真实 Windows RDP 服务端的互通（实测）
+## 与真实 Windows RDP 服务端的互通（实测，含安全边界）
 
-本机就有一个真正的微软 RDP 监听（`svchost` 的 `TermService`，监听 `127.0.0.1:3388`，
-不是 3389）。用 RustTSC 客户端直接连它：
+本机就有一个真正的微软 RDP 监听（`svchost` 的 `TermService`，监听 `127.0.0.1:3388`）。
+用 RustTSC 客户端连它，**关键是用机器真名而不是 IP**——证书的 SAN 是计算机名。
 
 ```
+rusttsc SER968835047108:3388 /dial:10 /cert:tofu /nla:on /u:Administrator /p:<故意写错的假口令>
+
 connect_begin: Server confirmed connection
   selected_protocol=SecurityProtocol(HYBRID_EX)
   flags=(EXTENDED_CLIENT_DATA_SUPPORTED | DYNVC_GFX_PROTOCOL_SUPPORTED |
          RDP_NEG_RSP_RESERVED | RESTRICTED_ADMIN_MODE_SUPPORTED |
          REDIRECTED_AUTHENTICATION_MODE_SUPPORTED)
-failure: [security/tls] tls certificate rejected: invalid peer certificate:
-         ApplicationVerificationFailure
+failure: [security/nla] nla credential rejected: server refused the credentials:
+         NTSTATUS 0xC000006D (STATUS_LOGON_FAILURE)
 ```
 
-**这说明的三件事**：
+**这条失败恰恰是成功**：拒绝来自**服务端**，是它在自己的 SAM 里核对了用户名与口令
+之后回的 `STATUS_LOGON_FAILURE`（`0xC000006D` 是 Windows 的错误码）。也就是说这条
+链路上全部走通了：X.224 协商 → `HYBRID_EX` 选择 → TLS 升级 → 证书验证 → CredSSP
+TSRequest DER 编解码 → NTLM 三趟（`sspi`）→ clientNonce 与公钥绑定 → 服务端鉴权。
+剩下的唯一障碍是**没有口令**，而口令不猜（避免触发账户锁定）。
 
-1. 客户端把 X.224 协商、`RDP_NEG_RSP` 解析、协议选择全做对了——服务端回了
-   `HYBRID_EX`（CredSSP + Early User Auth），我们正确识别并进入 TLS 升级。
-2. TLS 握手到了**证书校验**这一步才失败。失败原因是**我们做对了**：用 IP
-   `127.0.0.1` 连接，而服务器证书没有这个 SAN，`CertPolicy` 按 AGENTS.md 要求
-   默认严格校验，于是拒绝。这不是兼容性问题。
-3. 无法继续往后验证的唯一原因：本机管理员口令不掌握在手上，**不猜口令**（避免
-   触发账户锁定）。所以「连到桌面」这一步没有证据，如实记在这里。
+### Tofu 证书信任的三段验证
 
-要用有 SAN 的方式重试，需要按主机名连接并把证书指纹作为信任锚；本机 RDP 的证书
-由 `TermService` 运行时自签、不在 `Cert:\LocalMachine\RemoteDesktop` 里，取不到
-指纹，所以这条路在本环境走不通。
+```
+首次   → 指纹写入 <RUSTTSC_HOME>/RustTSC/tofu/SER968835047108.txt
+         内容：SER968835047108 25a596cbea1219404de0f239b6d2a4b2643e31a160a6f68ff28a493e079a3ea6
+         连接继续 → 走到 NLA 口令被拒
+二次   → 指纹命中，连接同样走到 NLA 口令被拒
+改指纹 → [security/tls] tls certificate rejected: ApplicationVerificationFailure
+```
+
+第三段是重点：**把指纹库里的值改掉之后立刻被拒**，说明这不是一个摆设开关，而是真的
+在做事。用 IP（`127.0.0.1`）连会因为没有该 SAN 而被拒——严格策略下的正确行为。
+
+### 仍然没有证据的部分
+
+没有用正确口令连到真实桌面，因此**「在真实 Windows 上看到桌面、键鼠生效」依然无证据**。
+已有的证据止于「服务端认可了我们的 CredSSP 编码并给出了真实的鉴权结论」。
