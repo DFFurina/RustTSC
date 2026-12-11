@@ -6,12 +6,18 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use bytes::Bytes;
+use core::num::{NonZeroU16, NonZeroUsize};
+use ironrdp::graphics::color_conversion::to_64x64_ycbcr_tile;
+use ironrdp::graphics::rfx_encode_component;
+use ironrdp::pdu::codecs::rfx::{EntropyAlgorithm, Quant};
+use ironrdp_server::{BitmapUpdate, PixelFormat};
 use rusttsc_common::{Frame, PixelFmt, Size};
 use tracing::{info, warn};
 
 use crate::capture::{diff_blocks, merge_blocks, open, open_with, probe_gpu, scale_bgra, Captured};
 use crate::config::{CaptureBackend, CaptureCfg, ScaleMode};
-use crate::error::Result;
+use crate::error::{Result, ServerError};
 
 /// 自检命令。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,6 +28,8 @@ pub enum Cmd {
     Capture,
     /// 合成 1080p 帧做缩放/脏区/拷贝计时。
     Pipeline,
+    /// RemoteFX 编码分项计时（复刻 ironrdp-server 的编码路径）。
+    Encode,
     /// 输入注入往返验证。
     Input,
     /// 空闲采样进程 CPU 与内存。
@@ -37,6 +45,7 @@ impl Cmd {
             "gpu" => Some(Self::Gpu),
             "capture" => Some(Self::Capture),
             "pipeline" => Some(Self::Pipeline),
+            "encode" => Some(Self::Encode),
             "input" => Some(Self::Input),
             "idle" => Some(Self::Idle),
             "all" => Some(Self::All),
@@ -75,12 +84,14 @@ pub fn run(cmd: Cmd, frames: usize, secs: u64) -> Result<()> {
         Cmd::Gpu => gpu(),
         Cmd::Capture => capture(frames),
         Cmd::Pipeline => pipeline(frames),
+        Cmd::Encode => encode(frames),
         Cmd::Input => input(),
         Cmd::Idle => idle(secs),
         Cmd::All => {
             gpu()?;
             capture(frames)?;
             pipeline(frames)?;
+            encode(frames)?;
             input()?;
             idle(secs)
         }
@@ -279,6 +290,309 @@ pub fn pipeline(iters: usize) -> Result<()> {
     Ok(())
 }
 
+/// 编码自检：把每帧编码成本拆开。
+///
+/// ironrdp-server 0.13 的 RemoteFX 编码器（`src/encoder/rfx.rs`）把矩形切成 64x64 分块，每块一次
+/// YCbCr 转换加三次分量编码（DWT + 量化 + 子带重建 + RLGR 熵编码），`WARN Encoding bitmap took
+/// N ms!` 计的就是这条路径的墙钟。这里用同一批 ironrdp-graphics 0.9 的函数复刻它并分项打印：
+/// 串行分块（rayon 关闭时的路径，也是那条 WARN 的来源）、同一批分块按 N 线程切分的墙钟、
+/// 以及原始位图（无编码器）路径的对照。内容是合成帧（渐变 + 移动方块，另加噪声最坏情况）。
+pub fn encode(iters: usize) -> Result<()> {
+    let n = iters.clamp(1, 64);
+    // 640x1138 是 GAPS 第 1 条里窗口模式的实测尺寸；1920x1080 是同一条的折算基准。
+    encode_one(640, 1138, n, false)?;
+    encode_one(1920, 1080, n, false)?;
+    encode_one(640, 1138, n, true)?;
+    Ok(())
+}
+
+/// RFX 分块边长（像素）。
+const RFX_SIDE: usize = 64;
+/// 一个分量的系数量（64x64）。
+const RFX_COEF: usize = RFX_SIDE * RFX_SIDE;
+/// 一块 Y/Cb/Cr 三份输出缓冲的字节数。
+const RFX_TILE_BYTES: usize = RFX_COEF * 3;
+
+/// 编码自检内部的返回类型：错误只有一行文本，不引入新的错误类型。
+type EncResult<T> = std::result::Result<T, String>;
+
+/// 分项计时累加器（微秒）。
+#[derive(Debug, Default, Clone, Copy)]
+struct EncAcc {
+    /// YCbCr 转换。
+    yuv_us: u64,
+    /// 三分量编码。
+    codec_us: u64,
+}
+
+/// 一次编码的分项结果（微秒 / 字节）。
+#[derive(Debug, Default, Clone, Copy)]
+struct EncRun {
+    /// 整段墙钟。
+    wall_us: u64,
+    /// 输出缓冲分配（对应 RemoteFxHandler::handle 里的整块 `Vec`）。
+    alloc_us: u64,
+    /// 分块缓冲分配（对应 RfxEncoder 的 alloc_data）。
+    tile_alloc_us: u64,
+    /// YCbCr 转换。
+    yuv_us: u64,
+    /// 三分量编码。
+    codec_us: u64,
+    /// 编码输出字节数。
+    bytes: usize,
+}
+
+/// 一个尺寸的一次完整对比。
+fn encode_one(w: u16, h: u16, n: usize, noise: bool) -> Result<()> {
+    let algo = EntropyAlgorithm::Rlgr3; // 客户端（ironrdp-connector 0.10）广告的熵算法
+    let tiles = tiles_of(w, h);
+    let mut runs = Vec::with_capacity(n);
+    for i in 0..n {
+        let bmp = bitmap_of(w, h, content(w, h, i as u32, noise))?;
+        runs.push(rfx_seq(&bmp, algo).map_err(ServerError::Proto)?);
+    }
+    // 首次调用是冷的（新分配 + 缺页），稳态取第二次之后。
+    let skip = usize::from(runs.len() > 1);
+    let steady = &runs[skip..];
+    let avg = |pick: fn(&EncRun) -> u64| -> f64 { avg_us(steady, pick) };
+    let last = runs.last().copied().unwrap_or_default();
+    println!("enc_size={w}x{h}");
+    println!("enc_content={}", if noise { "noise" } else { "desktop" });
+    println!("enc_tiles={tiles}");
+    println!("enc_iters={n}");
+    println!("enc_seq_first_ms={:.3}", ms_of(runs[0].wall_us));
+    println!("enc_seq_avg_ms={:.3}", avg(|r| r.wall_us));
+    println!("enc_seq_yuv_ms={:.3}", avg(|r| r.yuv_us));
+    println!("enc_seq_codec_ms={:.3}", avg(|r| r.codec_us));
+    println!(
+        "enc_seq_alloc_ms={:.3}",
+        avg(|r| r.alloc_us + r.tile_alloc_us)
+    );
+    println!(
+        "enc_seq_us_per_tile={:.1}",
+        avg(|r| r.wall_us) * 1000.0 / tiles.max(1) as f64
+    );
+    println!("enc_seq_bytes={}", last.bytes);
+    for threads in [2usize, 4, 8] {
+        let bmp = bitmap_of(w, h, content(w, h, 0, noise))?;
+        let r = rfx_par(&bmp, algo, threads).map_err(ServerError::Proto)?;
+        println!("enc_par{threads}_ms={:.3}", ms_of(r.wall_us));
+    }
+    let bmp = bitmap_of(w, h, content(w, h, 0, noise))?;
+    let (raw_us, raw_bytes) = raw_run(&bmp);
+    println!("enc_raw_ms={:.3}", ms_of(raw_us));
+    println!("enc_raw_bytes={raw_bytes}");
+    Ok(())
+}
+
+/// 分块网格总数。
+fn tiles_of(w: u16, h: u16) -> usize {
+    usize::from(w).div_ceil(RFX_SIDE) * usize::from(h).div_ceil(RFX_SIDE)
+}
+
+/// 微秒平均值；列表为空时返回 0。
+fn avg_us(runs: &[EncRun], pick: fn(&EncRun) -> u64) -> f64 {
+    if runs.is_empty() {
+        return 0.0;
+    }
+    runs.iter().map(pick).sum::<u64>() as f64 / runs.len() as f64
+}
+
+/// 微秒 → 毫秒。
+fn ms_of(us: u64) -> f64 {
+    us as f64 / 1000.0
+}
+
+/// 复刻 ironrdp-server 0.13 `RemoteFxHandler::handle`：整块输出缓冲 + 分块缓冲 + 串行分块循环。
+fn rfx_seq(bitmap: &BitmapUpdate, algo: EntropyAlgorithm) -> EncResult<EncRun> {
+    let all = Instant::now();
+
+    let t = Instant::now();
+    let mut out = vec![0u8; bitmap.data.len()];
+    let alloc_us = t.elapsed().as_micros() as u64;
+
+    let tiles_x = usize::from(bitmap.width.get()).div_ceil(RFX_SIDE);
+    let total = tiles_x * usize::from(bitmap.height.get()).div_ceil(RFX_SIDE);
+    let t = Instant::now();
+    let mut tdata = vec![0u8; RFX_TILE_BYTES * total];
+    let tile_alloc_us = t.elapsed().as_micros() as u64;
+
+    let mut acc = EncAcc::default();
+    let mut bytes = 0usize;
+    for i in 0..total {
+        let tile = &mut tdata[i * RFX_TILE_BYTES..(i + 1) * RFX_TILE_BYTES];
+        bytes += enc_tile(bitmap, algo, i % tiles_x, i / tiles_x, tile, &mut acc)?;
+    }
+    out.truncate(bytes.min(out.len()));
+    std::hint::black_box(&out);
+    Ok(EncRun {
+        wall_us: all.elapsed().as_micros() as u64,
+        alloc_us,
+        tile_alloc_us,
+        yuv_us: acc.yuv_us,
+        codec_us: acc.codec_us,
+        bytes,
+    })
+}
+
+/// 与 [`rfx_seq`] 同一批分块，按 `threads` 段切给多个线程（对应开着 rayon 的分块并行）。
+fn rfx_par(bitmap: &BitmapUpdate, algo: EntropyAlgorithm, threads: usize) -> EncResult<EncRun> {
+    let all = Instant::now();
+
+    let t = Instant::now();
+    let mut out = vec![0u8; bitmap.data.len()];
+    let alloc_us = t.elapsed().as_micros() as u64;
+
+    let tiles_x = usize::from(bitmap.width.get()).div_ceil(RFX_SIDE);
+    let total = tiles_x * usize::from(bitmap.height.get()).div_ceil(RFX_SIDE);
+    let t = Instant::now();
+    let mut tdata = vec![0u8; RFX_TILE_BYTES * total];
+    let tile_alloc_us = t.elapsed().as_micros() as u64;
+
+    let per = total.div_ceil(threads.max(1));
+    let bytes = std::thread::scope(|scope| -> EncResult<usize> {
+        let mut handles = Vec::new();
+        for (seg, chunk) in tdata.chunks_mut(per * RFX_TILE_BYTES).enumerate() {
+            let first = seg * per;
+            handles.push(scope.spawn(move || -> EncResult<usize> {
+                let mut acc = EncAcc::default();
+                let mut sum = 0usize;
+                for (i, tile) in chunk.chunks_mut(RFX_TILE_BYTES).enumerate() {
+                    let idx = first + i;
+                    sum += enc_tile(bitmap, algo, idx % tiles_x, idx / tiles_x, tile, &mut acc)?;
+                }
+                Ok(sum)
+            }));
+        }
+        let mut sum = 0usize;
+        for h in handles {
+            let got = h.join().map_err(|_| "encode thread failed".to_string())??;
+            sum += got;
+        }
+        Ok(sum)
+    })?;
+    out.truncate(bytes.min(out.len()));
+    std::hint::black_box(&out);
+    Ok(EncRun {
+        wall_us: all.elapsed().as_micros() as u64,
+        alloc_us,
+        tile_alloc_us,
+        yuv_us: 0,
+        codec_us: 0,
+        bytes,
+    })
+}
+
+/// 复刻 ironrdp-server 0.13 `encoder/rfx.rs::UpdateEncoder::encode_tile` 加数据消息装帧，
+/// 返回这块 Y/Cb/Cr 的编码长度合计（装帧用的 `TileSetPdu` 只多一次压缩数据拷贝，量级可忽略）。
+fn enc_tile(
+    bitmap: &BitmapUpdate,
+    algo: EntropyAlgorithm,
+    tile_x: usize,
+    tile_y: usize,
+    buf: &mut [u8],
+    acc: &mut EncAcc,
+) -> EncResult<usize> {
+    let bpp = usize::from(bitmap.format.bytes_per_pixel());
+    let width = usize::from(bitmap.width.get());
+    let height = usize::from(bitmap.height.get());
+    let x = tile_x * RFX_SIDE;
+    let y = tile_y * RFX_SIDE;
+    let tw = u32::try_from((width - x).min(RFX_SIDE)).map_err(|e| e.to_string())?;
+    let th = u32::try_from((height - y).min(RFX_SIDE)).map_err(|e| e.to_string())?;
+    let stride = bitmap.stride.get();
+    let Some(src) = bitmap.data.get(y * stride + x * bpp..) else {
+        return Err("tile origin out of bitmap".to_string());
+    };
+    let s = u32::try_from(stride).map_err(|e| e.to_string())?;
+
+    let mut ys = [0i16; RFX_COEF];
+    let mut cbs = [0i16; RFX_COEF];
+    let mut crs = [0i16; RFX_COEF];
+    let t = Instant::now();
+    to_64x64_ycbcr_tile(src, tw, th, s, bitmap.format, &mut ys, &mut cbs, &mut crs)
+        .map_err(|e| e.to_string())?;
+    acc.yuv_us += t.elapsed().as_micros() as u64;
+
+    let (yd, rest) = buf.split_at_mut(RFX_COEF);
+    let (cbd, crd) = rest.split_at_mut(RFX_COEF);
+    let quant = Quant::default();
+    let t = Instant::now();
+    let ly = rfx_encode_component(&mut ys, yd, &quant, algo).map_err(|e| e.to_string())?;
+    let lcb = rfx_encode_component(&mut cbs, cbd, &quant, algo).map_err(|e| e.to_string())?;
+    let lcr = rfx_encode_component(&mut crs, crd, &quant, algo).map_err(|e| e.to_string())?;
+    acc.codec_us += t.elapsed().as_micros() as u64;
+    Ok(ly + lcb + lcr)
+}
+
+/// 复刻 ironrdp-server 0.13 `NoneHandler::handle`（原始位图：按行倒序拷贝出来）。
+fn raw_run(bitmap: &BitmapUpdate) -> (u64, usize) {
+    let t = Instant::now();
+    let stride = usize::from(bitmap.format.bytes_per_pixel()) * usize::from(bitmap.width.get());
+    let mut data = Vec::with_capacity(stride * usize::from(bitmap.height.get()));
+    for row in bitmap.data.chunks(bitmap.stride.get()).rev() {
+        let Some(keep) = row.get(..stride) else {
+            continue;
+        };
+        data.extend_from_slice(keep);
+    }
+    std::hint::black_box(&data);
+    (t.elapsed().as_micros() as u64, data.len())
+}
+
+/// 造一块已知内容：渐变 + 一个随帧移动的方块；`noise` 时换成伪随机图案（RLGR 最坏情况）。
+fn content(w: u16, h: u16, step: u32, noise: bool) -> Vec<u8> {
+    let (w, h) = (usize::from(w), usize::from(h));
+    let mut buf = vec![0u8; w * h * 4];
+    let mut rnd = 0x2545_f491_4f6c_dd1du64;
+    for y in 0..h {
+        for x in 0..w {
+            let o = (y * w + x) * 4;
+            let (r, g, b) = if noise {
+                rnd ^= rnd << 13;
+                rnd ^= rnd >> 7;
+                rnd ^= rnd << 17;
+                let v = (rnd >> 24) as u8;
+                (v, v.wrapping_mul(3), v.wrapping_mul(5))
+            } else {
+                ((x & 0xff) as u8, (y & 0xff) as u8, ((x + y) & 0xff) as u8)
+            };
+            // BgrX32 的内存序是 B、G、R、X。
+            buf[o] = b;
+            buf[o + 1] = g;
+            buf[o + 2] = r;
+            buf[o + 3] = 0xff;
+        }
+    }
+    let bx = (step as usize * 7) % w;
+    for y in 0..h.min(RFX_SIDE) {
+        for x in bx..(bx + RFX_SIDE).min(w) {
+            let o = (y * w + x) * 4;
+            buf[o] = 0x20;
+            buf[o + 1] = 0x80;
+            buf[o + 2] = 0xff;
+        }
+    }
+    buf
+}
+
+/// 组一个整帧 BitmapUpdate：BgrX32、stride = w*4，和会话里下发的格式一致。
+fn bitmap_of(w: u16, h: u16, data: Vec<u8>) -> Result<BitmapUpdate> {
+    let width = NonZeroU16::new(w).ok_or_else(|| ServerError::cfg("bad encode size"))?;
+    let height = NonZeroU16::new(h).ok_or_else(|| ServerError::cfg("bad encode size"))?;
+    let stride =
+        NonZeroUsize::new(usize::from(w) * 4).ok_or_else(|| ServerError::cfg("bad encode size"))?;
+    Ok(BitmapUpdate {
+        x: 0,
+        y: 0,
+        width,
+        height,
+        format: PixelFormat::BgrX32,
+        data: Bytes::from(data),
+        stride,
+    })
+}
+
 /// 输入注入往返：把光标移到一个坐标再读回来。
 pub fn input() -> Result<()> {
     #[cfg(windows)]
@@ -380,11 +694,17 @@ mod tests {
     fn cmd_parsing() {
         assert_eq!(Cmd::parse("gpu"), Some(Cmd::Gpu));
         assert_eq!(Cmd::parse("pipeline"), Some(Cmd::Pipeline));
+        assert_eq!(Cmd::parse("encode"), Some(Cmd::Encode));
         assert_eq!(Cmd::parse("nope"), None);
     }
 
     #[test]
     fn pipeline_runs_on_any_platform() {
         pipeline(1).expect("pipeline");
+    }
+
+    #[test]
+    fn encode_runs_on_any_platform() {
+        encode(1).expect("encode");
     }
 }

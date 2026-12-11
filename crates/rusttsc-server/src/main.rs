@@ -64,7 +64,7 @@ enum Cmd {
     Status,
     /// 自检与实测
     Selftest {
-        /// gpu / capture / pipeline / input / idle / all
+        /// gpu / capture / pipeline / encode / input / idle / all
         what: String,
         /// 计时迭代次数
         #[arg(long, default_value_t = 30)]

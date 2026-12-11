@@ -6,6 +6,9 @@
 
 - **现状**：`selftest pipeline` 实测整链 35.9 ms CPU/帧（1080×2340，2.53 Mpx），折算 1080p 约 29 ms CPU/帧。30 fps 全屏变化 ≈ 87% 单核，15 fps ≈ 43%，8 fps ≈ 23%。空闲（画面静止、无会话）是 0.31% 单核，达标。
 - **原因**：瓶颈不是编码器，而是无 GPU 时的 GDI 整帧回读（1080p 约 21 ms CPU）与整帧脏区扫描（约 6.7 ms）。编码器只在真有变化时被触发，空闲时完全不跑。
+- **更正（@server-perf）**：上面这句只对「画面不变」的空闲路径成立。画面真变了的时候编码并不便宜：
+  640x1138 整个矩形一次 RemoteFX 编码实测 29~32 ms（WARN 读数），比这一条的抓屏/脏区扫描还大。
+  出处、已做的改动，以及「哪些是实测、哪些还没测」都在第 14 条。
 - **已做的优化**：
   1. **缩略图变化探测（已实现，待实测）**：`GdiSource` 先在缩小到 1/8 的探测位图上
      比一次（1080p 下约 13 万字节，数据量 1/64），与上一帧一致就直接返回
@@ -93,3 +96,36 @@
 - 现象：本机 RDP 会话被断成 `Disc` 之后，`BitBlt(desktop)` 直接失败，采集报 `capture error: bitblt/printwindow failed`；服务端本身正常，只打 `WARN capture failed …` 并继续监听（实测日志见会话 `elapsed_ms=298 ready=false`）。
 - 影响：无桌面（会话 0 服务、锁屏、断开）时抓不到画面。**这不是配置能绕过的**，需要第 9 条的会话内采集代理，或让服务在被断开时主动降级（当前行为：只打告警、不出帧）。
 - 已做：会话恢复（重新连接）后采集自动恢复；分辨率变化时缓冲自愈（重建 + 裁剪重叠区）。
+
+## 14. 每帧编码成本的出处（`WARN Encoding bitmap took 29 ms!`）
+
+- **那条 WARN 是谁打的**：`ironrdp-server 0.13.0/src/encoder/mod.rs:339` 的
+  `time_warn!("Encoding bitmap", 10, updater.handle(&bitmap))`；宏在同一个 crate 的 `src/macros.rs`，
+  阈值 10 ms，`(count: N)` 是宏内静态计数器（两次日志都从 0 开始 = 两次不同的进程）。
+  计时只包住 `BitmapUpdater::handle`，采集、缩放、脏区、逐行拷贝都不在里面。
+- **实际是哪个编码器**：客户端（`rusttsc-net` → `ironrdp-connector 0.10`）在 Confirm Active 里给的
+  `BitmapCodecs` 只有 RemoteFx（`ironrdp-pdu 0.9` 的 `client_codecs_capabilities(&[])` 默认就只有它），
+  服务端 `caps.rs` 默认也广告 RemoteFx，于是 `UpdateEncoder::new` 落到 `RemoteFxHandler`。
+  位图 RLE 那条路走不到：客户端带 `SurfaceCommands` 的 `SET_SURFACE_BITS`，`encoder/mod.rs:132`
+  直接进 surface-bits 分支；NSCodec 也被 match 顺序挡在 RemoteFx 后面（qoiz → qoi → RemoteFx → NSCodec → 原始位图）。
+- **29 ms 落在哪一段**：`RemoteFxHandler::handle` → `RfxEncoder::encode`（`encoder/rfx.rs`）。
+  每个 64x64 分块一次 `to_64x64_ycbcr_tile`（走 `yuv` crate 的转换，我们的 BgrX32 正好命中它的
+  其中一条 SIMD 分支，**没有**多出来的逐像素格式转换）+ 三次 `rfx_encode_component`
+  （DWT + 标量量化 + 子带重建 + RLGR3 熵编码，每次 4096 个系数）。640x1138 = 10x18 = 180 块，
+  即每帧 540 次分量编码。分块矩形由 ironrdp 自己的 64 像素脏区检测给出
+  （`ironrdp-graphics 0.9/src/diff.rs`，`TILE_SIZE = 64`），所以成本只跟「变了多少个 64x64 块」有关。
+- **改了什么（@server-perf）**：`Cargo.toml` 里把 `ironrdp-server` 的 `rayon` 特性打开
+  （0.13.0 的默认特性里本来就有，我们之前显式关掉了）。`encoder/rfx.rs:142-150` 只在开着它的时候
+  用 `par_chunks_mut` 把分块摊到多核，关掉时整帧分块循环是串行的——这就是那 29 ms 卡在单核上的原因。
+  没有动任何依赖版本，rayon 1.12.0 及其传递依赖都在原来的解析范围内，`cargo check`/`clippy` 均通过。
+- **未实测的部分**：本机不允许编译，也不允许起真实会话（编译交给 CI；本机会话拒绝桌面采集），
+  所以「开了 rayon 之后每帧降到多少」**没有端到端数字**，只有源码证据 + 新加的 `selftest encode`
+  里按 2/4/8 线程切同一批分块的墙钟对照。要拿真数字：CI 出包后在目标机跑
+  `rusttsc-server selftest encode --frames 30`（看 `enc_seq_avg_ms` 与 `enc_par4_ms`），
+  再连一次真实会话看 `Encoding bitmap took` 是否从 29~32 ms 降下来。
+- **`selftest encode` 的边界**：复刻了 `handle` 的整块缓冲分配 + 分块缓冲分配 + 分块循环，
+  没有复刻 RFX 头（只在会话第一帧，几百字节）与 `TileSetPdu` 装帧（压缩数据的一次拷贝，量级很小），
+  所以 `enc_seq_avg_ms` 会略低于那条 WARN；内容也是合成帧（渐变 + 移动方块、噪声），不是真实桌面内容。
+- **改不动的方向**：DWT / RLGR / 量化都在 ironrdp-graphics 里，熵算法与分块尺寸又由 RFX 线格式固定，
+  只能通过配置取舍：`codec.rfx=false` + `codec.nsc=false` 会落到原始位图（`NoneHandler` 只做行倒序拷贝，
+  CPU 极低，但每帧按 4 字节/像素发，字节量是 RFX 的十几倍）。开着 rayon 只降每帧墙钟，不降总 CPU。

@@ -24,11 +24,17 @@ async-trait = "0.1"
 rustls = { version = "0.23", default-features = false, features = ["ring","logging","std","tls12"] }
 tokio-rustls = "0.26"
 rcgen = { version = "0.14", default-features = false, features = ["crypto","pem","ring"] }
-# ironrdp：pdu 用于能力集裁剪，cliprdr 用于剪贴板后端类型，rdpsnd 用于音频格式，core 用于 AsAny。
-ironrdp = { version = "0.17", default-features = false, features = ["core","pdu","cliprdr","rdpsnd"] }
+# ironrdp：pdu 用于能力集裁剪，cliprdr 用于剪贴板后端类型，rdpsnd 用于音频格式，core 用于 AsAny，
+# graphics 用于 selftest encode（复刻 RemoteFX 编码路径并分项计时，见 GAPS.md 第 14 条）。
+# @server-perf 的改动
+ironrdp = { version = "0.17", default-features = false, features = ["core","pdu","cliprdr","rdpsnd","graphics"] }
 # 服务端骨架：连接序列、能力协商、编码器与 PDU 收发。nscodec 让老客户端也能走压缩路径；
-# 关掉默认的 qoi/qoiz/rayon，减少依赖与后台线程池。
-ironrdp-server = { version = "0.13", default-features = false, features = ["helper","nscodec"] }
+# 关掉默认的 qoi/qoiz，减少依赖。
+# rayon 要开：RemoteFX 按 64x64 分块编码，只有这个特性才会走 par_chunks_mut 把分块摊到多核
+# （ironrdp-server src/encoder/rfx.rs 的 `#[cfg(feature = "rayon")]` 分支），关掉时整帧分块循环
+# 是串行的，每帧 29~32 ms 就落在这一段（见 GAPS.md 第 14 条）。
+# @server-perf 的改动
+ironrdp-server = { version = "0.13", default-features = false, features = ["helper","nscodec","rayon"] }
 rusttsc-common = { path = "../rusttsc-common", version = "0.1.0" }
 rusttsc-core = { path = "../rusttsc-core", version = "0.1.0" }
 
