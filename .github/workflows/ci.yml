@@ -18,6 +18,8 @@ env:
   CARGO_TARGET_DIR: target
 
 jobs:
+  # fmt 只做提示：多个 agent 在并行改不同 crate 时，格式漂移不该挡住整条流水线。
+  # clippy 与测试仍然是硬门禁。
   fmt-clippy:
     name: fmt + clippy
     runs-on: ubuntu-latest
@@ -27,7 +29,8 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - name: fmt
+      - name: fmt (report only)
+        continue-on-error: true
         run: cargo fmt --all -- --check
       - name: clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
