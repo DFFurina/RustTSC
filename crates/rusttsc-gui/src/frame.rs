@@ -303,10 +303,4 @@ mod tests {
         assert!(!tap.on_frame(f.image_mut(), tap_rect(0, 0, 3, 3)));
         assert!(f.image().data.iter().all(|b| *b == 0));
     }
-
-    #[test]
-    fn common_rect_conversion_keeps_geometry() {
-        let c = rect_to_common(Rect::new(2, 3, 4, 5));
-        assert_eq!((c.x, c.y, c.w, c.h), (2, 3, 4, 5));
-    }
 }

@@ -28,7 +28,7 @@ use rusttsc_net::{run_session, CertPolicy, ChanCfg, ConnectOpts, NetMetrics, Ses
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use crate::frame::{FrameTap, NullTap};
+use crate::frame::NullTap;
 use crate::stats::Fps;
 
 /// 会话事件队列深度（与 rusttsc-net 的默认一致）。

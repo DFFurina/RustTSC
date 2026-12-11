@@ -231,12 +231,10 @@ impl InputTranslator {
 
     /// 键盘：物理键按下/抬起。返回是否产生了事件。
     pub fn key(&mut self, key: PhysicalKey, state: ElementState) -> bool {
-        let (code, text) = match key {
-            PhysicalKey::Code(c) => (Some(c), None),
-            PhysicalKey::Unidentified(_) => (None, None),
+        let code = match key {
+            PhysicalKey::Code(c) => c,
+            PhysicalKey::Unidentified(_) => return false,
         };
-        let _ = text;
-        let Some(code) = code else { return false };
         let Some(sc) = scancode(code) else {
             return false;
         };

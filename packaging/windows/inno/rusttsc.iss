@@ -111,8 +111,10 @@ Filename: "{app}\rusttsc-server.exe"; Parameters: "--gen-cert"; Flags: runhidden
 Filename: "{app}\rusttsc-server.exe"; Parameters: "install"; Flags: runhidden; \
   Check: NeedServiceInstall; StatusMsg: "Registering the RustTSC service..."
 ; 防火墙放行：只对 rusttsc-server.exe 开 TCP 3389 入站。
+; 这里不能沿用 NeedServiceInstall：上一条刚把服务注册好，那个判断此刻已经是假，
+; 实测会让规则漏掉。netsh 对已存在的同名规则会返回错误，Inno 不检查退出码，重复安装无害。
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""RustTSC RDP (TCP 3389)"" dir=in action=allow program=""{app}\rusttsc-server.exe"" protocol=TCP localport=3389 enable=yes profile=any"; \
-  Flags: runhidden; Check: NeedServiceInstall
+  Flags: runhidden
 Filename: "{app}\rusttsc-server.exe"; Parameters: "start"; Flags: runhidden; \
   Tasks: startservice; StatusMsg: "Starting the RustTSC service..."
 Filename: "{app}\rusttsc.exe"; Description: "{cm:LaunchProgram,RustTSC}"; Flags: nowait postinstall skipifsilent

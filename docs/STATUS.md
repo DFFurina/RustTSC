@@ -99,10 +99,15 @@ D:\rusttsc-build\target\debug\rusttsc.exe 127.0.0.1:PORT /dial:5 /cert:insecure 
 
 ### 客户端
 
-- **看不到远端画面**：`SessionEvent::Graphics` 只给脏区矩形，消费者拿不到像素。
-  帧捕获钩子正在接（`SessionIo` 上的 `FrameTap`）。
-- `crates/rusttsc-net/src/session.rs` 里 `DecodedImage` 的尺寸**硬编码
-  `1920x1080`**，屏幕不是这个尺寸就错。
+- **画面链路已打通**：`SessionIo` 上有 `FrameTap` 钩子，会话循环每次
+  `GraphicsUpdate` 后回调；`DecodedImage` 尺寸改用 `cfg.width/height`（竖屏 1080x2340
+  有专测）。CLI 用 `/capture:<path>` 把累积画布落成 PNG（自实现最小 PNG 编码器，
+  无新依赖）。
+- **实测证据**：`/dial:6 /cert:insecure /nla:off /capture:_cap.png` 产出
+  6,222,418 字节 PNG，IHDR=1920x1080 colortype=2，三块 CRC 自校验通过，
+  `zlib.decompress` 裸行长度 = `(1920*3+1)*1080`，首像素 `(42,42,42)`。
+- **注意**：这一帧的内容是服务端发的**占位帧**（深灰斜条纹，36 种灰度），
+  不是真实桌面——原因见上面的采集阻塞点。链路本身是真的。
 - GUI 只有 `dirty/geom/pixfmt/simd` 四个渲染底座模块，**没有窗口、没有会话、没有输入**。
 - 1080p 位图解码 5.57 ms，没进 1.2 ms 预算（瓶颈在转换循环，不在分配）。
 

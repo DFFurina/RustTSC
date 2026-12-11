@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use softbuffer::{Context, Surface};
 use winit::application::ApplicationHandler;
-use winit::event::{ElementState, MouseScrollDelta, WindowEvent};
+use winit::event::{ElementState, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopProxy, OwnedDisplayHandle};
 use winit::keyboard::PhysicalKey;
 use winit::window::{Window, WindowId};
@@ -618,17 +618,6 @@ impl App {
     }
 }
 
-/// 鼠标滚轮常量在部分平台没有 `LineDelta`，这里保留入口便于平台分支。
-#[allow(dead_code)]
-fn is_fine_scroll(d: MouseScrollDelta) -> bool {
-    matches!(d, MouseScrollDelta::PixelDelta(_))
-}
-
-/// 按键状态类型重导出，方便测试。
-#[allow(dead_code)]
-pub fn element_states() -> (ElementState, ElementState) {
-    (ElementState::Pressed, ElementState::Released)
-}
 
 #[cfg(test)]
 mod tests {
