@@ -48,9 +48,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libxkbcommon-dev libwayland-dev libx11-dev libxi-dev libgl1-mesa-dev \
-            libasound2-dev pkg-config
+            libasound2-dev pkg-config xvfb
+      # 无头 runner 上 winit 建窗口会失败，用虚拟显示兜住 GUI 测试。
       - name: test
-        run: cargo test --workspace --lib --bins
+        run: xvfb-run -a --server-args="-screen 0 1920x1080x24" cargo test --workspace --lib --bins
 
   test-windows:
     name: test windows x64
