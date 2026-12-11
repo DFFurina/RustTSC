@@ -174,18 +174,6 @@ pub fn is_locked(region: &[u8]) -> bool {
     !region.is_empty()
 }
 
-/// 最近一次系统调用的 errno（仅诊断用，不参与逻辑）。
-#[cfg(all(test, unix))]
-fn last_errno() -> i32 {
-    std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
-}
-
-/// 最近一次系统调用的错误码（仅诊断用）。
-#[cfg(all(test, not(unix)))]
-fn last_errno() -> i32 {
-    0
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -240,6 +228,10 @@ mod tests {
         buf[0] = 7;
         assert_eq!(buf[0], 7, "the region must stay usable either way");
     }
+
+    // 锁相关的失败在 CI 上排查比较绕：容器里 mlock 会被 RLIMIT_MEMLOCK 拒。
+    // 遇到失败先看 `cat /proc/self/status | grep VmLck` 与 `ulimit -l`，
+    // 两者能立刻区分「内核不让锁」和「本层算错了」。
 
     #[test]
     fn unlock_unlocked_region_does_not_panic() {
