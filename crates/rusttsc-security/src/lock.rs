@@ -361,29 +361,30 @@ mod tests {
     #[test]
     fn real_backend_locks_or_degrades_without_panicking() {
         // 关键契约：锁页失败不 panic、不返回 Err，只降级。
+        // 这里不断言「必然锁成功」：容器里 RLIMIT_MEMLOCK 常常小到锁不上，
+        // 那是环境属性，不是本层缺陷。要断言的是「报成功就必须自洽」。
         let mut buf = vec![0u8; SYSTEM_PAGE_SIZE];
         let b = SystemMemLock::new();
         let r = b.lock_region(&buf);
-        assert!(
-            r.is_ok(),
-            "quota/unsupported must not surface as Err: {r:?}"
-        );
-        match r.unwrap() {
+        assert!(r.is_ok(), "quota/unsupported must not surface as Err: {r:?}");
+        match r.expect("checked above") {
             true => {
-                assert!(b.is_locked(&buf));
-                assert!(b.unlock_region(&buf).unwrap());
+                assert!(b.is_locked(&buf), "a reported lock must read back as locked");
+                assert!(
+                    b.unlock_region(&buf).expect("checked above"),
+                    "unlocking a locked region must succeed"
+                );
             }
             false => {
-                // 降级路径只能断言「没锁成功」，不能断言 is_locked 为 false：
-                // 非 Linux 目标没有等价的查询接口，实现是保守值。
-                // 另外计数必须比 0 大而不是恰好等于 1——这台机器之前可能已经有
-                // 别的锁调用（探测或别的测试）记过一次失败。
+                // 降级路径只能断言「没锁成功」与「记了一次失败」。不能断言
+                // is_locked 为 false——非 Linux 目标没有等价查询接口，实现是保守值。
                 assert!(
                     b.failures() > 0,
                     "a refused lock must be counted as a failure"
                 );
             }
         }
+        assert_eq!(b.attempts(), 1, "one call must mean one attempt");
         buf[0] = 1;
     }
 
