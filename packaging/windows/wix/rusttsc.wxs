@@ -53,18 +53,18 @@
         <Directory Id="INSTALLFOLDER" Name="RustTSC">
           <Directory Id="LogsFolder" Name="logs" />
 
-          <!-- 客户端：本体与文档。 -->
+          <!-- 客户端：本体与文档。File/@Id 只能是字母数字下划线与点，带连字符的文件名要另给 Id。 -->
           <Component Id="ClientExe" Guid="{3B8D5A70-1C46-4E29-9B7F-5D2E8A0C4F61}" Win64="$(var.Win64)">
-            <File Id="rusttsc.exe" Source="$(var.StageDir)\rusttsc.exe" KeyPath="yes" Vital="yes" />
-            <File Id="LICENSE.txt" Source="$(var.StageDir)\LICENSE" />
+            <File Id="RusttscExe" Name="rusttsc.exe" Source="$(var.StageDir)\rusttsc.exe" KeyPath="yes" Vital="yes" />
+            <File Id="LicenseTxt" Name="LICENSE" Source="$(var.StageDir)\LICENSE" />
             <?if $(var.Platform) = "x64" ?>
-            <File Id="README.md" Source="$(var.StageDir)\README.md" />
+            <File Id="ReadmeMd" Name="README.md" Source="$(var.StageDir)\README.md" />
             <?endif?>
           </Component>
 
           <!-- 服务端：进程本体 + 服务注册 + 防火墙例外。 -->
           <Component Id="ServerExe" Guid="{C41A7E29-8B63-4D05-A17C-6E3490B2D8A7}" Win64="$(var.Win64)">
-            <File Id="rusttsc-server.exe" Source="$(var.StageDir)\rusttsc-server.exe" KeyPath="yes" Vital="yes" />
+            <File Id="RusttscServerExe" Name="rusttsc-server.exe" Source="$(var.StageDir)\rusttsc-server.exe" KeyPath="yes" Vital="yes" />
             <!-- 默认手动启动；要开机自启把 Start 改成 auto，同时在 server.json 里打开 service.auto_start。 -->
             <ServiceInstall Id="RustTSCServiceInstall"
                             Name="RustTSC"
@@ -94,7 +94,7 @@
           <!-- 可选图形客户端：没编出来就整段注释掉，别让 candle 找不到文件而失败。 -->
           <?ifdef GuiExe ?>
           <Component Id="GuiExe" Guid="{6E05C2B8-4A97-4F31-8D6C-1B7E93F50A26}" Win64="$(var.Win64)">
-            <File Id="rusttsc-gui.exe" Source="$(var.StageDir)\rusttsc-gui.exe" KeyPath="yes" />
+            <File Id="RusttscGuiExe" Name="rusttsc-gui.exe" Source="$(var.StageDir)\rusttsc-gui.exe" KeyPath="yes" />
           </Component>
           <?endif?>
         </Directory>
@@ -142,7 +142,7 @@
       <?ifdef GuiExe ?>
       <ComponentRef Id="GuiExe" />
       <?endif?>
-      <Feature Id="DesktopIcon" Title="Desktop shortcut" Level="2" AllowAbsent="yes">
+      <Feature Id="DesktopIcon" Title="Desktop shortcut" Level="2" Absent="allow">
         <ComponentRef Id="DesktopShortcut" />
       </Feature>
     </Feature>

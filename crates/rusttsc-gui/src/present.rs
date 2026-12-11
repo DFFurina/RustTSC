@@ -97,7 +97,10 @@ impl Viewport {
         }
         let cx = (x as f32 + 0.5) * self.scale + self.off_x as f32 - 0.5;
         let cy = (y as f32 + 0.5) * self.scale + self.off_y as f32 - 0.5;
-        (clamp_i32_to_u32(cx.round(), self.canvas_w), clamp_i32_to_u32(cy.round(), self.canvas_h))
+        (
+            clamp_i32_to_u32(cx.round(), self.canvas_w),
+            clamp_i32_to_u32(cy.round(), self.canvas_h),
+        )
     }
 
     /// 画布坐标 → 远端桌面坐标（输入回传用，结果夹在桌面内）。
@@ -496,7 +499,10 @@ mod tests {
         assert_eq!(v.canvas_to_fb(0, 0), (0, 0));
         assert_eq!(v.canvas_to_fb(639, 359), (1279, 719));
         // 中间点来回换算不跑偏。
-        assert_eq!(v.canvas_to_fb(v.fb_to_canvas(700, 400).0, v.fb_to_canvas(700, 400).1), (700, 400));
+        assert_eq!(
+            v.canvas_to_fb(v.fb_to_canvas(700, 400).0, v.fb_to_canvas(700, 400).1),
+            (700, 400)
+        );
     }
 
     #[test]
@@ -526,7 +532,13 @@ mod tests {
         let src: Vec<u32> = vec![1, 2, 3, 4];
         let mut c = Canvas::new();
         c.ensure(4, 4);
-        scale_into(&src, 2, Rect::new(0, 0, 2, 2), &mut c, Rect::new(0, 0, 4, 4));
+        scale_into(
+            &src,
+            2,
+            Rect::new(0, 0, 2, 2),
+            &mut c,
+            Rect::new(0, 0, 4, 4),
+        );
         let raw = c.raw_mut();
         assert_eq!(raw[0] & 0x00ff_ffff, 1);
         assert_eq!(raw[1] & 0x00ff_ffff, 1);
@@ -542,7 +554,13 @@ mod tests {
         let mut c = Canvas::new();
         c.ensure(8, 8);
         // 源矩形超出 src 长度：直接返回，不 panic。
-        scale_into(&src, 2, Rect::new(0, 0, 100, 100), &mut c, Rect::new(0, 0, 8, 8));
+        scale_into(
+            &src,
+            2,
+            Rect::new(0, 0, 100, 100),
+            &mut c,
+            Rect::new(0, 0, 8, 8),
+        );
         assert!(c.raw_mut().iter().all(|p| *p == 0));
     }
 

@@ -105,6 +105,8 @@ G = {
 
 PRINTABLE = [chr(c) for c in range(0x20, 0x7F)]
 
+OUT = "_tmp_font_table.txt"
+
 
 def bits(row: str) -> int:
     v = 0
@@ -134,12 +136,17 @@ def main() -> None:
         chars = [c for c, s in zip(PRINTABLE, sigs) if s in dupes]
         raise SystemExit(f"duplicate glyphs: {chars!r}")
 
-    print("const GLYPHS: [[u8; 7]; 95] = [")
+    out = []
+    out.append("const GLYPHS: [[u8; 7]; 95] = [")
     for c, r in zip(PRINTABLE, table):
         label = "space" if c == " " else c
         body = ", ".join(f"0x{v:02X}" for v in r)
-        print(f"    [{body}], // '{label}'")
-    print("];")
+        out.append(f"    [{body}], // '{label}'")
+    out.append("];")
+    text = "\n".join(out) + "\n"
+    with open(OUT, "w", encoding="ascii", newline="\n") as f:
+        f.write(text)
+    print(f"wrote {OUT}: {len(table)} glyphs, {len(text)} bytes")
 
 
 if __name__ == "__main__":

@@ -49,12 +49,14 @@ if ($missing.Count -gt 0) {
 }
 
 New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
-$objDir = Join-Path $OutDir "obj-msi-$Arch"
+# 中间文件放在 stage 下，dist 里只留最终安装包（light 会在产物旁边生成 .wixpdb）。
+$objDir = Join-Path $repo "packaging\stage\obj-msi-$Arch"
 New-Item -ItemType Directory -Path $objDir -Force | Out-Null
 
 $defs = @(
     "-dVersion=$Version",
     "-dStageDir=$StageDir",
+    "-dPlatform=$Arch",
     "-dWin64=$(if ($Arch -eq 'x64') { 'yes' } else { 'no' })"
 )
 # 可选产物存在才定义对应的预处理变量。
@@ -65,13 +67,17 @@ $wxs = Join-Path $PSScriptRoot 'rusttsc.wxs'
 $wixobj = Join-Path $objDir 'rusttsc.wixobj'
 
 Write-Host "candle $Arch version=$Version"
-& $wix['candle'] -nologo -arch $Arch @defs -out $wixobj $wxs
+& $wix['candle'] -nologo -arch $Arch -ext WixFirewallExtension @defs -out $wixobj $wxs
 if ($LASTEXITCODE -ne 0) { throw "candle failed with exit code $LASTEXITCODE" }
 
 $msi = Join-Path $OutDir "RustTSC-$Version-$Arch.msi"
+# light 的输出与其 .wixpdb 同级，所以先落在 objDir 再拷最终 msi。
+$msiTmp = Join-Path $objDir "RustTSC-$Version-$Arch.msi"
 Write-Host "light -> $msi"
-& $wix['light'] -nologo -ext WixFirewallExtension -out $msi $wixobj
+& $wix['light'] -nologo -ext WixFirewallExtension -out $msiTmp $wixobj
 if ($LASTEXITCODE -ne 0) { throw "light failed with exit code $LASTEXITCODE" }
+Copy-Item $msiTmp $msi -Force
+Remove-Item $msiTmp -Force
 
 $f = Get-Item $msi
 Write-Host ("built {0} ({1} bytes)" -f $f.FullName, $f.Length)

@@ -197,11 +197,6 @@ pub fn inclusive_to_rect(r: &InclusiveRectangle) -> Rect {
     )
 }
 
-/// 本 crate 的 [`Rect`]（右下开区间）→ `rusttsc_common` 的矩形。
-pub fn rect_to_common(r: Rect) -> CRect {
-    CRect::new(r.x as i32, r.y as i32, r.w, r.h)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,7 +213,10 @@ mod tests {
     #[test]
     fn inclusive_rect_is_inclusive_on_both_ends() {
         // 0..0 是 1 像素宽。
-        assert_eq!(inclusive_to_rect(&tap_rect(0, 0, 0, 0)), Rect::new(0, 0, 1, 1));
+        assert_eq!(
+            inclusive_to_rect(&tap_rect(0, 0, 0, 0)),
+            Rect::new(0, 0, 1, 1)
+        );
         assert_eq!(
             inclusive_to_rect(&tap_rect(3, 4, 9, 10)),
             Rect::new(3, 4, 7, 7)

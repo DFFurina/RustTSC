@@ -214,6 +214,145 @@ pub struct Cli {
     pub dial: Option<u64>,
     /// 会话结束时把最后一帧画面写成 PNG 的路径；None 表示不抓帧。
     pub capture: Option<PathBuf>,
+    /// 显式出现在命令行的选项位掩码，见 [`set`]。
+    ///
+    /// 用来实现 mstsc 的优先级：命令行 > `.rdp` 文件 > 内置默认值。
+    /// 不能靠「值是否等于默认值」判断，因为显式写 `/w:1920` 与默认值完全相同。
+    pub set: u32,
+}
+
+/// `Cli::set` 的位定义。
+pub mod set {
+    /// `/v:` 或裸地址。
+    pub const V: u32 = 1 << 0;
+    /// `/u:`。
+    pub const U: u32 = 1 << 1;
+    /// `/d:`。
+    pub const D: u32 = 1 << 2;
+    /// `/p:`。
+    pub const P: u32 = 1 << 3;
+    /// `/g:`。
+    pub const G: u32 = 1 << 4;
+    /// `/proxy:`。
+    pub const PROXY: u32 = 1 << 5;
+    /// `/a:`。
+    pub const A: u32 = 1 << 6;
+    /// `/w:`。
+    pub const W: u32 = 1 << 7;
+    /// `/h:`。
+    pub const H: u32 = 1 << 8;
+    /// `/bpp:`。
+    pub const BPP: u32 = 1 << 9;
+    /// `/f`。
+    pub const F: u32 = 1 << 10;
+    /// `/codec:` `/fps:` `/cache:` `/perfcache`。
+    pub const GRAPHICS: u32 = 1 << 11;
+    /// `/cert:` `/tls:` `/nla:` `/standard:`。
+    pub const SECURITY: u32 = 1 << 12;
+    /// `/multimon`。
+    pub const MULTIMON: u32 = 1 << 13;
+    /// `/type:` 与体验类开关。
+    pub const EXPERIENCE: u32 = 1 << 14;
+    /// `/clipboard:` `/audio:`。
+    pub const REDIRECT: u32 = 1 << 15;
+}
+
+impl Cli {
+    /// 按 mstsc 的优先级把 `.rdp` 文件里的设置合并进来：命令行 > 文件 > 默认值。
+    ///
+    /// 只覆盖命令行**没有**显式给出的项，靠 `set` 掩码判断——不能比较默认值，
+    /// 因为显式写 `/w:1920` 与默认值完全相同。
+    pub fn merge_rdp(&mut self, s: &rusttsc_cfg::SessionSettings) -> Result<(), String> {
+        let c = &s.connect;
+        let d = &s.display;
+        let g = &s.graphics;
+        let sec = &s.security;
+
+        if self.set & set::V == 0 && !c.host.is_empty() {
+            self.host = c.host.clone();
+            self.port = c.port;
+        }
+        if self.set & set::U == 0 {
+            self.user = c.username.clone();
+        }
+        if self.set & set::D == 0 {
+            self.domain = c.domain.clone();
+        }
+        if self.set & set::G == 0 {
+            self.gateway = c.gateway_hostname.clone();
+        }
+        if self.set & set::PROXY == 0 {
+            self.proxy = c.proxy.clone();
+        }
+        if self.set & set::A == 0 {
+            self.cookie = c.load_balance_info.clone();
+        }
+        if self.set & set::W == 0 && d.width > 0 {
+            self.width = u16::try_from(d.width)
+                .map_err(|_| format!("desktopwidth out of range: {}", d.width))?;
+        }
+        if self.set & set::H == 0 && d.height > 0 {
+            self.height = u16::try_from(d.height)
+                .map_err(|_| format!("desktopheight out of range: {}", d.height))?;
+        }
+        if self.set & set::BPP == 0 && matches!(d.bpp, 8 | 15 | 16 | 24 | 32) {
+            self.bpp = d.bpp as u16;
+        }
+        if self.set & set::F == 0 {
+            self.fullscreen = d.fullscreen;
+        }
+        if self.set & set::MULTIMON == 0 {
+            self.multimon = d.use_multimon;
+        }
+        if self.set & set::GRAPHICS == 0 {
+            if let Some(v) = CodecPref::from_cfg(g.codec_pref) {
+                self.codec = v;
+            }
+            if g.target_fps > 0 {
+                self.fps = Some(u16::try_from(g.target_fps).unwrap_or(u16::MAX));
+            }
+            self.perf_cache = g.bitmap_cache_persist;
+        }
+        if self.set & set::SECURITY == 0 {
+            if let Some(v) = CertPolicy::from_cfg(sec.cert_policy) {
+                self.cert = v;
+            }
+            self.nla = sec.enable_credssp_support;
+            self.standard_security = sec.allow_standard_security;
+        }
+        Ok(())
+    }
+}
+
+impl CodecPref {
+    /// 把 rusttsc-cfg 的编解码偏好映射到本 crate 的取值。
+    ///
+    /// cfg 的 `Avc`/`Avc444` 在客户端都走「优先 EGFX/H.264」这条路径。
+    pub fn from_cfg(v: rusttsc_cfg::settings::CodecPref) -> Option<Self> {
+        use rusttsc_cfg::settings::CodecPref as C;
+        Some(match v {
+            C::Auto => CodecPref::Auto,
+            C::RemoteFx => CodecPref::Rfx,
+            C::Avc => CodecPref::Egfx,
+            C::Avc444 => CodecPref::Egfx,
+        })
+    }
+}
+
+impl CertPolicy {
+    /// 把 rusttsc-cfg 的证书策略映射到本 crate 的取值。
+    ///
+    /// cfg 的 `Relaxed` 允许自签但校验主机名；本 crate 没有对应档位，
+    /// 按「不放宽主机名校验」的原则映射到 `Insecure` 会破坏 strict 语义，
+    /// 因此这里返回 `None` 表示不覆盖，由命令行/默认值决定。
+    pub fn from_cfg(v: rusttsc_cfg::settings::CertPolicy) -> Option<Self> {
+        use rusttsc_cfg::settings::CertPolicy as C;
+        Some(match v {
+            C::Strict => CertPolicy::Strict,
+            C::Insecure => CertPolicy::Insecure,
+            C::Relaxed => return None,
+        })
+    }
 }
 
 impl Default for Cli {
@@ -256,6 +395,7 @@ impl Default for Cli {
             timeout_sec: 10,
             dump_cr: false,
             dial: None,
+            set: 0,
             capture: None,
         }
     }
@@ -354,16 +494,44 @@ impl Cli {
 
             match key.as_str() {
                 "help" | "?" | "h?" => return Err(ArgError::Help(super::HELP.to_string())),
-                "v" => set_host(&mut c, &need!("v"))?,
-                "u" => c.user = Some(need!("u")),
-                "d" => c.domain = Some(need!("d")),
-                "p" => c.password = Some(need!("p")),
-                "g" => c.gateway = Some(need!("g")),
-                "proxy" => c.proxy = Some(need!("proxy")),
-                "a" => c.cookie = Some(need!("a")),
-                "w" => c.width = parse_u16("w", &need!("w"))?,
-                "h" => c.height = parse_u16("h", &need!("h"))?,
+                "v" => {
+                    c.set |= set::V;
+                    set_host(&mut c, &need!("v"))?;
+                }
+                "u" => {
+                    c.set |= set::U;
+                    c.user = Some(need!("u"));
+                }
+                "d" => {
+                    c.set |= set::D;
+                    c.domain = Some(need!("d"));
+                }
+                "p" => {
+                    c.set |= set::P;
+                    c.password = Some(need!("p"));
+                }
+                "g" => {
+                    c.set |= set::G;
+                    c.gateway = Some(need!("g"));
+                }
+                "proxy" => {
+                    c.set |= set::PROXY;
+                    c.proxy = Some(need!("proxy"));
+                }
+                "a" => {
+                    c.set |= set::A;
+                    c.cookie = Some(need!("a"));
+                }
+                "w" => {
+                    c.set |= set::W;
+                    c.width = parse_u16("w", &need!("w"))?;
+                }
+                "h" => {
+                    c.set |= set::H;
+                    c.height = parse_u16("h", &need!("h"))?;
+                }
                 "bpp" => {
+                    c.set |= set::BPP;
                     let v = parse_u16("bpp", &need!("bpp"))?;
                     if !matches!(v, 8 | 15 | 16 | 24 | 32) {
                         return Err(ArgError::BadValue {
@@ -373,18 +541,32 @@ impl Cli {
                     }
                     c.bpp = v;
                 }
-                "f" | "fullscreen" => c.fullscreen = true,
-                "multimon" => c.multimon = true,
+                "f" | "fullscreen" => {
+                    c.set |= set::F;
+                    c.fullscreen = true;
+                }
+                "multimon" => {
+                    c.set |= set::MULTIMON;
+                    c.multimon = true;
+                }
                 "codec" => {
+                    c.set |= set::GRAPHICS;
                     let v = need!("codec");
                     c.codec = CodecPref::parse(&v).ok_or(ArgError::BadValue {
                         option: "codec",
                         value: v,
                     })?;
                 }
-                "fps" => c.fps = Some(parse_u16("fps", &need!("fps"))?),
-                "cache" => c.cache_kb = Some(parse_u32("cache", &need!("cache"))?),
+                "fps" => {
+                    c.set |= set::GRAPHICS;
+                    c.fps = Some(parse_u16("fps", &need!("fps"))?);
+                }
+                "cache" => {
+                    c.set |= set::GRAPHICS;
+                    c.cache_kb = Some(parse_u32("cache", &need!("cache"))?);
+                }
                 "cert" => {
+                    c.set |= set::SECURITY;
                     let v = need!("cert");
                     c.cert = CertPolicy::parse(&v).ok_or(ArgError::BadValue {
                         option: "cert",
@@ -392,6 +574,7 @@ impl Cli {
                     })?;
                 }
                 "tls" => {
+                    c.set |= set::SECURITY;
                     let v = need!("tls");
                     if !matches!(v.as_str(), "1.2" | "1.3" | "1.2+" | "default") {
                         return Err(ArgError::BadValue {
@@ -401,24 +584,58 @@ impl Cli {
                     }
                     c.min_tls = Some(v);
                 }
-                "nla" => c.nla = parse_onoff("nla", &need!("nla"))?,
-                "standard" => c.standard_security = parse_onoff("standard", &need!("standard"))?,
+                "nla" => {
+                    c.set |= set::SECURITY;
+                    c.nla = parse_onoff("nla", &need!("nla"))?;
+                }
+                "standard" => {
+                    c.set |= set::SECURITY;
+                    c.standard_security = parse_onoff("standard", &need!("standard"))?;
+                }
                 "type" => {
+                    c.set |= set::EXPERIENCE;
                     let v = need!("type");
                     c.conn_type = ConnType::parse(&v).ok_or(ArgError::BadValue {
                         option: "type",
                         value: v,
                     })?;
                 }
-                "nobackground" => c.no_background = true,
-                "nofontsmoothing" => c.no_font_smoothing = true,
-                "nodwm" => c.no_dwm = true,
-                "nodrag" => c.no_drag = true,
-                "noanims" => c.no_anims = true,
-                "nothemes" => c.no_themes = true,
-                "perfcache" => c.perf_cache = true,
-                "clipboard" => c.clipboard = parse_onoff("clipboard", &need!("clipboard"))?,
-                "audio" => c.audio = parse_onoff("audio", &need!("audio"))?,
+                "nobackground" => {
+                    c.set |= set::EXPERIENCE;
+                    c.no_background = true;
+                }
+                "nofontsmoothing" => {
+                    c.set |= set::EXPERIENCE;
+                    c.no_font_smoothing = true;
+                }
+                "nodwm" => {
+                    c.set |= set::EXPERIENCE;
+                    c.no_dwm = true;
+                }
+                "nodrag" => {
+                    c.set |= set::EXPERIENCE;
+                    c.no_drag = true;
+                }
+                "noanims" => {
+                    c.set |= set::EXPERIENCE;
+                    c.no_anims = true;
+                }
+                "nothemes" => {
+                    c.set |= set::EXPERIENCE;
+                    c.no_themes = true;
+                }
+                "perfcache" => {
+                    c.set |= set::GRAPHICS;
+                    c.perf_cache = true;
+                }
+                "clipboard" => {
+                    c.set |= set::REDIRECT;
+                    c.clipboard = parse_onoff("clipboard", &need!("clipboard"))?;
+                }
+                "audio" => {
+                    c.set |= set::REDIRECT;
+                    c.audio = parse_onoff("audio", &need!("audio"))?;
+                }
                 "log" => {
                     let v = need!("log");
                     c.log = LogLevel::parse(&v).ok_or(ArgError::BadValue {

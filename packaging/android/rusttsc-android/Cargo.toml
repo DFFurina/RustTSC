@@ -1,0 +1,32 @@
+[package]
+name = "rusttsc-android"
+description = "Android JNI shim for the RustTSC client"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+authors = ["DFFurina <dffurina@users.noreply.github.com>"]
+license = "MIT"
+repository = "https://github.com/DFFurina/RustTSC"
+
+# 独立 workspace：本 crate 不并进仓库根的 members（那份清单归别的任务维护），
+# 空的 [workspace] 表让它自己当 workspace 根，profile 也就能在这里定义。
+[workspace]
+
+[lib]
+# 产物是 librusttsc_android.so，由 Gradle 从 jniLibs 打进 APK。
+name = "rusttsc_android"
+crate-type = ["cdylib"]
+
+[dependencies]
+# JNI 绑定；函数名必须与 Kotlin 类 dev.rusttsc.android.Native 的 external 方法一一对应。
+jni = "0.21"
+rusttsc-cli = { path = "../../../crates/rusttsc-cli" }
+rusttsc-core = { path = "../../../crates/rusttsc-core" }
+
+# 手机端体积优先：opt-level=z + 全量 LTO + strip。
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

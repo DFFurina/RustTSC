@@ -238,13 +238,30 @@ mod tests {
     fn png_places_the_idat_chunk_where_the_header_says() {
         let bgra = vec![0u8; 8 * 2];
         let png = encode_bgra8(&bgra, 8, 2, 2);
-        // 签名 8 + IHDR 分块 25 = 33 起是 IDAT；它前面 4 字节是长度字段（29..33）。
-        assert_eq!(&png[33..37], b"IDAT");
-        let len = u32::from_be_bytes([png[29], png[30], png[31], png[32]]);
+        // 按分块顺序解析，不靠手算偏移。
+        let mut pos = 8usize;
+        let mut seen: Vec<[u8; 4]> = Vec::new();
+        let mut idat_len = 0usize;
+        let mut idat_off = 0usize;
+        while pos + 8 <= png.len() {
+            let len =
+                u32::from_be_bytes([png[pos], png[pos + 1], png[pos + 2], png[pos + 3]]) as usize;
+            let kind = [png[pos + 4], png[pos + 5], png[pos + 6], png[pos + 7]];
+            if &kind == b"IDAT" {
+                idat_len = len;
+                idat_off = pos + 8;
+            }
+            seen.push(kind);
+            pos += 12 + len;
+        }
+        assert_eq!(seen, vec![*b"IHDR", *b"IDAT", *b"IEND"]);
         assert_eq!(
-            usize::try_from(len).unwrap(),
-            zlib_store(&png_raw_rows(&bgra, 8, 2, 2)).len()
+            idat_len,
+            zlib_store(&png_raw_rows(&bgra, 8, 2, 2)).len(),
+            "IDAT carries the stored-deflate stream"
         );
+        // 流首两字节是 zlib 头。
+        assert_eq!(&png[idat_off..idat_off + 2], &[0x78, 0x01]);
     }
 
     #[test]

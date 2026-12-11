@@ -86,6 +86,8 @@ pub struct FrameCanvas {
     pub stride: usize,
     /// 整幅 BGRA 像素。
     pub bgra: Vec<u8>,
+    /// 记录哪些像素被服务端更新过；只有部分脏矩形时用来区分「没画」和「画成黑」。
+    pub painted: Vec<bool>,
     /// 收到过的 GraphicsUpdate 次数。
     pub updates: u64,
 }
@@ -96,11 +98,13 @@ impl FrameCanvas {
         let w = width.max(1);
         let h = height.max(1);
         let stride = usize::from(w) * 4;
+        let px = usize::from(h) * usize::from(w);
         Self {
             width: w,
             height: h,
             stride,
             bgra: vec![0; stride * usize::from(h)],
+            painted: vec![false; px],
             updates: 0,
         }
     }
@@ -118,6 +122,7 @@ impl FrameCanvas {
         let row_len = usize::from(rect.width()) * bpp;
         let x0 = usize::from(rect.left) * bpp;
         let canvas_h = usize::from(self.height);
+        let canvas_w = usize::from(self.width);
         for y in usize::from(rect.top)..=usize::from(rect.bottom) {
             if y >= src_h || y >= canvas_h {
                 continue;
@@ -129,6 +134,11 @@ impl FrameCanvas {
                 continue;
             }
             self.bgra[d0..d0 + row_len].copy_from_slice(&data[s0..s1]);
+            let x_end = (x0 + row_len) / bpp;
+            let row_px = y * canvas_w;
+            for x in (x0 / bpp)..x_end.min(canvas_w) {
+                self.painted[row_px + x] = true;
+            }
         }
     }
 
@@ -140,6 +150,15 @@ impl FrameCanvas {
     /// 是否一个非零字节都没有（全黑）。
     pub fn is_all_zero(&self) -> bool {
         self.bgra.iter().all(|&b| b == 0)
+    }
+
+    /// 被服务端更新过的像素占比。
+    pub fn painted_ratio(&self) -> f64 {
+        if self.painted.is_empty() {
+            return 0.0;
+        }
+        let n = self.painted.iter().filter(|&&p| p).count();
+        n as f64 / self.painted.len() as f64
     }
 }
 
@@ -171,12 +190,13 @@ pub fn write_capture(canvas: &FrameCanvas, path: &Path) -> std::result::Result<S
     let zeros = canvas.bgra.iter().filter(|&&b| b == 0).count();
     let pct = zeros as f64 * 100.0 / canvas.bgra.len().max(1) as f64;
     Ok(format!(
-        "{} {}x{} {} bytes updates={} zero={:.1}%",
+        "{} {}x{} {} bytes updates={} painted={:.1}% zero={:.1}%",
         path.display(),
         canvas.width,
         canvas.height,
         bytes.len(),
         canvas.updates,
+        canvas.painted_ratio() * 100.0,
         pct
     ))
 }
@@ -558,6 +578,8 @@ mod tests {
         assert_eq!(px(2, 1), 0);
         assert_eq!(px(0, 1), 0xff);
         assert_eq!(src.stride(), 16);
+        // 2x2 的脏矩形占 3x2 画布的 4/6。
+        assert!((canvas.painted_ratio() - 4.0 / 6.0).abs() < 1e-9);
     }
 
     #[test]

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream 元数据：软件中心里显示的介绍信息。
+     怎么用：放进 /usr/share/metainfo/dev.rusttsc.RustTSC.appdata.xml，由 build-deb.sh 自动摆位。 -->
+<component type="desktop-application">
+  <id>dev.rusttsc.RustTSC</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>RustTSC</name>
+  <summary>Cross-platform RDP remote desktop client</summary>
+  <summary xml:lang="zh_CN">跨平台 RDP 远程桌面客户端</summary>
+  <description>
+    <p>
+      RustTSC is an RDP client written in Rust. It aims to replace mstsc: faster
+      startup, lower memory use, strict certificate checking by default, and
+      capability negotiation from EGFX down to plain bitmap.
+    </p>
+    <p xml:lang="zh_CN">
+      RustTSC 是用 Rust 重写的 RDP 客户端，目标是在安全、启动速度与内存占用上超过系统自带的 mstsc。
+    </p>
+  </description>
+  <launchable type="desktop-id">rusttsc.desktop</launchable>
+  <url type="homepage">https://github.com/DFFurina/RustTSC</url>
+  <url type="bugtracker">https://github.com/DFFurina/RustTSC/issues</url>
+  <developer_name>DFFurina</developer_name>
+  <categories>
+    <category>Network</category>
+    <category>RemoteAccess</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-01-01"/>
+  </releases>
+</component>

@@ -342,6 +342,24 @@ fn client_stage(client: &Client<TcpTransport>) -> Stage {
 /// 主运行入口。
 pub fn run(c: Cli) -> Result<()> {
     init_logging(c.log);
+    let mut c = c;
+
+    // .rdp 文件先加载并合并（优先级：命令行 > 文件 > 默认值），否则就是死参数。
+    if let Some(f) = c.rdp_file.clone() {
+        let bytes = std::fs::read(&f).map_err(|e| CliError::RdpFile(format!("{f}: {e}")))?;
+        let settings = rusttsc_cfg::SessionSettings::from_rdp_file(&bytes)
+            .map_err(|e| CliError::RdpFile(format!("{f}: {e}")))?;
+        c.merge_rdp(&settings)
+            .map_err(|e| CliError::RdpFile(format!("{f}: {e}")))?;
+        tracing::info!(file = %f, "rdp file applied");
+    }
+    // 合并后必须有目标：命令行或文件里至少给一个。
+    if c.host.is_empty() {
+        return Err(CliError::RdpFile(
+            "no target: give a host argument or a .rdp file with full address".into(),
+        ));
+    }
+
     tracing::info!(target = %c, "rusttsc starting");
 
     if let Some(f) = &c.rdp_file {

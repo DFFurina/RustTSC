@@ -107,7 +107,9 @@ pub fn format_title(s: &StatusInput) -> String {
         s.server.clone()
     };
     let tls = match &s.tls_version {
-        Some(v) if !s.tls_fp16.is_empty() => format!("{v}/chain={}/sha256={}", s.tls_chain, s.tls_fp16),
+        Some(v) if !s.tls_fp16.is_empty() => {
+            format!("{v}/chain={}/sha256={}", s.tls_chain, s.tls_fp16)
+        }
         Some(v) => v.clone(),
         None => "no-tls".to_string(),
     };

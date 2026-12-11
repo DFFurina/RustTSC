@@ -1,0 +1,100 @@
+﻿2026-12-12 00:14:49.852   Log opened. (Time zone: UTC+08:00)
+2026-12-12 00:14:49.852   Setup version: Inno Setup version 6.7.1
+2026-12-12 00:14:49.852   Original Setup EXE: D:\RustTSC\packaging\dist\RustTSC-0.1.0-x64-setup.exe
+2026-12-12 00:14:49.852   Setup command line: /SL5="$3B9082A,5269817,854528,D:\RustTSC\packaging\dist\RustTSC-0.1.0-x64-setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=D:\RustTSC\packaging\stage\install.log 
+2026-12-12 00:14:49.852   Windows version: 10.0.17763
+2026-12-12 00:14:49.852   Windows architecture: x64 (64-bit)
+2026-12-12 00:14:49.852   Machine types supported by system: x86 x64
+2026-12-12 00:14:49.852   User privileges: Administrative
+2026-12-12 00:14:49.852   Administrative install mode: Yes
+2026-12-12 00:14:49.852   Install mode root key: HKEY_LOCAL_MACHINE
+2026-12-12 00:14:49.852   64-bit install mode: Yes
+2026-12-12 00:14:49.852   RedirectionGuard status for current process: Could not enable (SetProcessMitigationPolicy failed with error code 87)
+2026-12-12 00:14:49.868   Created protected temporary directory: C:\Users\ADMINI~1\AppData\Local\Temp\2\is-P04K0D3U2T.tmp
+2026-12-12 00:14:50.337   Found 2 files to register with RestartManager.
+2026-12-12 00:14:50.337   Calling RestartManager's RmGetList.
+2026-12-12 00:14:50.353   RmGetList finished successfully.
+2026-12-12 00:14:50.353   RestartManager found no applications using one of our files.
+2026-12-12 00:14:50.369   Starting the installation process.
+2026-12-12 00:14:50.369   Creating directory: C:\Program Files\RustTSC
+2026-12-12 00:14:50.369   Directory for uninstall files: C:\Program Files\RustTSC
+2026-12-12 00:14:50.369   Creating new uninstall log: C:\Program Files\RustTSC\unins000.dat
+2026-12-12 00:14:50.416   -- File entry --
+2026-12-12 00:14:50.416   Dest filename: C:\Program Files\RustTSC\unins000.exe
+2026-12-12 00:14:50.416   Non-default bitness: 32-bit
+2026-12-12 00:14:50.416   Time stamp of our file: 2026-12-12 00:14:49.602
+2026-12-12 00:14:50.416   Installing the file.
+2026-12-12 00:14:50.432   Successfully installed the file.
+2026-12-12 00:14:50.432   -- File entry --
+2026-12-12 00:14:50.432   Dest filename: C:\Program Files\RustTSC\rusttsc.exe
+2026-12-12 00:14:50.432   Time stamp of our file: 2026-12-11 23:10:26.000
+2026-12-12 00:14:50.432   Installing the file.
+2026-12-12 00:14:50.745   Successfully installed the file.
+2026-12-12 00:14:50.745   -- File entry --
+2026-12-12 00:14:50.745   Dest filename: C:\Program Files\RustTSC\rusttsc-server.exe
+2026-12-12 00:14:50.745   Time stamp of our file: 2026-12-11 23:10:28.000
+2026-12-12 00:14:50.745   Installing the file.
+2026-12-12 00:14:51.010   Successfully installed the file.
+2026-12-12 00:14:51.010   -- File entry --
+2026-12-12 00:14:51.010   Dest filename: C:\Program Files\RustTSC\rusttsc.ico
+2026-12-12 00:14:51.026   Time stamp of our file: 2026-12-12 00:11:02.000
+2026-12-12 00:14:51.026   Installing the file.
+2026-12-12 00:14:51.026   Successfully installed the file.
+2026-12-12 00:14:51.026   -- File entry --
+2026-12-12 00:14:51.026   Dest filename: C:\Program Files\RustTSC\LICENSE
+2026-12-12 00:14:51.026   Time stamp of our file: 2026-12-11 15:27:38.000
+2026-12-12 00:14:51.026   Installing the file.
+2026-12-12 00:14:51.026   Successfully installed the file.
+2026-12-12 00:14:51.026   -- File entry --
+2026-12-12 00:14:51.026   Dest filename: C:\Program Files\RustTSC\README.md
+2026-12-12 00:14:51.026   Time stamp of our file: 2026-12-11 15:27:38.000
+2026-12-12 00:14:51.026   Installing the file.
+2026-12-12 00:14:51.026   Successfully installed the file.
+2026-12-12 00:14:51.026   -- Icon entry --
+2026-12-12 00:14:51.026   Dest filename: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\RustTSC\RustTSC.lnk
+2026-12-12 00:14:51.026   Creating directory: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\RustTSC
+2026-12-12 00:14:51.073   Creating the icon.
+2026-12-12 00:14:51.175   Successfully created the icon.
+2026-12-12 00:14:51.192   -- Icon entry --
+2026-12-12 00:14:51.192   Dest filename: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\RustTSC\RustTSC Server (foreground).lnk
+2026-12-12 00:14:51.192   Creating the icon.
+2026-12-12 00:14:51.208   Successfully created the icon.
+2026-12-12 00:14:51.223   -- Icon entry --
+2026-12-12 00:14:51.223   Dest filename: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\RustTSC\RustTSC service status.lnk
+2026-12-12 00:14:51.223   Creating the icon.
+2026-12-12 00:14:51.223   Successfully created the icon.
+2026-12-12 00:14:51.239   -- Icon entry --
+2026-12-12 00:14:51.239   Dest filename: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\RustTSC\Open the configuration directory.lnk
+2026-12-12 00:14:51.239   Creating the icon.
+2026-12-12 00:14:51.239   Successfully created the icon.
+2026-12-12 00:14:51.255   -- Icon entry --
+2026-12-12 00:14:51.255   Dest filename: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\RustTSC\Uninstall RustTSC.lnk
+2026-12-12 00:14:51.255   Creating the icon.
+2026-12-12 00:14:51.270   Successfully created the icon.
+2026-12-12 00:14:51.270   Saving uninstall information.
+2026-12-12 00:14:51.270   Creating new uninstall key: HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Uninstall\{B7E1D4C2-3F5A-4C8E-9D21-6A0F7C4B8E13}_is1
+2026-12-12 00:14:51.270   Writing uninstall key values.
+2026-12-12 00:14:51.270   Detected previous non administrative install? No
+2026-12-12 00:14:51.270   Detected previous administrative 32-bit install? No
+2026-12-12 00:14:51.286   Installation process succeeded.
+2026-12-12 00:14:51.286   -- Run entry --
+2026-12-12 00:14:51.286   Run as: Current user
+2026-12-12 00:14:51.286   Type: Exec
+2026-12-12 00:14:51.286   Filename: C:\Program Files\RustTSC\rusttsc-server.exe
+2026-12-12 00:14:51.286   Parameters: --init-config
+2026-12-12 00:14:51.464   Process exit code: 0
+2026-12-12 00:14:51.464   -- Run entry --
+2026-12-12 00:14:51.464   Run as: Current user
+2026-12-12 00:14:51.464   Type: Exec
+2026-12-12 00:14:51.464   Filename: C:\Program Files\RustTSC\rusttsc-server.exe
+2026-12-12 00:14:51.464   Parameters: install
+2026-12-12 00:14:51.604   Process exit code: 0
+2026-12-12 00:14:51.604   -- Run entry --
+2026-12-12 00:14:51.604   Run as: Current user
+2026-12-12 00:14:51.604   Type: Exec
+2026-12-12 00:14:51.604   Filename: C:\Program Files\RustTSC\rusttsc-server.exe
+2026-12-12 00:14:51.604   Parameters: start
+2026-12-12 00:15:21.800   Process exit code: 1
+2026-12-12 00:15:21.813   Need to restart Windows? No
+2026-12-12 00:15:21.813   Deinitializing Setup.
+2026-12-12 00:15:21.829   Log closed.

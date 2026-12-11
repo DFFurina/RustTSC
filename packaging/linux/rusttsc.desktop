@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=RustTSC
+GenericName=Remote Desktop Client
+Comment=Cross-platform RDP remote desktop client
+Comment[zh_CN]=跨平台 RDP 远程桌面客户端
+Exec=rusttsc %u
+TryExec=rusttsc
+Icon=rusttsc
+Terminal=true
+Categories=Network;RemoteAccess;
+Keywords=RDP;Remote Desktop;RustTSC;
+Keywords[zh_CN]=远程桌面;RDP;
+MimeType=application/x-rdp;
+StartupNotify=true
+StartupWMClass=RustTSC

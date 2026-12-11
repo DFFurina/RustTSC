@@ -1,0 +1,10 @@
+#!/bin/sh
+# AppImage 的启动入口，被 appimagetool 装到 AppDir 根目录。
+# 这是什么：把 AppDir 里的库目录加进 LD_LIBRARY_PATH，再启动客户端二进制。
+# 怎么用：打包脚本自动复制，不需要手动执行。
+HERE="$(dirname "$(readlink -f "$0")")"
+
+# AppImage 挂载点只读，写盘路径统一指向用户目录。
+export LD_LIBRARY_PATH="$HERE/usr/lib:$HERE/usr/lib/x86_64-linux-gnu:$HERE/usr/lib/aarch64-linux-gnu:${LD_LIBRARY_PATH:-}"
+
+exec "$HERE/usr/bin/rusttsc" "$@"
