@@ -7,7 +7,9 @@ use windows_sys::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardSequenceNumber,
     IsClipboardFormatAvailable, OpenClipboard, SetClipboardData,
 };
-use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+use windows_sys::Win32::System::Memory::{
+    GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE,
+};
 use windows_sys::Win32::System::Ole::CF_UNICODETEXT;
 
 use crate::clip::Clipboard;
@@ -90,10 +92,20 @@ fn read_text() -> Result<Option<String>, PlatformError> {
     if p.is_null() {
         return Err(PlatformError::Refused("GlobalLock"));
     }
+    // 必须按 GlobalSize 定上界再找 NUL：CF_UNICODETEXT 名义上以 NUL 结尾，但
+    // 剪贴板里的块可能来自不合规的写入方（或被截断），没有 NUL 的话这里会一路读
+    // 到相邻堆块上——在 Windows 上表现为 STATUS_HEAP_CORRUPTION 崩溃。
+    // SAFETY: h 是有效的 HGLOBAL；GlobalSize 只查询大小。
+    let cap_u16 = unsafe { GlobalSize(h) } as usize / std::mem::size_of::<u16>();
+    if cap_u16 == 0 {
+        // SAFETY: 与 GlobalLock 配对。
+        unsafe { GlobalUnlock(h) };
+        return Ok(Some(String::new()));
+    }
     let mut n = 0usize;
-    // SAFETY: 系统保证 CF_UNICODETEXT 以 NUL 结尾。
+    // SAFETY: 最多读 cap_u16 个 u16，全部落在该全局块内。
     unsafe {
-        while *p.add(n) != 0 {
+        while n < cap_u16 && *p.add(n) != 0 {
             n += 1;
         }
     }
