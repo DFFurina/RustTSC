@@ -303,7 +303,9 @@ pub struct PresentStats {
     pub scaled_px: u64,
     /// 累计整屏清屏次数。
     pub full_clears: u64,
-    /// 是否画过远端像素（`FrameTap` 真的写进来过）。
+    /// 帧管线确实写出过像素（自检图案也算）。
+    pub painted: bool,
+    /// 画过**远端**像素（由 [`Presenter::note_remote_pixels`] 标记，只有帧源真的送来才该为真）。
     pub remote_pixels_seen: bool,
 }
 
@@ -411,7 +413,8 @@ impl Presenter {
             painted = true;
         }
         if painted {
-            self.stats.remote_pixels_seen = true;
+            // 这里只说明「画布上确实写过像素」；是不是远端像素由帧源自己上报。
+            self.stats.painted = true;
         }
         self.stats.presents += 1;
         self.stats

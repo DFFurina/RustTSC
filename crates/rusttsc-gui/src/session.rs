@@ -20,6 +20,7 @@
 //   在那之前，本文件的默认实现是 `NullTap`：**窗口不会显示远端画面**，
 //   只显示 `present::demo` 自绘的图案，日志与状态栏都会说明这一点。
 
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ironrdp_pdu::input::fast_path::FastPathInputEvent;
@@ -163,8 +164,11 @@ pub struct SessionBridge {
     join: Option<std::thread::JoinHandle<()>>,
     /// 后台线程推帧信号用的把手。
     pub signal: FrameSignal,
-    /// 连接指标（连上之前全零）。
-    metrics: NetMetrics,
+    /// 连接指标槽：后台线程连上后填进来，主线程只读。
+    ///
+    /// 用 `Mutex<Option<_>>` 而不是一次性 channel：`spawn()` 是**不阻塞**的，
+    /// 主线程绝不会为了等指标卡住（每 500ms 读一次，代价可以忽略）。
+    metrics: Arc<Mutex<Option<NetMetrics>>>,
     /// 已收到的帧数（由 [`SessionBridge::poll`] 累加）。
     frames: u64,
     /// 帧率。
@@ -172,22 +176,25 @@ pub struct SessionBridge {
 }
 
 impl SessionBridge {
-    /// 起一个后台线程跑会话。
+    /// 起一个后台线程跑会话。**不阻塞**：指标是后台填的。
     pub fn spawn(cfg: SessionConfig, signal: FrameSignal) -> Self {
         let (ctrl_tx, ctrl_rx) = mpsc::channel(CTRL_QUEUE);
         let (ui_tx, ui_rx) = std::sync::mpsc::channel();
-        let (met_tx, met_rx) = std::sync::mpsc::channel();
         let cancel = CancellationToken::new();
         let worker_cancel = cancel.clone();
         let worker_signal = signal.clone();
-        let join = std::thread::Builder::new()
+        let metrics = Arc::new(Mutex::new(None));
+        let worker_metrics = Arc::clone(&metrics);
+        let join = match std::thread::Builder::new()
             .name("rusttsc-session".into())
-            .spawn(move || run_worker(cfg, ctrl_rx, ui_tx, worker_cancel, worker_signal, met_tx))
-            .ok();
-        // 指标在 connect() 里才建出来；连不上时用一份零值，状态栏显示 0 而不是空白。
-        let metrics = met_rx
-            .recv_timeout(Duration::from_millis(15_000))
-            .unwrap_or_default();
+            .spawn(move || run_worker(cfg, ctrl_rx, ui_tx, worker_cancel, worker_signal, worker_metrics))
+        {
+            Ok(h) => Some(h),
+            Err(e) => {
+                tracing::error!(error = %e, "session thread did not start");
+                None
+            }
+        };
         Self {
             tx: ctrl_tx,
             rx: ui_rx,
@@ -200,9 +207,14 @@ impl SessionBridge {
         }
     }
 
-    /// 会话指标句柄（`Connected::metrics` 的那一份，克隆共享计数）。
-    pub fn metrics(&self) -> NetMetrics {
-        self.metrics.clone()
+    /// 后台线程是否真的起来了。
+    pub fn thread_running(&self) -> bool {
+        self.join.is_some()
+    }
+
+    /// 会话指标句柄（`Connected::metrics` 的那一份，克隆共享计数）。还没连上时是 `None`。
+    pub fn metrics(&self) -> Option<NetMetrics> {
+        self.metrics.lock().ok().and_then(|g| g.clone())
     }
 
     /// 非阻塞取一条 UI 消息。
@@ -255,7 +267,7 @@ fn run_worker(
     ui: std::sync::mpsc::Sender<UiMsg>,
     cancel: CancellationToken,
     signal: FrameSignal,
-    metrics_out: std::sync::mpsc::Sender<NetMetrics>,
+    metrics_slot: Arc<Mutex<Option<NetMetrics>>>,
 ) {
     let rt = match tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -266,23 +278,26 @@ fn run_worker(
         Ok(rt) => rt,
         Err(e) => {
             let _ = ui.send(UiMsg::Failed(format!("runtime: {e}")));
+            signal.notify();
             return;
         }
     };
     rt.block_on(async move {
         let t0 = Instant::now();
-        // 指标不是在 connect 之后才有的：先自建一份，连接失败也要给状态栏一个句柄。
+        // 先占一个指标槽：连接失败也要给状态栏一个句柄。
         let mut metrics = NetMetrics::new();
-        let _ = metrics_out.send(metrics.clone());
+        set_metrics(&metrics_slot, &metrics);
         let connected = match rusttsc_net::connect(cfg.to_opts()).await {
             Ok(c) => c,
             Err(e) => {
                 let _ = ui.send(UiMsg::Failed(describe(&e)));
+                // 主线程可能在 WaitUntil 睡着，必须显式唤醒它去取这条失败消息。
+                signal.notify();
                 return;
             }
         };
         metrics = connected.metrics.clone();
-        let _ = metrics_out.send(metrics.clone());
+        set_metrics(&metrics_slot, &metrics);
         tracing::info!(            server = %connected.server,
             connect_ms = t0.elapsed().as_secs_f64() * 1000.0,
             "connection established"
@@ -291,6 +306,7 @@ fn run_worker(
             connected.result.desktop_size.width,
             connected.result.desktop_size.height,
         );
+        signal.notify();
         let _ = ui.send(UiMsg::Connected {
             server: connected.server.clone(),
             tls_version: connected.tls.version.clone(),
@@ -363,7 +379,21 @@ fn run_worker(
         };
         session_cancel.cancel();
         let _ = ui.send(UiMsg::Closed(reason));
+        // 会话自己结束（服务端断开/协议错）时也要叫醒主线程。
+        notify_ui(&signal);
     });
+}
+
+/// 写指标槽；锁中毒时放弃（指标只是 HUD）。
+fn set_metrics(slot: &Arc<Mutex<Option<NetMetrics>>>, m: &NetMetrics) {
+    if let Ok(mut g) = slot.lock() {
+        *g = Some(m.clone());
+    }
+}
+
+/// 叫醒主线程；`signal.notify` 已经处理了没有 proxy 的情况。
+fn notify_ui(signal: &FrameSignal) {
+    signal.notify();
 }
 
 /// 网络错误压成一行（保留阶段与分类）。

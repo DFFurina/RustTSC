@@ -60,14 +60,12 @@ impl StartupClock {
 
     /// 窗口可见耗时（毫秒），没到就是 `None`。
     pub fn window_ms(&self) -> Option<f64> {
-        let (a, b) = (self.window_at?, self.t0?);
-        Some(b.duration_since(a).as_secs_f64() * 1000.0)
+        Some(self.window_at?.duration_since(self.t0?).as_secs_f64() * 1000.0)
     }
 
     /// 第一帧耗时（毫秒）。
     pub fn first_frame_ms(&self) -> Option<f64> {
-        let (a, b) = (self.first_frame_at?, self.t0?);
-        Some(b.duration_since(a).as_secs_f64() * 1000.0)
+        Some(self.first_frame_at?.duration_since(self.t0?).as_secs_f64() * 1000.0)
     }
 }
 
@@ -108,6 +106,8 @@ pub struct App {
     proxy: Option<EventLoopProxy<AppEvent>>,
     /// 从会话桥取到的消息暂存（避免在 `poll()` 借用期间回调自己）。
     inbox: VecDeque<UiMsg>,
+    /// 处理消息期间防止重入（`on_ui_msg` 里会调 `refresh_status`）。
+    pumping: bool,
     /// 窗口（与 `surface` 里的那个是同一个，`Arc` 共享）。
     window: Option<std::sync::Arc<Window>>,
     /// softbuffer 面。
@@ -148,13 +148,19 @@ impl App {
             demo::paint(fb.image_mut(), &text);
         }
         fb.mark_full();
+        let server_label = if args.session.host.is_empty() {
+            String::new()
+        } else {
+            args.session.label()
+        };
         Self {
-            server_label: args.session.label(),
+            server_label,
             demo_frames: if args.demo { u32::MAX } else { DEMO_FRAMES },
             args,
             clock,
             proxy: None,
             inbox: VecDeque::new(),
+            pumping: false,
             window: None,
             surface: None,
             fb,
@@ -222,6 +228,7 @@ impl App {
                 "canvas={}x{} ",
                 "desktop={}x{} ",
                 "stage={} ",
+                "painted={} ",
                 "remote_pixels={} ",
                 "session_frames={}",
             ),
@@ -234,6 +241,7 @@ impl App {
             self.desktop.0,
             self.desktop.1,
             self.stage.label(),
+            st.painted,
             st.remote_pixels_seen,
             self.conn.as_ref().map(|c| c.frames()).unwrap_or(0),
         )
@@ -247,7 +255,7 @@ impl App {
     /// 组状态读数。字节/RTT/丢帧取自 `Connected::metrics`（`NetMetrics` 是共享计数）。
     fn status_input(&self) -> StatusInput {
         let (cw, ch) = self.presenter.canvas_size();
-        let snap = self.conn.as_ref().map(|c| c.metrics().snap());
+        let snap = self.conn.as_ref().and_then(|c| c.metrics()).map(|m| m.snap());
         let (rx, tx, rtt, dropped) = match snap {
             Some(s) => (
                 s.rx_bytes,
@@ -276,6 +284,27 @@ impl App {
             dropped,
             failure: self.failure.clone(),
         }
+    }
+
+    /// 把后台线程的消息搬进窗口状态。
+    ///
+    /// 两处调用：`user_event(Wake)`（后台主动叫醒）与 `about_to_wait` 的 500ms 轮询。
+    /// 轮询这一路是必要的——「连接失败」这类消息是会话线程最后一条，之后不会再有
+    /// Wake，只靠事件驱动会把它永远留在队列里。
+    fn pump_session(&mut self, el: &ActiveEventLoop) {
+        if self.pumping {
+            return;
+        }
+        if let Some(c) = self.conn.as_mut() {
+            while let Some(msg) = c.poll() {
+                self.inbox.push_back(msg);
+            }
+        }
+        self.pumping = true;
+        while let Some(msg) = self.inbox.pop_front() {
+            self.on_ui_msg(msg, el);
+        }
+        self.pumping = false;
     }
 
     /// 记一次帧。
@@ -549,19 +578,15 @@ impl ApplicationHandler<AppEvent> for App {
     fn user_event(&mut self, el: &ActiveEventLoop, event: AppEvent) {
         match event {
             AppEvent::Wake => {
-                if let Some(c) = self.conn.as_mut() {
-                    while let Some(msg) = c.poll() {
-                        self.inbox.push_back(msg);
-                    }
-                }
-                while let Some(msg) = self.inbox.pop_front() {
-                    self.on_ui_msg(msg, el);
-                }
+                self.pump_session(el);
                 if let Some(w) = self.window.as_ref() {
                     w.request_redraw();
                 }
             }
-            AppEvent::Msg(msg) => self.on_ui_msg(*msg, el),
+            AppEvent::Msg(msg) => {
+                self.inbox.push_back(*msg);
+                self.pump_session(el);
+            }
         }
     }
 
@@ -624,6 +649,7 @@ impl ApplicationHandler<AppEvent> for App {
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        self.pump_session(el);
         if let Some(deadline) = self.self_test_deadline {
             if Instant::now() >= deadline {
                 self.finish_self_test(el);
@@ -711,6 +737,13 @@ mod tests {
         assert_eq!(c.window_ms(), Some(0.0));
         c.first_frame_at = c.t0;
         assert_eq!(c.first_frame_ms(), Some(0.0));
+        // 顺序不能反：窗口比 t0 晚 20ms、第一帧再晚 10ms。
+        c.window_at = c.t0.map(|t| t + Duration::from_millis(20));
+        c.first_frame_at = c.t0.map(|t| t + Duration::from_millis(30));
+        let w = c.window_ms().expect("window");
+        let f = c.first_frame_ms().expect("frame");
+        assert!((w - 20.0).abs() < 0.01, "window_ms={w}");
+        assert!((f - 30.0).abs() < 0.01, "first_frame_ms={f}");
     }
 
     #[test]
@@ -725,11 +758,13 @@ mod tests {
             "canvas=",
             "desktop=",
             "stage=",
+            "painted=",
             "remote_pixels=",
             "session_frames=",
         ] {
             assert!(r.contains(k), "report missing {k}: {r}");
         }
+        assert!(r.contains("remote_pixels=false"), "no tap is wired yet: {r}");
     }
 
     #[test]
@@ -797,6 +832,9 @@ mod tests {
             a
         });
         assert_eq!(frames, 200);
+        println!(
+            "steady-state allocs={allocs} over 200 frames (calibration={calib}, tolerance={tolerance})"
+        );
         assert!(
             allocs <= tolerance,
             "frame pipeline allocated {allocs} times over 200 frames (tolerance {tolerance}, calibration {calib})"

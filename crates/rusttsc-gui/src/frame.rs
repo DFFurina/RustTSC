@@ -275,7 +275,7 @@ mod tests {
         let mut f = FrameBuf::new(8, 2).unwrap();
         // 8 像素宽、行距 40（每行右边 8 字节填充）的源。
         let mut src = vec![0u8; 40 * 2];
-        let mut put = |s: &mut [u8], x: usize, y: usize, px: [u8; 4]| {
+        let put = |s: &mut [u8], x: usize, y: usize, px: [u8; 4]| {
             let ofs = y * 40 + x * 4;
             s[ofs..ofs + 4].copy_from_slice(&px);
         };
