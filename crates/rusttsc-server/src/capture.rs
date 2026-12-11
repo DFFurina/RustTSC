@@ -411,6 +411,9 @@ impl Hub {
         let mut last_slot: Option<usize> = None;
         let mut last_change = Instant::now();
         let mut idle = false;
+        // 采集连续失败计数与「占位帧已发」标记，避免每帧重复发。
+        let mut fail_streak: u32 = 0;
+        let mut placeholder_sent = false;
         loop {
             if self.subs.load(Ordering::SeqCst) == 0 {
                 break;
@@ -455,9 +458,40 @@ impl Hub {
             self.stats.grabs.fetch_add(1, Ordering::Relaxed);
             self.stats.grab_us.fetch_add(elapsed, Ordering::Relaxed);
             let outcome = match grabbed {
-                Ok(o) => o,
+                Ok(o) => {
+                    fail_streak = 0;
+                    if placeholder_sent {
+                        placeholder_sent = false;
+                        info!("capture recovered");
+                    }
+                    o
+                }
                 Err(e) => {
-                    warn!(error = %e, "capture failed");
+                    fail_streak += 1;
+                    // 连续失败后只告警一次；一直刷日志既掩盖真问题又白烧 CPU。
+                    if fail_streak == 1 {
+                        warn!(error = %e, "capture failed; will retry");
+                    } else if fail_streak % 40 == 0 {
+                        warn!(error = %e, streak = fail_streak, "capture still failing");
+                    }
+                    // 桌面抓不到时也要发一帧可辨识的占位画面，否则客户端只能空等，
+                    // 连"链路是通的"都验证不了。图案是斜条纹，肉眼一眼能认出不是真桌面。
+                    if fail_streak >= 3 && !placeholder_sent {
+                        if let Some(f) = Arc::get_mut(&mut slots[idx]) {
+                            placeholder_frame(f);
+                            last_slot = Some(idx);
+                            last_change = Instant::now();
+                            idle = false;
+                            let frame = Arc::clone(&slots[idx]);
+                            let _ = self.tx.send(frame);
+                            self.stats.published.fetch_add(1, Ordering::Relaxed);
+                            placeholder_sent = true;
+                            warn!(
+                                "desktop capture unavailable; sent one placeholder frame so the \
+                                 client can verify the pipeline, no further frames until it recovers"
+                            );
+                        }
+                    }
                     std::thread::sleep(Duration::from_millis(250));
                     continue;
                 }
@@ -530,6 +564,39 @@ impl Subscription {
 impl Drop for Subscription {
     fn drop(&mut self) {
         self.hub.subs.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// 填一帧可辨识的占位画面：深灰底 + 斜条纹。
+///
+/// 用在桌面抓不到的时候，让客户端至少能验证「解码 → 上屏」这条链路是通的。
+/// 条纹保证它不是纯色，肉眼一眼能认出这不是真桌面。
+fn placeholder_frame(f: &mut Frame) {
+    let (w, h) = (f.w as usize, f.h as usize);
+    f.dirty.clear();
+    f.dirty.push(Rect {
+        x: 0,
+        y: 0,
+        w: f.w,
+        h: f.h,
+    });
+    for y in 0..h {
+        let row = y.saturating_mul(f.stride);
+        for x in 0..w {
+            let o = row.saturating_add(x.saturating_mul(4));
+            if o + 4 > f.data.len() {
+                break;
+            }
+            let v = if ((x + y) / 24) & 1 == 0 {
+                0x2Au8
+            } else {
+                0x3Au8
+            };
+            f.data[o] = v;
+            f.data[o + 1] = v;
+            f.data[o + 2] = v;
+            f.data[o + 3] = 0xFF;
+        }
     }
 }
 

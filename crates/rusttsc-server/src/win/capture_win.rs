@@ -99,6 +99,25 @@ fn window_size(hwnd: HWND) -> Option<Size> {
     Some(Size::new(w, h))
 }
 
+/// 桌面 BitBlt：先带 CAPTUREBLT，失败再退回纯 SRCCOPY。
+///
+/// CAPTUREBLT 会把分层窗口一起抓进来，但它要求额外的桌面访问权限；在会话重连过
+/// 的桌面上实测会返回 ERROR_ACCESS_DENIED(5)。退回 SRCCOPY 后普通桌面内容仍可采集，
+/// 只是拿不到分层窗口（悬浮层/部分覆盖层）。
+fn desktop_blit(mem: HDC, src: HDC, w: i32, h: i32) -> bool {
+    // SAFETY: 两个 DC 都由调用方持有且在使用期间有效，坐标全为 0。
+    unsafe {
+        if BitBlt(mem, 0, 0, w, h, Some(src), 0, 0, SRCCOPY | CAPTUREBLT).is_ok() {
+            return true;
+        }
+        let e = windows::Win32::Foundation::GetLastError().0;
+        if e != 5 {
+            return false;
+        }
+        BitBlt(mem, 0, 0, w, h, Some(src), 0, 0, SRCCOPY).is_ok()
+    }
+}
+
 /// GDI 软件采集。
 ///
 /// 虚拟显示器/远程会话的分辨率会中途变化，所以内部缓冲按「当前屏幕尺寸」维护，
@@ -249,21 +268,22 @@ impl FrameSource for GdiSource {
                         }
                     }
                 }
-                None => BitBlt(
-                    self.mem,
-                    0,
-                    0,
-                    bw,
-                    bh,
-                    Some(self.screen),
-                    0,
-                    0,
-                    SRCCOPY | CAPTUREBLT,
-                )
-                .is_ok(),
+                None => desktop_blit(self.mem, self.screen, bw, bh),
             };
             if !blit_ok {
-                return Err(ServerError::Capture("bitblt/printwindow failed".into()));
+                // GetLastError 与画布尺寸一起报出来，否则只能看到笼统的 failed。
+                let e = windows::Win32::Foundation::GetLastError();
+                return Err(ServerError::Capture(format!(
+                    "bitblt/printwindow failed: err={} adv={}x{} buf={}x{} mem_valid={} src_valid={} window={}",
+                    e.0,
+                    self.size.w,
+                    self.size.h,
+                    self.buf_size.w,
+                    self.buf_size.h,
+                    !self.mem.is_invalid(),
+                    !self.screen.is_invalid(),
+                    self.window.is_some(),
+                )));
             }
 
             let mut bi = BITMAPINFO {

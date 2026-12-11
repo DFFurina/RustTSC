@@ -5,6 +5,7 @@ use std::process::ExitCode;
 pub mod args;
 pub mod error;
 pub mod net;
+pub mod png;
 pub mod run;
 
 /// 入口，返回进程退出码。
@@ -81,6 +82,8 @@ DIAGNOSTICS:
   /dial:<sec>             full-stack connect through rusttsc-net; runs the session
                           loop for <sec> seconds when > 0 (TLS + NLA + connection
                           sequence, the path the GUI uses)
+  /capture:<path>         write the last frame of the session loop to <path> as PNG
+                          (needs /dial:<sec> with <sec> > 0)
   /timeout:<sec>          per-stage timeout (default 10)
 
   /help, /?               show this text

@@ -113,12 +113,36 @@ impl SessionHandle {
     }
 }
 
+/// 帧捕获钩子：每次收到 GraphicsUpdate 后被调一次，能拿到当前整幅解码图像。
+///
+/// 调用发生在读循环热路径上，实现里不要做锁等待、拷贝或写文件重活。
+pub trait FrameTap {
+    /// `rect` 是本次更新的脏矩形，`image` 是累积后的整幅画布。
+    fn on_frame(&mut self, image: &DecodedImage, rect: &InclusiveRectangle);
+}
+
 /// 会话循环需要的两端。
 pub struct SessionIo {
     /// 输入接收端。
     pub input: mpsc::Receiver<Vec<FastPathInputEvent>>,
     /// 事件发送端。
     pub events: mpsc::Sender<SessionEvent>,
+    /// 帧捕获钩子，None 表示不取像素。外部构造点用 `..Default::default()` 可以省略它。
+    pub tap: Option<Box<dyn FrameTap + Send>>,
+}
+
+impl Default for SessionIo {
+    fn default() -> Self {
+        // mpsc 的两端没有 Default，这里用容量 1 占位；真正会话必须走 session_io()。
+        let (input_tx, input) = mpsc::channel(1);
+        let (events, _events_rx) = mpsc::channel(1);
+        drop(input_tx);
+        Self {
+            input,
+            events,
+            tap: None,
+        }
+    }
 }
 
 /// 建一对句柄与 IO。
@@ -139,6 +163,7 @@ pub fn session_io(
     let io = SessionIo {
         input: input_rx,
         events: events_tx,
+        tap: None,
     };
     (handle, io)
 }
@@ -194,7 +219,18 @@ where
         }
     });
 
-    let outcome = read_loop(&mut reader, stage, hub, out_rx, io, metrics, cancel, out_tx).await;
+    let outcome = read_loop(
+        &mut reader,
+        stage,
+        hub,
+        out_rx,
+        io,
+        metrics,
+        cancel,
+        out_tx,
+        cfg,
+    )
+    .await;
     writer_task.abort();
     outcome
 }
@@ -209,11 +245,13 @@ async fn read_loop<S>(
     metrics: NetMetrics,
     cancel: CancellationToken,
     out_tx: mpsc::Sender<Vec<u8>>,
+    cfg: SessionCfg,
 ) -> Result<(), NetError>
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Send + Sync + Unpin,
 {
-    let mut image = DecodedImage::new(PixelFormat::BgrA32, 1920, 1080);
+    // 画布尺寸必须跟协商结果一致，否则解码器按错误步长写会串行。
+    let mut image = DecodedImage::new(cfg.pixel_format, cfg.width, cfg.height);
 
     loop {
         tokio::select! {
@@ -233,6 +271,7 @@ where
                 let outputs = stage
                     .process(&mut image, action, &frame)
                     .map_err(|e| NetError::Protocol(format!("session: {e}")))?;
+                tap_frames(&mut io.tap, &image, &outputs);
                 if !handle_outputs(outputs, &out_tx, &io.events, &metrics).await? {
                     return Ok(());
                 }
@@ -247,10 +286,27 @@ where
                 let outputs = stage
                     .process_fastpath_input(&mut image, &events)
                     .map_err(|e| NetError::Protocol(format!("input: {e}")))?;
+                tap_frames(&mut io.tap, &image, &outputs);
                 if !handle_outputs(outputs, &out_tx, &io.events, &metrics).await? {
                     return Ok(());
                 }
             }
+        }
+    }
+}
+
+/// 把本轮输出里的脏矩形交给帧捕获钩子。
+fn tap_frames<'i>(
+    tap: &mut Option<Box<dyn FrameTap + Send>>,
+    image: &'i DecodedImage,
+    outputs: &'i [ActiveStageOutput],
+) {
+    let Some(tap) = tap.as_deref_mut() else {
+        return;
+    };
+    for output in outputs {
+        if let ActiveStageOutput::GraphicsUpdate(rect) = output {
+            tap.on_frame(image, rect);
         }
     }
 }
@@ -330,6 +386,8 @@ pub fn encode_outbound(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use super::*;
 
     #[test]
@@ -351,6 +409,29 @@ mod tests {
         };
         assert_eq!(cfg.width, 1920);
         assert_eq!(cfg.pixel_format, PixelFormat::BgrA32);
+    }
+
+    #[test]
+    fn image_canvas_follows_the_requested_portrait_size() {
+        // 竖屏请求：画布必须按 cfg 尺寸建，不能是写死的 1920x1080。
+        let cfg = SessionCfg {
+            width: 1080,
+            height: 2340,
+            pixel_format: PixelFormat::BgrA32,
+            enable_server_pointer: false,
+            pointer_software_rendering: false,
+        };
+        let image = DecodedImage::new(cfg.pixel_format, cfg.width, cfg.height);
+        assert_eq!((image.width(), image.height()), (1080, 2340));
+        assert_eq!(image.bytes_per_pixel(), 4);
+        assert_eq!(image.stride(), 1080 * 4);
+        assert_eq!(image.data().len(), 1080 * 2340 * 4);
+    }
+
+    #[test]
+    fn tap_is_off_by_default_and_defaultable() {
+        let io = SessionIo::default();
+        assert!(io.tap.is_none());
     }
 
     #[test]
@@ -433,5 +514,74 @@ mod tests {
         let err = send_out(&tx, vec![1, 2, 3]).await.unwrap_err();
         assert!(matches!(err, NetError::Disconnected(_)));
         assert!(err.retryable());
+    }
+
+    #[derive(Default)]
+    struct TapLog {
+        frames: usize,
+        rects: Vec<InclusiveRectangle>,
+        seen_size: (u16, u16),
+    }
+
+    struct CountingTap {
+        log: Arc<Mutex<TapLog>>,
+    }
+
+    impl FrameTap for CountingTap {
+        fn on_frame(&mut self, image: &DecodedImage, rect: &InclusiveRectangle) {
+            let mut log = self.log.lock().unwrap();
+            log.frames += 1;
+            log.rects.push(rect.clone());
+            log.seen_size = (image.width(), image.height());
+        }
+    }
+
+    #[test]
+    fn tap_only_fires_for_graphics_updates() {
+        let cfg = SessionCfg {
+            width: 640,
+            height: 480,
+            pixel_format: PixelFormat::BgrA32,
+            enable_server_pointer: false,
+            pointer_software_rendering: false,
+        };
+        let image = DecodedImage::new(cfg.pixel_format, cfg.width, cfg.height);
+        let rect = InclusiveRectangle {
+            left: 4,
+            top: 8,
+            right: 11,
+            bottom: 15,
+        };
+        let outputs = vec![
+            ActiveStageOutput::PointerHidden,
+            ActiveStageOutput::GraphicsUpdate(rect.clone()),
+            ActiveStageOutput::PointerDefault,
+        ];
+
+        let log = Arc::new(Mutex::new(TapLog::default()));
+        let mut tap: Option<Box<dyn FrameTap + Send>> =
+            Some(Box::new(CountingTap { log: log.clone() }));
+        tap_frames(&mut tap, &image, &outputs);
+        assert_eq!(
+            log.lock().unwrap().frames,
+            1,
+            "only GraphicsUpdate reaches the tap"
+        );
+        assert_eq!(log.lock().unwrap().rects, vec![rect]);
+        assert_eq!(log.lock().unwrap().seen_size, (640, 480));
+    }
+
+    #[test]
+    fn tap_frames_is_a_noop_without_a_tap() {
+        let image = DecodedImage::new(PixelFormat::BgrA32, 8, 8);
+        let outputs = vec![ActiveStageOutput::GraphicsUpdate(InclusiveRectangle {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        })];
+        let mut tap: Option<Box<dyn FrameTap + Send>> = None;
+        tap_frames(&mut tap, &image, &outputs);
+        assert!(tap.is_none());
     }
 }

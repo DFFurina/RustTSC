@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RustTSC 的 MSI 定义（WiX Toolset v3.14）。
+     这是什么：安装 rusttsc.exe 与 rusttsc-server.exe，注册 Windows 服务，开 TCP 3389 入站，
+               带开始菜单与桌面快捷方式，卸载时停服务、注销服务、撤防火墙规则。
+     怎么用：  candle -arch x64 -dVersion=0.1.0 -dStageDir=..\..\stage\windows-x64 rusttsc.wxs
+               light -ext WixFirewallExtension -o RustTSC-0.1.0-x64.msi rusttsc.wixobj
+               直接跑 packaging/windows/wix/build-msi.ps1 即可，它会拼好这些参数。 -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
+     xmlns:fire="http://schemas.microsoft.com/wix/FirewallExtension">
+
+  <?if $(var.Platform) = "x64" ?>
+    <?define PfDir = "ProgramFiles64Folder" ?>
+  <?else?>
+    <?define PfDir = "ProgramFilesFolder" ?>
+  <?endif?>
+
+  <Product Id="*"
+           Name="RustTSC"
+           Language="1033"
+           Version="$(var.Version)"
+           Manufacturer="DFFurina"
+           UpgradeCode="{9F2C6E41-5D7A-4B18-8C3E-2A6F5B0D91C4}">
+
+    <Package Id="*"
+             Keywords="Installer"
+             Description="RustTSC remote desktop client and server"
+             Comments="https://github.com/DFFurina/RustTSC"
+             Manufacturer="DFFurina"
+             InstallerVersion="500"
+             Compressed="yes"
+             InstallScope="perMachine"
+             Platform="$(var.Platform)"
+             Languages="1033" />
+
+    <!-- 同一 UpgradeCode 之间只允许升、不允许降，避免老版本覆盖新版本。 -->
+    <MajorUpgrade DowngradeErrorMessage="A newer version of RustTSC is already installed."
+                  AllowSameVersionUpgrades="yes" />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Property Id="ARPPRODUCTICON" Value="RustTSCIco" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/DFFurina/RustTSC" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/DFFurina/RustTSC" />
+
+    <!-- 服务名必须与 server.json 的 service.name 一致，缺省是 RustTSC。 -->
+    <Property Id="RUSTTSC_SERVICENAME" Value="RustTSC" />
+
+    <?ifdef IcoPath ?>
+    <Icon Id="RustTSCIco" SourceFile="$(var.IcoPath)" />
+    <?endif?>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="$(var.PfDir)">
+        <Directory Id="INSTALLFOLDER" Name="RustTSC">
+          <Directory Id="LogsFolder" Name="logs" />
+
+          <!-- 客户端：本体与文档。 -->
+          <Component Id="ClientExe" Guid="{3B8D5A70-1C46-4E29-9B7F-5D2E8A0C4F61}" Win64="$(var.Win64)">
+            <File Id="rusttsc.exe" Source="$(var.StageDir)\rusttsc.exe" KeyPath="yes" Vital="yes" />
+            <File Id="LICENSE.txt" Source="$(var.StageDir)\LICENSE" />
+            <?if $(var.Platform) = "x64" ?>
+            <File Id="README.md" Source="$(var.StageDir)\README.md" />
+            <?endif?>
+          </Component>
+
+          <!-- 服务端：进程本体 + 服务注册 + 防火墙例外。 -->
+          <Component Id="ServerExe" Guid="{C41A7E29-8B63-4D05-A17C-6E3490B2D8A7}" Win64="$(var.Win64)">
+            <File Id="rusttsc-server.exe" Source="$(var.StageDir)\rusttsc-server.exe" KeyPath="yes" Vital="yes" />
+            <!-- 默认手动启动；要开机自启把 Start 改成 auto，同时在 server.json 里打开 service.auto_start。 -->
+            <ServiceInstall Id="RustTSCServiceInstall"
+                            Name="RustTSC"
+                            DisplayName="RustTSC RDP Server"
+                            Description="RustTSC remote desktop server"
+                            Type="ownProcess"
+                            Start="demand"
+                            ErrorControl="normal"
+                            Account="LocalSystem"
+                            Vital="yes" />
+            <ServiceControl Id="RustTSCServiceControl"
+                            Name="RustTSC"
+                            Start="install"
+                            Stop="both"
+                            Remove="uninstall"
+                            Wait="yes" />
+            <!-- 只对 rusttsc-server.exe 本身放行；端口跟 server.json 的 port 一致。 -->
+            <fire:FirewallException Id="RustTSCFirewallTCP"
+                                    Name="RustTSC RDP (TCP 3389)"
+                                    Port="3389"
+                                    Protocol="tcp"
+                                    Scope="any"
+                                    Profile="all"
+                                    IgnoreFailure="yes" />
+          </Component>
+
+          <!-- 可选图形客户端：没编出来就整段注释掉，别让 candle 找不到文件而失败。 -->
+          <?ifdef GuiExe ?>
+          <Component Id="GuiExe" Guid="{6E05C2B8-4A97-4F31-8D6C-1B7E93F50A26}" Win64="$(var.Win64)">
+            <File Id="rusttsc-gui.exe" Source="$(var.StageDir)\rusttsc-gui.exe" KeyPath="yes" />
+          </Component>
+          <?endif?>
+        </Directory>
+      </Directory>
+
+      <!-- 开始菜单。 -->
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="AppMenuFolder" Name="RustTSC" />
+      </Directory>
+      <Directory Id="DesktopFolder" />
+
+      <Component Id="StartMenuShortcuts" Guid="{A7F31D64-2E85-4C9B-B0D7-8F4A16E3C950}" Win64="$(var.Win64)">
+        <Shortcut Id="ShortcutClient"
+                  Directory="AppMenuFolder"
+                  Name="RustTSC"
+                  Description="RustTSC RDP client"
+                  Target="[INSTALLFOLDER]rusttsc.exe"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <Shortcut Id="ShortcutServer"
+                  Directory="AppMenuFolder"
+                  Name="RustTSC Server (foreground)"
+                  Description="Run the RustTSC server in the foreground"
+                  Target="[INSTALLFOLDER]rusttsc-server.exe"
+                  Arguments="--foreground"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RemoveFolder Id="RemoveAppMenuFolder" Directory="AppMenuFolder" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\DFFurina\RustTSC" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+
+      <Component Id="DesktopShortcut" Guid="{D2B94C10-7F38-4A6E-95C1-3E80B7D24F1A}" Win64="$(var.Win64)">
+        <Shortcut Id="ShortcutDesktop"
+                  Directory="DesktopFolder"
+                  Name="RustTSC"
+                  Description="RustTSC RDP client"
+                  Target="[INSTALLFOLDER]rusttsc.exe"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\DFFurina\RustTSC" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Directory>
+
+    <Feature Id="Main" Title="RustTSC" Level="1" Absent="disallow">
+      <ComponentRef Id="ClientExe" />
+      <ComponentRef Id="ServerExe" />
+      <ComponentRef Id="StartMenuShortcuts" />
+      <?ifdef GuiExe ?>
+      <ComponentRef Id="GuiExe" />
+      <?endif?>
+      <Feature Id="DesktopIcon" Title="Desktop shortcut" Level="2" AllowAbsent="yes">
+        <ComponentRef Id="DesktopShortcut" />
+      </Feature>
+    </Feature>
+
+    <!-- 服务与防火墙由 ServiceInstall/ServiceControl/FirewallException 自动处理，不需要自定义动作。 -->
+    <InstallExecuteSequence>
+      <!-- 卸载时先停服务再删文件，ServiceControl 已经声明 Stop="both"，这里不重复。 -->
+    </InstallExecuteSequence>
+  </Product>
+</Wix>

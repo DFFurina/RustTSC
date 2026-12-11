@@ -1,6 +1,7 @@
 //! 命令行参数解析：与 mstsc 的参数风格对齐，同时接受裸 host 与 .rdp 文件。
 
 use std::fmt;
+use std::path::PathBuf;
 
 /// 编解码偏好。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -211,6 +212,8 @@ pub struct Cli {
     pub dump_cr: bool,
     /// 走完整协议栈（rusttsc-net）拨号，并在会话循环里跑这么多秒；0 表示只连接。
     pub dial: Option<u64>,
+    /// 会话结束时把最后一帧画面写成 PNG 的路径；None 表示不抓帧。
+    pub capture: Option<PathBuf>,
 }
 
 impl Default for Cli {
@@ -253,6 +256,7 @@ impl Default for Cli {
             timeout_sec: 10,
             dump_cr: false,
             dial: None,
+            capture: None,
         }
     }
 }
@@ -433,6 +437,7 @@ impl Cli {
                     });
                 }
                 "timeout" => c.timeout_sec = parse_u32("timeout", &need!("timeout"))? as u64,
+                "capture" => c.capture = Some(PathBuf::from(need!("capture"))),
                 other => return Err(ArgError::Unknown(other.to_string())),
             }
         }
@@ -689,6 +694,22 @@ mod tests {
         assert_eq!(c.timeout_sec, 30);
         assert!(c.metrics);
         assert_eq!(c.log, LogLevel::Trace);
+    }
+
+    #[test]
+    fn capture_path_is_optional_and_parsed() {
+        let c = parse(&["rusttsc", "h"]).unwrap();
+        assert!(c.capture.is_none(), "default is no capture");
+        let c = parse(&["rusttsc", "h", "/capture:D:\\RustTSC\\_cap.png"]).unwrap();
+        assert_eq!(c.capture, Some(PathBuf::from("D:\\RustTSC\\_cap.png")));
+    }
+
+    #[test]
+    fn capture_without_value_is_rejected() {
+        assert!(matches!(
+            parse(&["rusttsc", "h", "/capture"]),
+            Err(ArgError::MissingValue(_))
+        ));
     }
 
     #[test]

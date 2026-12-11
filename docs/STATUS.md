@@ -1,0 +1,138 @@
+# RustTSC 当前状态与阻塞点
+
+本文是给下一个接手的人（或下一个 agent 会话）看的现状快照。只写实测到的东西，
+推测会明确标成推测。
+
+## 已经实测跑通的部分
+
+### 协议与库层
+
+| crate | 测试数 | 备注 |
+| --- | --- | --- |
+| `rusttsc-common` | 46 | 几何、像素格式、帧池、脏区 |
+| `rusttsc-pdu` | 42 | PDU 编解码 round-trip |
+| `rusttsc-crypto` | 60 | RC4/3DES/CBC/MAC/密钥派生，纯手写无 unsafe |
+| `rusttsc-core` | 97 | 会话状态机、能力协商、带宽分级 |
+| `rusttsc-client` | 33 | 传输抽象 + 轻量探测驱动 |
+| `rusttsc-cli` | 51 | 参数解析、连接计划、`/dial` |
+| `rusttsc-net` | 101 | TLS + NLA + 网关 + 代理 + 通道 + 会话循环 |
+| `rusttsc-security` | 127 + 6 doc | vault 用 AES-256-GCM + Argon2id |
+| `rusttsc-cfg` | 149 | 104 个 `.rdp` 键、签名 12 步校验 |
+| `rusttsc-platform` | 10 | DPAPI、剪贴板、显示、电源 |
+| `rusttsc-gui` | 11 | 仅渲染底座，**没有窗口** |
+| `rusttsc-graphics` | 134 | ROP3/位图/RFX/NSC/JPEG/缩放，稳态 0 分配 |
+| `rusttsc-server` | 59 | 采集/编码/输入/会话/服务模式 |
+
+合计 920 通过。`cargo clippy --workspace --all-targets -- -D warnings` 干净。
+
+### 端到端连接（真的通了）
+
+`rusttsc 127.0.0.1:PORT /dial:5 /cert:insecure /nla:off` 打到本仓库的服务端：
+
+```
+tls         TLSv1_3 / chain=1
+connect     43.98ms
+desktop     1920x1080
+frames      34（5 秒，6.8 fps）
+bytes in    450368
+bytes out   110
+```
+
+服务端日志走完：`Connection Confirm (SSL)` → `ConnectInitial` → `ChannelConnection`
+→ `SecureSettingsExchange` → `ClientInfoPdu (compression K64)` → `Licensing`
+→ `ServerDemandActive` → `CapabilitiesWaitConfirm`，随后
+`Connected with success` 与 `RDP5 (MPPC 64K) bulk decompressor` 起来。
+
+### 服务端资源占用（无 GPU）
+
+- 空闲 CPU **0.31% 单核**（94 ms / 30 s）
+- 空闲工作集 **35.5 MB**
+- `main()` 到 listening **14 ms**
+- GPU 探测失败时打 `INFO gpu path unavailable, falling back to gdi software path` 并切 GDI
+- 整链 1080p 约 29 ms CPU/帧（瓶颈是 GDI 整帧回读，不是编码器）
+
+## 阻塞点：服务端采不到屏
+
+### 现象
+
+服务端在**无活动交互会话**时：
+
+```
+WARN capture failed error=capture error: bitblt/printwindow failed
+```
+
+来源 `crates/rusttsc-server/src/win/capture_win.rs:266`，桌面路径的 `BitBlt`
+（`capture_win.rs:252`）返回失败。
+
+### 已确认的事实
+
+- 同一台机器上，**会话是活动的**时 GDI 采集是好的：`rusttsc-server selftest all`
+  实测 `capture_frames=20`、`capture_size=1920x1080`、单帧 57.2 ms。
+- 失败只出现在会话被断开成 `Disc` 之后。用
+  `Get-WinEvent -LogName Microsoft-Windows-TerminalServices-LocalSessionManager/Operational`
+  能看到会话断开/重连记录（事件 40 / 24 / 25）。
+- DXGI Desktop Duplication 在虚拟机的 Microsoft 基本显示适配器上间歇性
+  `E_INVALIDARG`，所以服务端默认走 GDI、探测失败才回退——这条回退实测有效。
+
+### 结论
+
+这不是代码缺陷，是**运行环境限制**：会话 0 或无桌面会话的进程拿不到交互桌面的
+像素。要在这种形态下采屏，必须走会话内代理：`WTSQueryUserToken` 取到活动会话的
+用户令牌，`CreateProcessAsUserW` 在该会话里起一个采集进程，再把帧回传。
+服务端已实测这两个 API 可调用（见 `crates/rusttsc-server/GAPS.md`），但代理进程
+本身还没实现。
+
+### 复现与恢复步骤
+
+```powershell
+# 1) 确认会话状态：Disc 就是干净的坏情况
+qwinsta
+# 2) 服务端自检（会话活动时应当通过）
+D:\rusttsc-build\target\debug\rusttsc-server.exe selftest capture --frames 20
+# 3) 客户端连通性（不依赖采集）
+D:\rusttsc-build\target\debug\rusttsc.exe 127.0.0.1:PORT /dial:5 /cert:insecure /nla:off
+```
+
+会话恢复后再跑第 2 步即可看到采集正常。
+
+## 还没做的部分
+
+### 客户端
+
+- **看不到远端画面**：`SessionEvent::Graphics` 只给脏区矩形，消费者拿不到像素。
+  帧捕获钩子正在接（`SessionIo` 上的 `FrameTap`）。
+- `crates/rusttsc-net/src/session.rs` 里 `DecodedImage` 的尺寸**硬编码
+  `1920x1080`**，屏幕不是这个尺寸就错。
+- GUI 只有 `dirty/geom/pixfmt/simd` 四个渲染底座模块，**没有窗口、没有会话、没有输入**。
+- 1080p 位图解码 5.57 ms，没进 1.2 ms 预算（瓶颈在转换循环，不在分配）。
+
+### 服务端
+
+- Progressive / EGFX / H.264 未实现（`ironrdp-server` 无该路径）。
+- 音频只做 RDPSND 协商，无音源（WASAPI loopback 未接）。
+- 剪贴板只接 `CF_UNICODETEXT`。
+- NLA 校验对象是**配置账号**，不是本机 SAM/AD。
+- 服务模式代码完整但**未在真实 SCM 下 install/start**（本会话拿不到提权确认）。
+- 持续全屏变化下 1080p 折合约 87% 单核（30 fps），远未达到「< 15%」的目标。
+
+### 分发
+
+- 零打包：没有 MSI / APK / DMG / AppImage。
+- macOS、Linux、Android 从未真机运行过；只在 CI 里做交叉编译验证。
+
+### 安全 / 合规上的已知缺口
+
+- 凭据默认不落地；`/p:` 传的口令只在 NLA 期间驻留，`ConnectOpts` drop 时清零。
+- Tofu 指纹库路径默认落在用户配置目录，尚未做文件权限收紧。
+
+## 怎么继续
+
+按收益排序：
+
+1. **接完帧捕获钩子**（`frametap-verify` 在做），让客户端能把解码后的像素落成 PNG
+   ——这是「能看见东西」的最短路径。
+2. **修 `DecodedImage` 的硬编码尺寸**，用 `cfg.width/height`。
+3. **GUI 接实时会话**（`gui-live` 在做）。
+4. **服务端会话内采集代理**（`WTSQueryUserToken` + `CreateProcessAsUserW`），
+   打通无桌面会话下的采屏。
+5. **打包**（`packaging` 在做）。

@@ -10,8 +10,29 @@ repository.workspace = true
 
 [dependencies]
 rusttsc-platform = { path = "../rusttsc-platform" }
+rusttsc-common = { path = "../rusttsc-common" }
+rusttsc-net = { path = "../rusttsc-net" }
 thiserror = "2"
 tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# 窗口与软渲染：桌面走 winit + softbuffer；Android 再加 native activity 后端。
+winit = { version = "0.30", features = ["android-native-activity"] }
+softbuffer = "0.4"
+
+# 会话驱动：tokio 运行时 + 输入事件编码。
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+# 与 rusttsc-net 同一代：ironrdp-input 0.7 / ironrdp-pdu 0.9（见 docs/stack/crate-matrix.md）。
+ironrdp-input = "0.7"
+ironrdp-pdu = "0.9"
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6", features = ["native-activity"] }
+
+[dev-dependencies]
+# 只用于把本 crate 的最近邻缩放与 rusttsc-graphics 的定点实现做同源对照。
+rusttsc-graphics = { path = "../rusttsc-graphics" }
 
 [lints]
 workspace = true

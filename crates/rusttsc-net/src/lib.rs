@@ -51,7 +51,9 @@ pub use gateway::{GatewayCfg, GwAuth, GwTransport};
 pub use metrics::{MetricsSnap, NetMetrics};
 pub use proxy::ProxyCfg;
 pub use reconnect::{ArcCookie, Backoff, ExpLevel, ReconnectState};
-pub use session::{run as run_session, SessionCfg, SessionEvent, SessionHandle, SessionIo};
+pub use session::{
+    run as run_session, FrameTap, SessionCfg, SessionEvent, SessionHandle, SessionIo,
+};
 pub use tls::{CertPolicy, TlsBackend, TlsInfo, TlsOpts};
 
 #[cfg(test)]
