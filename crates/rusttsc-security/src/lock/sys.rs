@@ -218,17 +218,32 @@ mod tests {
         );
     }
 
+    /// 本机能否锁内存：容器与 CI 常用很小的 RLIMIT_MEMLOCK，mlock 会被拒。
+    ///
+    /// 这是**环境**属性，不是本层的属性。先探测出来，后面的断言才有意义：
+    /// 能锁就必须锁上，不能锁就必须老实地报 false。
+    fn locking_available() -> bool {
+        let probe = vec![0u8; page_size_runtime()];
+        lock(&probe)
+    }
+
     #[test]
     fn lock_unlock_real_region() {
         let mut buf = vec![0u8; page_size_runtime()];
-        if lock(&buf) {
-            assert!(is_locked(&buf));
-            assert!(unlock(&buf));
+        let available = locking_available();
+        let got = lock(&buf);
+        if available {
+            assert!(got, "kernel allows locking, so this lock must succeed");
+            assert!(is_locked(&buf), "a successful lock must read back as locked");
+            assert!(unlock(&buf), "unlocking a locked region must succeed");
+            assert!(!is_locked(&buf), "an unlocked region must not read as locked");
         } else {
-            // 锁不上不是本层的缺陷：容器/CI 常常把 RLIMIT_MEMLOCK 设得很小，
-            // mlock 会被拒。把真实 errno 报出来，避免以后再当谜题查。
-            let e = last_errno();
-            assert_eq!(e, 0, "mlock failed with errno {e}");
+            assert!(
+                !got,
+                "kernel refused the probe, so reporting a successful lock would be a lie \
+                 (errno {})",
+                last_errno()
+            );
         }
         buf[0] = 7;
         assert_eq!(buf[0], 7);

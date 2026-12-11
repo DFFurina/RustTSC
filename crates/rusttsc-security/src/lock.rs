@@ -376,7 +376,12 @@ mod tests {
             false => {
                 // 降级路径只能断言「没锁成功」，不能断言 is_locked 为 false：
                 // 非 Linux 目标没有等价的查询接口，实现是保守值。
-                assert_eq!(b.failures(), 1);
+                // 另外计数必须比 0 大而不是恰好等于 1——这台机器之前可能已经有
+                // 别的锁调用（探测或别的测试）记过一次失败。
+                assert!(
+                    b.failures() > 0,
+                    "a refused lock must be counted as a failure"
+                );
             }
         }
         buf[0] = 1;
