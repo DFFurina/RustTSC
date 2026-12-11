@@ -1,0 +1,145 @@
+﻿
+
+Table of contents 
+
+Exit editor mode
+
+Ask Learn
+
+Ask Learn
+
+Reading mode
+
+Table of contents
+
+Read in English
+
+Add
+
+Add to Plans
+
+Edit
+
+Copy Markdown
+
+Print
+
+Note
+
+Access to this page requires authorization. You can try signing in or changing directories.
+
+Access to this page requires authorization. You can try changing directories.
+
+2.2.1.5 Client MCS Erect Domain Request PDU
+
+Feedback
+
+Summarize this article for me
+
+The MCS Erect Domain Request PDU is an RDP Connection
+Sequence PDU sent from client to server during the Channel Connection phase of
+the RDP Connection Sequence (see section 1.3.1.1 for an
+overview of the RDP Connection Sequence phases). It is sent after receiving the
+MCS
+Connect Response PDU (section 2.2.1.4).
+
+0
+ | 
+ 1
+ | 
+ 2
+ | 
+ 3
+ | 
+ 4
+ | 
+ 5
+ | 
+ 6
+ | 
+ 7
+ | 
+ 8
+ | 
+ 9
+ | 
+ 10
+ | 
+ 1
+ | 
+ 2
+ | 
+ 3
+ | 
+ 4
+ | 
+ 5
+ | 
+ 6
+ | 
+ 7
+ | 
+ 8
+ | 
+ 9
+ | 
+ 20
+ | 
+ 1
+ | 
+ 2
+ | 
+ 3
+ | 
+ 4
+ | 
+ 5
+ | 
+ 6
+ | 
+ 7
+ | 
+ 8
+ | 
+ 9
+ | 
+ 30
+ | 
+ 1
+ | 
+
+tpktHeader
+
+ | 
+
+x224Data
+
+ | 
+ 
+ mcsEDrq
+
+ | 
+
+...
+
+ | 
+
+tpktHeader (4 bytes): A TPKT Header, as
+specified in [T123] section
+8.
+
+x224Data (3 bytes): An X.224 Class 0 Data
+TPDU, as specified in [X224] section
+13.7.
+
+mcsEDrq (5 bytes): PER-encoded MCS Domain PDU
+which encapsulates an MCS Erect Domain Request structure, as specified in [T125]
+section 11.8 (the ASN.1 structure
+definitions are given in [T125] section 7, parts 3 and 10).
+
+Additional resources
+
+Last updated on 
+ 2025-04-07
+
+

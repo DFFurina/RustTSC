@@ -1,0 +1,12 @@
+{
+ "file": "samples\\mstsc.exe",
+ "size": 1523712,
+ "ascii": 18026,
+ "utf16": 54125,
+ "ascii_uniq": 5045,
+ "utf16_uniq": 49787,
+ "resource_items": 6,
+ "stringtable": 0,
+ "dialog_texts": 0,
+ "menu_texts": 0
+}

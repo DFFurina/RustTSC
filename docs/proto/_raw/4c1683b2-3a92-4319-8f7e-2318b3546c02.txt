@@ -1,0 +1,158 @@
+﻿
+
+Table of contents 
+
+Exit editor mode
+
+Ask Learn
+
+Ask Learn
+
+Reading mode
+
+Table of contents
+
+Read in English
+
+Add
+
+Add to Plans
+
+Edit
+
+Copy Markdown
+
+Print
+
+Note
+
+Access to this page requires authorization. You can try signing in or changing directories.
+
+Access to this page requires authorization. You can try changing directories.
+
+2.2.9.1.1.5.1 Play Sound PDU Data (TS_PLAY_SOUND_PDU_DATA)
+
+Feedback
+
+Summarize this article for me
+
+The TS_PLAY_SOUND_PDU_DATA structure contains the contents
+of the Play Sound PDU,
+which is a Share Data
+Header (section 2.2.8.1.1.1.2) and two fields.
+
+0
+ | 
+ 1
+ | 
+ 2
+ | 
+ 3
+ | 
+ 4
+ | 
+ 5
+ | 
+ 6
+ | 
+ 7
+ | 
+ 8
+ | 
+ 9
+ | 
+ 10
+ | 
+ 1
+ | 
+ 2
+ | 
+ 3
+ | 
+ 4
+ | 
+ 5
+ | 
+ 6
+ | 
+ 7
+ | 
+ 8
+ | 
+ 9
+ | 
+ 20
+ | 
+ 1
+ | 
+ 2
+ | 
+ 3
+ | 
+ 4
+ | 
+ 5
+ | 
+ 6
+ | 
+ 7
+ | 
+ 8
+ | 
+ 9
+ | 
+ 30
+ | 
+ 1
+ | 
+
+shareDataHeader (18 bytes)
+
+ | 
+
+...
+
+ | 
+
+...
+
+ | 
+
+...
+
+ | 
+ 
+ duration
+
+ | 
+
+...
+
+ | 
+ 
+ frequency
+
+ | 
+
+...
+
+ | 
+
+shareDataHeader (18 bytes): Share Data Header
+containing information about the packet. The type subfield of the pduType
+field of the Share Control Header (section
+2.2.8.1.1.1.1) MUST be set to PDUTYPE_DATAPDU (7). The pduType2
+field of the Share Data Header MUST be set to PDUTYPE2_PLAY_SOUND (34).
+
+duration (4 bytes): A 32-bit, unsigned
+integer. Duration of the beep the client MUST play.
+
+frequency (4 bytes): A 32-bit, unsigned
+integer. Frequency of the beep the client MUST play.
+
+Additional resources
+
+Last updated on 
+ 2022-04-27
+
+

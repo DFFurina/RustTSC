@@ -1,0 +1,17 @@
+[package]
+name = "rusttsc-security"
+description = "Security hardening: credential vault, zeroization, policy"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+thiserror = "2"
+zeroize = "1"
+subtle = "2"
+
+[lints]
+workspace = true

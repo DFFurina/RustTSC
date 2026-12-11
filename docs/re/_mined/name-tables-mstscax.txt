@@ -1,0 +1,36 @@
+# 名字表提取: mstscax.dll (8013824 bytes)
+
+## UTF-16 表 (0 个连续段，共 0 项)
+
+## ASCII 表 (4 个连续段，共 27 项)
+--- 段 @0x7122B8..0x7122F4 (5 项) ---
+0x007122B8	InputLumaY
+0x007122C3	InputLumaUV
+0x007122CF	InputChromaY
+0x007122DC	InputChromaUV
+0x007122EA	InputRGBA
+--- 段 @0x712F28..0x712F69 (5 项) ---
+0x00712F28	InputLumaY
+0x00712F33	InputLumaUV
+0x00712F3F	InputChromaY
+0x00712F4C	InputChromaUV
+0x00712F5A	psDimConstants
+--- 段 @0x713AD8..0x713B23 (6 项) ---
+0x00713AD8	InputLumaY
+0x00713AE3	InputLumaUV
+0x00713AEF	InputChromaY
+0x00713AFC	InputChromaUV
+0x00713B0A	InputRGBA
+0x00713B14	psDimConstants
+--- 段 @0x742F74..0x743036 (11 项) ---
+0x00742F74	dll
+0x00742F78	DllCanUnloadNow
+0x00742F88	DllCancelAuthentication
+0x00742FA0	DllGetClaimsToken
+0x00742FB2	DllGetClassObject
+0x00742FC4	DllGetTscCtlVer
+0x00742FD4	DllLogoffClaimsToken
+0x00742FE9	DllRegisterServer
+0x00742FFB	DllSetAuthProperties
+0x00743010	DllSetClaimsToken
+0x00743022	DllUnregisterServer

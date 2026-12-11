@@ -1,0 +1,1693 @@
+{
+ "path": "samples\\mstsc.exe.mui",
+ "size": 35840,
+ "machine": 332,
+ "nsections": 2,
+ "timestamp": 0,
+ "pe32plus": false,
+ "entry": 0,
+ "image_base": 268435456,
+ "subsystem": 2,
+ "sections": [
+  {
+   "idx": 0,
+   "name": ".rdata",
+   "vsize": 176,
+   "va": 4096,
+   "rawsize": 512,
+   "rawptr": 512,
+   "reloc": 0,
+   "nreloc": 0,
+   "characteristics": 1073741888,
+   "raw_end": 1024
+  },
+  {
+   "idx": 1,
+   "name": ".rsrc",
+   "vsize": 36864,
+   "va": 8192,
+   "rawsize": 34816,
+   "rawptr": 1024,
+   "reloc": 0,
+   "nreloc": 0,
+   "characteristics": 1073741888,
+   "raw_end": 35840
+  }
+ ],
+ "imports": [],
+ "delay_imports": [],
+ "exports": {
+  "present": false
+ },
+ "resources": {
+  "present": true,
+  "base_rva": 8192,
+  "size": 34404,
+  "count": 83,
+  "tree": [
+   {
+    "path": [
+     [
+      "MUI",
+      true
+     ],
+     [
+      1,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 200,
+    "rva": 12344,
+    "offset": 5176
+   },
+   {
+    "path": [
+     [
+      4,
+      false
+     ],
+     [
+      20016,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 140,
+    "rva": 12544,
+    "offset": 5376
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      401,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 436,
+    "rva": 12684,
+    "offset": 5516
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      410,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 328,
+    "rva": 13120,
+    "offset": 5952
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      414,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 312,
+    "rva": 13448,
+    "offset": 6280
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      417,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 612,
+    "rva": 13760,
+    "offset": 6592
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      418,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 628,
+    "rva": 14372,
+    "offset": 7204
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      419,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 280,
+    "rva": 15000,
+    "offset": 7832
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      422,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 288,
+    "rva": 15280,
+    "offset": 8112
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      13020,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 662,
+    "rva": 15568,
+    "offset": 8400
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      13021,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 752,
+    "rva": 16232,
+    "offset": 9064
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      13022,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 802,
+    "rva": 16984,
+    "offset": 9816
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      13024,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 1036,
+    "rva": 17788,
+    "offset": 10620
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      13028,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 228,
+    "rva": 18824,
+    "offset": 11656
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      13029,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 384,
+    "rva": 19052,
+    "offset": 11884
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      13030,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 432,
+    "rva": 19436,
+    "offset": 12268
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      13032,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 388,
+    "rva": 19868,
+    "offset": 12700
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      13033,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 302,
+    "rva": 20256,
+    "offset": 13088
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      13034,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 592,
+    "rva": 20560,
+    "offset": 13392
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      13234,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 172,
+    "rva": 21152,
+    "offset": 13984
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      14023,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 172,
+    "rva": 21324,
+    "offset": 14156
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      14029,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 276,
+    "rva": 21496,
+    "offset": 14328
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      14030,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 228,
+    "rva": 21772,
+    "offset": 14604
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      15000,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 924,
+    "rva": 22000,
+    "offset": 14832
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      15001,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 496,
+    "rva": 22924,
+    "offset": 15756
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      15002,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 302,
+    "rva": 23420,
+    "offset": 16252
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      15003,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 244,
+    "rva": 23724,
+    "offset": 16556
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      15004,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 244,
+    "rva": 23968,
+    "offset": 16800
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      15021,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 544,
+    "rva": 24212,
+    "offset": 17044
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      15032,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 232,
+    "rva": 24756,
+    "offset": 17588
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      20019,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 578,
+    "rva": 24988,
+    "offset": 17820
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      20050,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 654,
+    "rva": 25568,
+    "offset": 18400
+   },
+   {
+    "path": [
+     [
+      5,
+      false
+     ],
+     [
+      20090,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 522,
+    "rva": 26224,
+    "offset": 19056
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      54,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 224,
+    "rva": 26748,
+    "offset": 19580
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      55,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 224,
+    "rva": 26972,
+    "offset": 19804
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      57,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 158,
+    "rva": 27196,
+    "offset": 20028
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      63,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 126,
+    "rva": 27356,
+    "offset": 20188
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      64,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 98,
+    "rva": 27484,
+    "offset": 20316
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      65,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 798,
+    "rva": 27584,
+    "offset": 20416
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      66,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 230,
+    "rva": 28384,
+    "offset": 21216
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      67,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 68,
+    "rva": 28616,
+    "offset": 21448
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      68,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 220,
+    "rva": 28684,
+    "offset": 21516
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      69,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 204,
+    "rva": 28904,
+    "offset": 21736
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      76,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 220,
+    "rva": 29108,
+    "offset": 21940
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      77,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 440,
+    "rva": 29328,
+    "offset": 22160
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      78,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 122,
+    "rva": 29768,
+    "offset": 22600
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      94,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 48,
+    "rva": 29892,
+    "offset": 22724
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      126,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 846,
+    "rva": 29940,
+    "offset": 22772
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      188,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 260,
+    "rva": 30788,
+    "offset": 23620
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      189,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 64,
+    "rva": 31048,
+    "offset": 23880
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      190,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 224,
+    "rva": 31112,
+    "offset": 23944
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      191,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 172,
+    "rva": 31336,
+    "offset": 24168
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      251,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 210,
+    "rva": 31508,
+    "offset": 24340
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      265,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 44,
+    "rva": 31720,
+    "offset": 24552
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      313,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 36,
+    "rva": 31764,
+    "offset": 24596
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      314,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 44,
+    "rva": 31800,
+    "offset": 24632
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      832,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 286,
+    "rva": 31844,
+    "offset": 24676
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      833,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 210,
+    "rva": 32132,
+    "offset": 24964
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      834,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 54,
+    "rva": 32344,
+    "offset": 25176
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      835,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 424,
+    "rva": 32400,
+    "offset": 25232
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      836,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 124,
+    "rva": 32824,
+    "offset": 25656
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      837,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 564,
+    "rva": 32948,
+    "offset": 25780
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      838,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 562,
+    "rva": 33512,
+    "offset": 26344
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      839,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 260,
+    "rva": 34076,
+    "offset": 26908
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      841,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 126,
+    "rva": 34336,
+    "offset": 27168
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      842,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 110,
+    "rva": 34464,
+    "offset": 27296
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      844,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 168,
+    "rva": 34576,
+    "offset": 27408
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      845,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 414,
+    "rva": 34744,
+    "offset": 27576
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      876,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 972,
+    "rva": 35160,
+    "offset": 27992
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      877,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 2680,
+    "rva": 36132,
+    "offset": 28964
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      878,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 48,
+    "rva": 38812,
+    "offset": 31644
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      939,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 776,
+    "rva": 38860,
+    "offset": 31692
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      940,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 332,
+    "rva": 39636,
+    "offset": 32468
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      1188,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 272,
+    "rva": 39968,
+    "offset": 32800
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      1251,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 278,
+    "rva": 40240,
+    "offset": 33072
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      1252,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 360,
+    "rva": 40520,
+    "offset": 33352
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      1253,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 536,
+    "rva": 40880,
+    "offset": 33712
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      1255,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 126,
+    "rva": 41416,
+    "offset": 34248
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      1256,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 60,
+    "rva": 41544,
+    "offset": 34376
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      3751,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 38,
+    "rva": 41604,
+    "offset": 34436
+   },
+   {
+    "path": [
+     [
+      6,
+      false
+     ],
+     [
+      3752,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 36,
+    "rva": 41644,
+    "offset": 34476
+   },
+   {
+    "path": [
+     [
+      9,
+      false
+     ],
+     [
+      3014,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 40,
+    "rva": 41680,
+    "offset": 34512
+   },
+   {
+    "path": [
+     [
+      16,
+      false
+     ],
+     [
+      1,
+      false
+     ],
+     [
+      2052,
+      false
+     ]
+    ],
+    "size": 876,
+    "rva": 41720,
+    "offset": 34552
+   }
+  ]
+ },
+ "ddirs": [
+  [
+   0,
+   0
+  ],
+  [
+   0,
+   0
+  ],
+  [
+   8192,
+   34404
+  ],
+  [
+   0,
+   0
+  ],
+  [
+   0,
+   0
+  ],
+  [
+   0,
+   0
+  ],
+  [
+   4096,
+   56
+  ],
+  [
+   0,
+   0
+  ],
+  [
+   0,
+   0
+  ],
+  [
+   0,
+   0
+  ],
+  [
+   0,
+   0
+  ],
+  [
+   0,
+   0
+  ],
+  [
+   0,
+   0
+  ],
+  [
+   0,
+   0
+  ],
+  [
+   0,
+   0
+  ],
+  [
+   0,
+   0
+  ]
+ ]
+}

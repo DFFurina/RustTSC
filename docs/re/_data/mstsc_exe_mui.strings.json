@@ -1,0 +1,12 @@
+{
+ "file": "samples\\mstsc.exe.mui",
+ "size": 35840,
+ "ascii": 363,
+ "utf16": 698,
+ "ascii_uniq": 211,
+ "utf16_uniq": 582,
+ "resource_items": 83,
+ "stringtable": 310,
+ "dialog_texts": 122,
+ "menu_texts": 2
+}

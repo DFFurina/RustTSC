@@ -1,0 +1,93 @@
+This protocol uses TCP/IP as its transport mechanism.
+2.2 Message Syntax
+The following sections contain the Remote Desktop Protocol: Session Selection Extension message
+syntax.
+2.2.1 Server RDP Preconnection PDU
+The following sections contain Remote Desktop Protocol: Session Selection Extension message syntax
+for RDP_PRECONNECTION_PDU_V1 and RDP_PRECONNECTION_PDU_V2. Section 1.7 describes when
+each version is used.
+2.2.1.1 Version 1 (RDP_PRECONNECTION_PDU_V1)
+The RDP_PRECONNECTION_PDU_V1 is used by the client to let the listening process know which RDP
+source the connection is intended for.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+cbSize
+Flags
+Version
+Id
+cbSize (4 bytes): An unsigned 32-bit integer. This field identifies the total size, in bytes, of the
+RDP_PRECONNECTION_PDU_V1, or for a version 2 packet, the size of an
+RDP_PRECONNECTION_PDU_V2 packet.
+Flags (4 bytes): An unsigned 32-bit integer. MUST be set to zero when sending and ignored on
+receipt.
+Version (4 bytes): An unsigned 32-bit integer. This field is one of the values in the table that is
+based on the version of the PDU that is sent. The field is intended for future extensibility. The field
+SHOULD be initialized by the client and SHOULD be ignored by the server, as specified in sections
+3.1.5.1 and 3.2.5.1.
+Value Meaning
+RDP_PRECONNECTION_PDU_V1
+0x00000001
+A version 1 connection PDU.
+RDP_PRECONNECTION_PDU_V2
+0x00000002
+A version 2 connection PDU.
+Id (4 bytes): An unsigned 32-bit integer. The Id field is used to uniquely identify the RDP source.
+Although the Id can be as simple as a process ID, it is often client-specific or server-specific and
+can be obfuscated.
+2.2.1.2 Version 2 (RDP_PRECONNECTION_PDU_V2)
+The RDP_PRECONNECTION_PDU_V2 extends the RDP_PRECONNECTION_PDU_V1 packet by adding a
+variable-size Unicode character string. The receiver of this PDU can use this string and the Id field of
+the RDP_PRECONNECTION_PDU_V1 packet to determine the RDP source. This string is opaque to the
+protocol.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+version1PDU (16 bytes)
+...
+...
+cchPCB wszPCB (variable)
+...
+version1PDU (16 bytes): The RDP_PRECONNECTION_PDU_V1 header, as specified in section
+2.2.1.1.
+cchPCB (2 bytes): An unsigned 16-bit integer. The number of Unicode characters in the wszPCB
+field.
+wszPCB (variable): A variable-length array of Unicode characters.
+3 Protocol Details
+3.1 Client Details
+This section contains client details including abstract data model, timers, initialization, higher-layer
+triggered events, and message processing events and sequencing rules.
+3.1.1 Abstract Data Model
+None.
+3.1.2 Timers
+This protocol has a 10-second timer. It starts at the successful creation of the TCP connection between
+the client and server. The full length of the RDP_PRECONNECTION_PDU_V1 or
+RDP_PRECONNECTION_PDU_V2 MUST be sent by the client and received by the server within this
+window.
+3.1.3 Initialization
+The client MUST connect by using the IP address and port on which the server is known to be
+listening.
+3.1.4 Higher-Layer Triggered Events
+None.
+3.1.5 Processing Events and Sequencing Rules
+The client MUST send either the RDP_PRECONNECTION_PDU_V1 or RDP_PRECONNECTION_PDU_V2 to
+the server before sending any of the PDUs described in the [MS-RDPBCGR] specification.
+3.1.5.1 Sending the RDP_PRECONNECTION_PDU_V1
+The client MUST initialize the cbSize field with the total size, in bytes, of the PDU. The size of
+RDP_PRECONNECTION_PDU_V1 is always 16 bytes.
+The client MUST initialize the version field with the RDP_PRECONNECTION_PDU_V1 value.
+The Id field SHOULD<1> be set to the RDP source ID for which the connection is intended. The
+value of this field can be determined by the client, either by convention or by communicating with the
+server.
+3.1.5.2 Sending the RDP_PRECONNECTION_PDU_V2
+The size that is sent in the cbSize field of the RDP_PRECONNECTION_PDU_V2 packet is calculated by
+adding the size of the RDP_PRECONNECTION_PDU_V1 header, cchPCB field, and wszPCB field. The
+size, in bytes, of the wszPCB field is calculated as the number of characters specified in the cchPCB

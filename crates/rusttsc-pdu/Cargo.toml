@@ -1,0 +1,17 @@
+[package]
+name = "rusttsc-pdu"
+description = "RDP protocol data unit encoding/decoding (no IO)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+thiserror = "2"
+bitflags = "2"
+byteorder = "1"
+
+[lints]
+workspace = true

@@ -1,0 +1,49 @@
+[package]
+name = "rusttsc-crypto"
+description = "RDP 密码学：RC4、3DES、MAC、密钥派生、证书校验。"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = []
+# rustls 传输适配（Enhanced RDP Security / TLS）
+tls-rustls = ["dep:rustls", "dep:rustls-pemfile", "dep:webpki-roots"]
+# native-tls 传输适配（走系统证书库与平台 TLS）
+tls-native = ["dep:native-tls"]
+
+[dependencies]
+thiserror = "2"
+zeroize = { version = "1", features = ["derive"] }
+subtle = "2"
+sha1 = "0.10"
+sha2 = "0.10"
+hmac = "0.12"
+md-5 = "0.10"
+md4 = "0.10"
+rc4 = "0.1"
+des = "0.8"
+cbc = "0.1"
+cipher = { package = "cipher", version = "0.4" }
+rand = "0.8"
+tracing = "0.1"
+byteorder = "1"
+x509-parser = { version = "0.16", features = ["verify"] }
+der = "0.7"
+const-oid = "0.9"
+spki = "0.7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ring = "0.17"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+rustls-pemfile = { version = "2", optional = true }
+webpki-roots = { version = "0.26", optional = true }
+native-tls = { version = "0.2", optional = true }
+
+[dev-dependencies]
+
+[lints.rust]
+unsafe_code = "deny"

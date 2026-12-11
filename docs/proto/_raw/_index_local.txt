@@ -1,0 +1,126 @@
+﻿ms-rdpbcgr.txt	[MS-RDPBCGR]: Remote Desktop Protocol: Basic Connectivity and Graphics Remoting
+ms-rdpea.txt	[MS-RDPEA]: Remote Desktop Protocol: Audio Output Virtual Channel Extension
+ms-rdpeclip.txt	[MS-RDPECLIP]: Remote Desktop Protocol: Clipboard Virtual Channel Extension
+ms-rdpedisp.txt	[MS-RDPEDISP]: Remote Desktop Protocol: Display Update Virtual Channel Extension
+ms-rdpedyc.txt	[MS-RDPEDYC]: Remote Desktop Protocol: Dynamic Channel Virtual Channel Extension
+ms-rdpefs.txt	[MS-RDPEFS]: Remote Desktop Protocol: File System Virtual Channel Extension
+ms-rdpegdi.txt	[MS-RDPEGDI]: Remote Desktop Protocol: Graphics Device Interface (GDI) Acceleration Extensions
+da5c75f9-cd99-450c-98c4-014a496942b0.txt	[MS-RDPEGFX]: Remote Desktop Protocol: Graphics Pipeline Extension
+ms-rdpegfx.txt	[MS-RDPEGFX]: Remote Desktop Protocol: Graphics Pipeline Extension
+ms-rdpei.txt	[MS-RDPEI]: Remote Desktop Protocol: Input Virtual Channel Extension
+ms-rdpele.txt	[MS-RDPELE]: Remote Desktop Protocol: Licensing Extension
+ms-rdpemc.txt	[MS-RDPEMC]: Remote Desktop Protocol: Multiparty Virtual Channel Extension
+ms-rdpemt.txt	[MS-RDPEMT]: Remote Desktop Protocol: Multitransport Extension
+ms-rdpepc.txt	[MS-RDPEPC]: Remote Desktop Protocol: Print Virtual Channel Extension
+ms-rdpepnp.txt	[MS-RDPEPNP]: Remote Desktop Protocol: Plug and Play Devices Virtual Channel Extension
+ms-rdperp.txt	[MS-RDPERP]: Remote Desktop Protocol: Remote Programs Virtual Channel Extension
+ms-rdpeudp.txt	[MS-RDPEUDP]: Remote Desktop Protocol: UDP Transport Extension
+ms-rdpnsc.txt	[MS-RDPNSC]: Remote Desktop Protocol: NSCodec Extension
+ms-rdprfx.txt	[MS-RDPRFX]: Remote Desktop Protocol: RemoteFX Codec Extension
+ms-rdsod.txt	[MS-RDSOD]: Remote Desktop Services Protocols Overview
+343e4888-4c48-4054-b0e3-4e0762d1993c.txt	1.3.3 Static Virtual Channels
+18a27ef9-6f9a-4501-b000-94b1fe3c2c10.txt	2.2.1.1 Client X.224 Connection Request PDU
+9cde84cd-5055-475a-ac8b-704db419b66f.txt	2.2.1.10 Client Security Exchange PDU
+772d618e-b7d6-4cd0-b735-fa08af558f9d.txt	2.2.1.11 Client Info PDU
+53e829df-29eb-44d4-8c70-e09f5a519be6.txt	2.2.1.11.1 Client Info PDU Data (CLIENT_INFO_PDU)
+732394f5-e2b5-4ac5-8a0a-35345386b0d1.txt	2.2.1.11.1.1 Info Packet (TS_INFO_PACKET)
+05ada9e4-a468-494b-8694-eb806a0ecc89.txt	2.2.1.11.1.1.1 Extended Info Packet (TS_EXTENDED_INFO_PACKET)
+8be0074f-2a5f-4809-9e9f-76826792489c.txt	2.2.1.13 Mandatory Capability Exchange
+a07abad1-38bb-4a1a-96c9-253e3d5440df.txt	2.2.1.13.1 Server Demand Active PDU
+d705c3b6-a392-4b32-9610-391f6af62323.txt	2.2.1.13.1.1.1 Capability Set (TS_CAPS_SET)
+4c3c2710-0bf0-4c54-8e69-aff40ffcde66.txt	2.2.1.13.2 Client Confirm Active PDU
+e0027486-f99a-4f0f-991c-eda3963521c2.txt	2.2.1.14 Client Synchronize PDU
+9d1e1e21-d8b4-4bfd-9caf-4b72ee91a713.txt	2.2.1.15 Client Control PDU - Cooperate
+4f94e123-970b-4242-8cf6-39820d8e3d35.txt	2.2.1.16 Client Control PDU - Request Control
+5186005a-36f5-4f5d-8c06-968f28e2d992.txt	2.2.1.19 Server Synchronize PDU
+13757f8f-66db-4273-9d2c-385c33b1e483.txt	2.2.1.2 Server X.224 Connection Confirm PDU
+1b3920e7-0116-4345-bc45-f2c4ad012761.txt	2.2.1.2.2 RDP Negotiation Failure (RDP_NEG_FAILURE)
+43296a04-6324-4cbf-93d1-8e056e969082.txt	2.2.1.20 Server Control PDU - Cooperate
+ff7bae0e-cd13-4776-83b2-ef1f45e1fc41.txt	2.2.1.21 Server Control PDU - Granted Control
+dfaf8842-c20c-4626-bd3b-8b7d0463bc0f.txt	2.2.1.3.10 Client Monitor Extended Data (TS_UD_CS_MONITOR_EX)
+a9b9dc4a-6ae4-4b04-a6f5-87e5ed6fd7e7.txt	2.2.1.3.4.1 Channel Definition Structure (CHANNEL_DEF)
+d68c629f-36a1-4a40-afd0-8b3e56d29aac.txt	2.2.1.3.5 Client Cluster Data (TS_UD_CS_CLUSTER)
+a8029f8e-01e1-4f19-af67-bcad5bdef624.txt	2.2.1.3.6 Client Monitor Data (TS_UD_CS_MONITOR)
+f50e791c-de03-4b25-b17e-e914c9020bc3.txt	2.2.1.3.7 Client Message Channel Data (TS_UD_CS_MCS_MSGCHANNEL)
+3801236b-b5ba-4b6e-bf0d-afbde1fe391c.txt	2.2.1.3.8 Client Multitransport Channel Data (TS_UD_CS_MULTITRANSPORT)
+379a020e-9925-4b4f-98f3-7d634e10b411.txt	2.2.1.4.2 Server Core Data (TS_UD_SC_CORE)
+89fa11de-5275-4106-9cf1-e5aa7709436c.txt	2.2.1.4.4 Server Network Data (TS_UD_SC_NET)
+9269d58a-3d85-48a2-942a-bb0bbe5a55aa.txt	2.2.1.4.5 Server Message Channel Data (TS_UD_SC_MCS_MSGCHANNEL)
+bf7201d4-9ed9-4dfe-9f6f-f2d68a7367ed.txt	2.2.1.4.6 Server Multitransport Channel Data (TS_UD_SC_MULTITRANSPORT)
+04c60697-0d9a-4afd-a0cd-2cc133151a9c.txt	2.2.1.5 Client MCS Erect Domain Request PDU
+f5d6a541-9b36-4100-b78f-18710f39f247.txt	2.2.1.6 Client MCS Attach User Request PDU
+3b3d850b-99b1-4a9a-852b-1eb2da5024e5.txt	2.2.1.7 Server MCS Attach User Confirm PDU
+64564639-3b2d-4d2c-ae77-1105b4cc011b.txt	2.2.1.8 Client MCS Channel Join Request PDU
+cfc938b5-041d-4c15-9909-81dd035b914e.txt	2.2.1.9 Server MCS Channel Join Confirm PDU
+abebe6ac-ccdd-4547-89a8-d629831f5527.txt	2.2.11 Controlling Server Graphics Output
+69451fd0-9d7b-4e7d-9322-c325802d9fdd.txt	2.2.11.2 Client Refresh Rect PDU
+fe04a39d-dc10-489f-bea7-08dad5538547.txt	2.2.11.2.1 Refresh Rect PDU Data (TS_REFRESH_RECT_PDU)
+79202daa-76b8-4a09-ac67-fc3cae7d895f.txt	2.2.11.3 Client Suppress Output PDU
+0be71491-0b01-402c-947d-080706ccf91b.txt	2.2.11.3.1 Suppress Output PDU Data (TS_SUPPRESS_OUTPUT_PDU)
+df3d59e6-30a8-4a36-bd2d-9d11bcd96c3e.txt	2.2.13.1 Server Redirection Packet (RDP_SERVER_REDIRECTION_PACKET)
+baf50d74-5787-4122-b0ce-17e615d686a9.txt	2.2.13.1.1 Target Net Addresses (TARGET_NET_ADDRESSES)
+89ac7e07-08ff-4fff-b6e9-491f65d1cc6d.txt	2.2.13.1.1.1 Target Net Address (TARGET_NET_ADDRESS)
+6b340e93-389d-49d0-a214-3f06c5d1e582.txt	2.2.13.2.1 Standard Security Server Redirection PDU (TS_STANDARD_SECURITY_SERVER_REDIRECTION)
+1c581d12-397f-415e-9c03-ce906d0da9e3.txt	2.2.13.3.1 Enhanced Security Server Redirection PDU (TS_ENHANCED_SECURITY_SERVER_REDIRECTION)
+925b8e3a-fe60-43fe-aaff-29f07dc18993.txt	2.2.14 Network Characteristics Detection
+33b5dd38-a7c3-43d5-a717-ded2391ed599.txt	2.2.14.1.1 RTT Measure Request (RDP_RTT_REQUEST)
+1429c9e6-3e33-462b-b0d9-7dbff7faf979.txt	2.2.14.1.2 Bandwidth Measure Start (RDP_BW_START)
+515150db-4e7a-4c9b-88d8-63f9fe79981f.txt	2.2.14.1.4 Bandwidth Measure Stop (RDP_BW_STOP)
+228ffc5c-b60c-4d3e-9781-ac613f822fdf.txt	2.2.14.1.5 Network Characteristics Result (RDP_NETCHAR_RESULTS)
+841649b2-de9d-4143-b91c-d81d7d02e269.txt	2.2.14.2.1 RTT Measure Response (RDP_RTT_RESPONSE)
+6999bd6a-7eb2-4fba-9e5a-c932596056bf.txt	2.2.14.2.2 Bandwidth Measure Results (RDP_BW_RESULTS)
+d6c7fe90-13b5-4b19-8288-433927fe4809.txt	2.2.14.2.3 Network Characteristics Sync (RDP_NETCHAR_SYNC)
+a6abf1a2-f0ea-427e-bf02-fae7beb09b6a.txt	2.2.15.1 Server Initiate Multitransport Request PDU
+fbf85772-51e9-4458-931d-c05b1d561e08.txt	2.2.15.2 Client Initiate Multitransport Response PDU
+86db1222-6b5c-4001-9923-6b292e1ccb47.txt	2.2.16.1 Server Heartbeat PDU
+8a29971a-df3c-48da-add2-8ed9a05edc89.txt	2.2.3.1 Server Deactivate All PDU
+a2441bfc-5360-4092-b356-795b31ce12d6.txt	2.2.4 Auto-Reconnect Sequence
+ab512524-9bb7-41bf-838b-da6558608d8c.txt	2.2.4.1 Server Auto-Reconnect Status PDU
+f96bf29c-bdcc-4ff1-9a37-b1d225a32c7a.txt	2.2.4.1.1 Auto-Reconnect Status PDU Data (TS_AUTORECONNECT_STATUS_PDU)
+18f4f605-0ee3-4175-8a62-cf8775252547.txt	2.2.4.2 Server Auto-Reconnect Packet (ARC_SC_PRIVATE_PACKET)
+2985e8e3-db10-4a92-9fd5-d5e742d2d0f2.txt	2.2.4.3 Client Auto-Reconnect Packet (ARC_CS_PRIVATE_PACKET)
+265aa461-2868-46d6-8c0b-c1e7e8bad038.txt	2.2.6 Static Virtual Channels
+6c074267-1b32-4ceb-9496-2eb941a23e6b.txt	2.2.6.1 Virtual Channel PDU
+7cc40be0-ceb0-4983-85d0-e08af4bec2a6.txt	2.2.7 Capability Sets
+41dc6845-07dc-4af6-bc14-d8281acd4877.txt	2.2.7.1.1 General Capability Set (TS_GENERAL_CAPABILITYSET)
+a8593178-80c0-4b80-876c-cb77e62cecfc.txt	2.2.7.1.10 Virtual Channel Capability Set (TS_VIRTUALCHANNEL_CAPABILITYSET)
+fadb6a2c-18fa-4fa7-a155-e970d9b1ac59.txt	2.2.7.1.11 Sound Capability Set (TS_SOUND_CAPABILITYSET)
+76670547-e35c-4b95-a242-5729a21b83f6.txt	2.2.7.1.2 Bitmap Capability Set (TS_BITMAP_CAPABILITYSET)
+9f409c29-480c-4751-9665-510b8ffff294.txt	2.2.7.1.3 Order Capability Set (TS_ORDER_CAPABILITYSET)
+101d40a7-56c0-40e1-bcb9-1475ff63cb9d.txt	2.2.7.1.4.1 Revision 1 (TS_BITMAPCACHE_CAPABILITYSET)
+a5b9b9a6-5f67-4089-a95d-009bc8e25bfc.txt	2.2.7.1.4.2 Revision 2 (TS_BITMAPCACHE_CAPABILITYSET_REV2)
+925e2c05-c13f-44b1-aa20-23082051fef9.txt	2.2.7.1.5 Pointer Capability Set (TS_POINTER_CAPABILITYSET)
+b3bc76ae-9ee5-454f-b197-ede845ca69cc.txt	2.2.7.1.6 Input Capability Set (TS_INPUT_CAPABILITYSET)
+8b6a830f-3dde-4a84-9250-21ffa7d2e342.txt	2.2.7.1.7 Brush Capability Set (TS_BRUSH_CAPABILITYSET)
+8e292483-9b0f-43b9-be14-dc6cd07e1615.txt	2.2.7.1.8 Glyph Cache Capability Set (TS_GLYPHCACHE_CAPABILITYSET)
+412fa921-2faa-4f1b-ab5f-242cdabc04f9.txt	2.2.7.1.9 Offscreen Bitmap Cache Capability Set (TS_OFFSCREEN_CAPABILITYSET)
+fc05c385-46c3-42cb-9ed2-c475a3990e0b.txt	2.2.7.2.1 Bitmap Cache Host Support Capability Set (TS_BITMAPCACHE_HOSTSUPPORT_CAPABILITYSET)
+17e80f50-d163-49de-a23b-fd6456aa472f.txt	2.2.7.2.10 Bitmap Codecs Capability Set (TS_BITMAPCODECS_CAPABILITYSET)
+408b1878-9f6e-4106-8329-1af42219ba6a.txt	2.2.7.2.10.1 Bitmap Codecs (TS_BITMAPCODECS)
+86507fed-a0ee-4242-b802-237534a8f65e.txt	2.2.7.2.10.1.1 Bitmap Codec (TS_BITMAPCODEC)
+e0add8ac-1546-4091-85ba-0ea77f54f2c7.txt	2.2.7.2.2 Control Capability Set (TS_CONTROL_CAPABILITYSET)
+97ff3178-9999-4231-ae4c-1e8d10d0e219.txt	2.2.7.2.3 Window Activation Capability Set (TS_WINDOWACTIVATION_CAPABILITYSET)
+75caa232-1929-41bb-9d59-6f8aad59ecf5.txt	2.2.7.2.4 Share Capability Set (TS_SHARE_CAPABILITYSET)
+18b4ccdc-e5b0-43c4-a453-cfa8c9feb2a4.txt	2.2.7.2.5 Font Capability Set (TS_FONT_CAPABILITYSET)
+01717954-716a-424d-af35-28fb2b86df89.txt	2.2.7.2.6 Multifragment Update Capability Set (TS_MULTIFRAGMENTUPDATE_CAPABILITYSET)
+41323437-c753-460e-8108-495a6fdd68a8.txt	2.2.7.2.7 Large Pointer Capability Set (TS_LARGE_POINTER_CAPABILITYSET)
+9132002f-f133-4a0f-ba2f-2dc48f1e7f93.txt	2.2.7.2.8 Desktop Composition Capability Set (TS_COMPDESK_CAPABILITYSET)
+aa953018-c0a8-4761-bb12-86586c2cd56a.txt	2.2.7.2.9 Surface Commands Capability Set (TS_SURFCMDS_CAPABILITYSET)
+e13405c5-668b-4716-94b2-1c2654ca1ad4.txt	2.2.8.1.1.2.1 Basic (TS_SECURITY_HEADER)
+768e12c4-7748-4005-b91d-790847e47025.txt	2.2.8.1.1.2.2 Non-FIPS (TS_SECURITY_HEADER1)
+463bd2eb-c3b1-4986-86b0-a240819d9088.txt	2.2.8.1.1.2.3 FIPS (TS_SECURITY_HEADER2)
+646c508c-4880-4c11-a454-cdb0fb737938.txt	2.2.9.1.1.3 Server Graphics Update PDU (TS_GRAPHICS_PDU)
+bd3c4df4-87b9-43dd-88cb-ce5b24698e19.txt	2.2.9.1.1.3.1 Slow-Path Graphics Update (TS_GRAPHICS_UPDATE)
+af2fe66b-640a-4ca9-84e1-259b7e00e929.txt	2.2.9.1.1.3.1.1 Palette Update (TS_UPDATE_PALETTE)
+81165f40-b207-4728-b5ad-1a8e090dc519.txt	2.2.9.1.1.3.1.1.2 RGB Palette Entry (TS_PALETTE_ENTRY)
+cf8fed19-573e-4bc3-bd87-66d45d2a8af0.txt	2.2.9.1.1.3.1.2 Bitmap Update (TS_UPDATE_BITMAP)
+d681bb11-f3b5-4add-b092-19fe7075f9e3.txt	2.2.9.1.1.3.1.2.1 Bitmap Update Data (TS_UPDATE_BITMAP_DATA)
+84a3d4d2-5523-4e49-9a48-33952c559485.txt	2.2.9.1.1.3.1.2.2 Bitmap Data (TS_BITMAP_DATA)
+e9fb1ecb-191c-45ca-84a0-b7db6366e467.txt	2.2.9.1.1.5 Server Play Sound PDU
+4c1683b2-3a92-4319-8f7e-2318b3546c02.txt	2.2.9.1.1.5.1 Play Sound PDU Data (TS_PLAY_SOUND_PDU_DATA)
+f4ed1422-2eed-4474-bafb-42ab35ad3707.txt	2.2.9.2.1.1 Extended Bitmap Data (TS_BITMAP_DATA_EX)
+a02c7496-2eb4-45d4-b8d1-99e98e61fe21.txt	3.1.8 MPPC-Based Bulk Data Compression
+94eeeff6-4e42-4e2b-81ae-4e92a99b38c6.txt	3.1.8.1 Abstract Data Model
+9355a663-ef22-4431-afeb-d72ac68f25fd.txt	3.1.8.2.1 Setting the Compression Flags
+896fc95d-640a-4e86-8d6b-2faeda3b0919.txt	3.1.8.4 Compression Types
+b6a3f5c2-0804-4c10-9d25-a321720fd23e.txt	3.1.9 Interleaved RLE-Based Bitmap Compression

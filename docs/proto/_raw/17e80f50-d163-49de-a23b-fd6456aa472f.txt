@@ -1,0 +1,143 @@
+﻿
+
+Table of contents 
+
+Exit editor mode
+
+Ask Learn
+
+Ask Learn
+
+Reading mode
+
+Table of contents
+
+Read in English
+
+Add
+
+Add to Plans
+
+Edit
+
+Copy Markdown
+
+Print
+
+Note
+
+Access to this page requires authorization. You can try signing in or changing directories.
+
+Access to this page requires authorization. You can try changing directories.
+
+2.2.7.2.10 Bitmap Codecs Capability Set (TS_BITMAPCODECS_CAPABILITYSET)
+
+Feedback
+
+Summarize this article for me
+
+The TS_BITMAPCODECS_CAPABILITYSET structure advertises
+support for bitmap encoding and decoding codecs used in conjunction with the
+Set Surface Bits Surface Command (section 2.2.9.2.1) and
+Cache Bitmap (Revision 3) Secondary Drawing Order ([MS-RDPEGDI]
+section 2.2.2.2.1.2.8).
+This capability is sent by both the client and server.
+
+0
+ | 
+ 1
+ | 
+ 2
+ | 
+ 3
+ | 
+ 4
+ | 
+ 5
+ | 
+ 6
+ | 
+ 7
+ | 
+ 8
+ | 
+ 9
+ | 
+ 10
+ | 
+ 1
+ | 
+ 2
+ | 
+ 3
+ | 
+ 4
+ | 
+ 5
+ | 
+ 6
+ | 
+ 7
+ | 
+ 8
+ | 
+ 9
+ | 
+ 20
+ | 
+ 1
+ | 
+ 2
+ | 
+ 3
+ | 
+ 4
+ | 
+ 5
+ | 
+ 6
+ | 
+ 7
+ | 
+ 8
+ | 
+ 9
+ | 
+ 30
+ | 
+ 1
+ | 
+
+capabilitySetType
+
+ | 
+ 
+ lengthCapability
+
+ | 
+
+supportedBitmapCodecs
+ (variable)
+
+ | 
+
+...
+
+ | 
+
+capabilitySetType (2 bytes): A 16-bit,
+unsigned integer. The type of capability set. This field MUST be set to 0x001D
+(CAPSETTYPE_BITMAP_CODECS).
+
+lengthCapability (2 bytes): A 16-bit, unsigned
+integer. The length in bytes of the capability data.
+
+supportedBitmapCodecs (variable): A
+variable-length field containing a TS_BITMAPCODECS structure (section 2.2.7.2.10.1).
+
+Additional resources
+
+Last updated on 
+ 2025-04-07
+
+

@@ -1,0 +1,18 @@
+[package]
+name = "rusttsc-core"
+description = "RDP session state machine: connection sequence, capability negotiation, PDU dispatch"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+thiserror = "2"
+bitflags = "2"
+tokio = { version = "1", features = ["rt-multi-thread","net","time","sync","macros"] }
+tracing = "0.1"
+
+[lints]
+workspace = true

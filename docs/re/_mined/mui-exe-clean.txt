@@ -1,0 +1,540 @@
+# 资源目录原始条目 (83)
+MUI	1	None	off=0x1438	size=200
+4	20016	None	off=0x1500	size=140
+5	401	None	off=0x158C	size=436
+5	410	None	off=0x1740	size=328
+5	414	None	off=0x1888	size=312
+5	417	None	off=0x19C0	size=612
+5	418	None	off=0x1C24	size=628
+5	419	None	off=0x1E98	size=280
+5	422	None	off=0x1FB0	size=288
+5	13020	None	off=0x20D0	size=662
+5	13021	None	off=0x2368	size=752
+5	13022	None	off=0x2658	size=802
+5	13024	None	off=0x297C	size=1036
+5	13028	None	off=0x2D88	size=228
+5	13029	None	off=0x2E6C	size=384
+5	13030	None	off=0x2FEC	size=432
+5	13032	None	off=0x319C	size=388
+5	13033	None	off=0x3320	size=302
+5	13034	None	off=0x3450	size=592
+5	13234	None	off=0x36A0	size=172
+5	14023	None	off=0x374C	size=172
+5	14029	None	off=0x37F8	size=276
+5	14030	None	off=0x390C	size=228
+5	15000	None	off=0x39F0	size=924
+5	15001	None	off=0x3D8C	size=496
+5	15002	None	off=0x3F7C	size=302
+5	15003	None	off=0x40AC	size=244
+5	15004	None	off=0x41A0	size=244
+5	15021	None	off=0x4294	size=544
+5	15032	None	off=0x44B4	size=232
+5	20019	None	off=0x459C	size=578
+5	20050	None	off=0x47E0	size=654
+5	20090	None	off=0x4A70	size=522
+6	54	None	off=0x4C7C	size=224
+6	55	None	off=0x4D5C	size=224
+6	57	None	off=0x4E3C	size=158
+6	63	None	off=0x4EDC	size=126
+6	64	None	off=0x4F5C	size=98
+6	65	None	off=0x4FC0	size=798
+6	66	None	off=0x52E0	size=230
+6	67	None	off=0x53C8	size=68
+6	68	None	off=0x540C	size=220
+6	69	None	off=0x54E8	size=204
+6	76	None	off=0x55B4	size=220
+6	77	None	off=0x5690	size=440
+6	78	None	off=0x5848	size=122
+6	94	None	off=0x58C4	size=48
+6	126	None	off=0x58F4	size=846
+6	188	None	off=0x5C44	size=260
+6	189	None	off=0x5D48	size=64
+6	190	None	off=0x5D88	size=224
+6	191	None	off=0x5E68	size=172
+6	251	None	off=0x5F14	size=210
+6	265	None	off=0x5FE8	size=44
+6	313	None	off=0x6014	size=36
+6	314	None	off=0x6038	size=44
+6	832	None	off=0x6064	size=286
+6	833	None	off=0x6184	size=210
+6	834	None	off=0x6258	size=54
+6	835	None	off=0x6290	size=424
+6	836	None	off=0x6438	size=124
+6	837	None	off=0x64B4	size=564
+6	838	None	off=0x66E8	size=562
+6	839	None	off=0x691C	size=260
+6	841	None	off=0x6A20	size=126
+6	842	None	off=0x6AA0	size=110
+6	844	None	off=0x6B10	size=168
+6	845	None	off=0x6BB8	size=414
+6	876	None	off=0x6D58	size=972
+6	877	None	off=0x7124	size=2680
+6	878	None	off=0x7B9C	size=48
+6	939	None	off=0x7BCC	size=776
+6	940	None	off=0x7ED4	size=332
+6	1188	None	off=0x8020	size=272
+6	1251	None	off=0x8130	size=278
+6	1252	None	off=0x8248	size=360
+6	1253	None	off=0x83B0	size=536
+6	1255	None	off=0x85C8	size=126
+6	1256	None	off=0x8648	size=60
+6	3751	None	off=0x8684	size=38
+6	3752	None	off=0x86AC	size=36
+9	3014	None	off=0x86D0	size=40
+16	1	None	off=0x86F8	size=876
+
+# STRINGTABLE (310)
+IDS_11	lang=None	RemoteApp 和桌面连接
+IDS_12	lang=None	电子邮件地址或 URL
+IDS_13	lang=None	连接
+IDS_14	lang=None	取消
+IDS_15	lang=None	示例:
+\njohn@contoso.com
+\nhttps://contoso.com/RDWeb/Feed/webfeed.aspx
+IDS_0	lang=None	再试一次
+IDS_1	lang=None	是
+IDS_2	lang=None	否
+IDS_3	lang=None	确定
+IDS_4	lang=None	如果继续，指向远程程序、文件和计算机的链接将下载并添加到你的计算机中。这些链接将从连接 URL 中定期自动更新。除非你可以识别上述连接 URL 并且知道它的来源，否则不要继续。
+IDS_8	lang=None	连接 URL 所代表的连接:\n\n%s
+\n\n已在此计算机上设置。单击“重试”输入其他电子邮件 ID 或 URL，以设置其他连接。
+IDS_12	lang=None	远程桌面连接
+IDS_13	lang=None	%s - %s - 远程桌面连接
+IDS_14	lang=None	%s - 远程桌面连接
+IDS_15	lang=None	 (内部版本号 %4.4d)
+IDS_0	lang=None	通过远程桌面连接连接到 %s
+IDS_1	lang=None	控件版本 %s
+IDS_15	lang=None	最大加密强度: %d 位
+IDS_0	lang=None	加载远程桌面服务 ActiveX 控件时出现错误。\n请确定路径中的 mstscax.dll 的版本是否正确
+IDS_1	lang=None	无法加载远程桌面服务 ActiveX 控件。\n请确定 mstscax.dll 在路径中。
+IDS_2	lang=None	远程桌面服务 ActiveX 控件 (mstscax.dll) 跟客户端外壳\n的版本不相配。
+IDS_4	lang=None	找不到文件(%s)。
+IDS_5	lang=None	无法创建或访问 %s 文件夹(%s)。\n你的连接设置不会在退出时自动保存。
+IDS_6	lang=None	无法打开连接文件 - %s
+IDS_7	lang=None	存入文件 %s 时出现错误
+IDS_8	lang=None	从文件 %s 加载时出现错误
+IDS_9	lang=None	此计算机无法连接到远程计算机。\n\n问题可能是由于你计算机上的虚拟内存过低引起的。请关闭其他程序，然后重试连接。如果问题仍然存在，请联系网络管理员或技术支持。
+IDS_10	lang=None	无法获取“我的文档”文件夹的路径
+IDS_11	lang=None	初始化默认连接设置时出现错误
+IDS_13	lang=None	远程桌面连接用法
+IDS_15	lang=None	你输入的路径 '%s' 太长，无法保存连接。\n请用一个较短的路径保存文件。
+IDS_1	lang=None	由于你的系统没有安装 HTML Help，“帮助”无法显示。\n请安装 HTML Help，然后再试一次。
+IDS_3	lang=None	指定了无效连接文件 (%s)
+IDS_14	lang=None	正在连接到 %s...
+IDS_15	lang=None	%s 域/工作组不包含任何远程桌面会话主机。
+IDS_14	lang=None	选项(&O) >>
+IDS_15	lang=None	选项(&O) <<
+IDS_1	lang=None	16 色
+IDS_2	lang=None	256 色
+IDS_3	lang=None	增强色(15 位)
+IDS_4	lang=None	增强色(16 位)
+IDS_5	lang=None	真彩色(24 位)
+IDS_6	lang=None	%1!d! x %2!d! 像素
+IDS_7	lang=None	全屏
+IDS_8	lang=None	仅在全屏显示时
+IDS_9	lang=None	在远程计算机上
+IDS_10	lang=None	这台计算机上
+IDS_11	lang=None	恢复到此计算机
+IDS_12	lang=None	留在远程计算机
+IDS_13	lang=None	不要播放
+IDS_15	lang=None	常规
+IDS_0	lang=None	显示
+IDS_1	lang=None	本地资源
+IDS_3	lang=None	体验
+IDS_4	lang=None	远程桌面文件(*.RDP)*.RDP
+IDS_6	lang=None	关闭
+IDS_9	lang=None	远程桌面连接
+IDS_10	lang=None	最高质量(32 位)
+IDS_11	lang=None	支持网络级别的身份验证。
+IDS_12	lang=None	不支持网络级别的身份验证。
+IDS_13	lang=None	隐藏选项(&O)
+IDS_14	lang=None	显示选项(&O)
+IDS_0	lang=None	取消
+IDS_1	lang=None	远程桌面
+IDS_2	lang=None	连接
+IDS_3	lang=None	Microsoft YaHei UI
+IDS_4	lang=None	20
+IDS_5	lang=None	Microsoft YaHei UI
+IDS_6	lang=None	24
+IDS_7	lang=None	0
+IDS_8	lang=None	0
+IDS_9	lang=None	1
+IDS_10	lang=None	Microsoft YaHei UI
+IDS_11	lang=None	24
+IDS_12	lang=None	17
+IDS_13	lang=None	0
+IDS_14	lang=None	Microsoft YaHei UI
+IDS_15	lang=None	24
+IDS_0	lang=None	1
+IDS_4	lang=None	调制解调器(28.8 kbps)
+IDS_5	lang=None	调制解调器(56 kbps)
+IDS_6	lang=None	宽带(128 kbps - 1.5 Mbps)
+IDS_7	lang=None	LAN (10 Mbps 或更高)
+IDS_8	lang=None	自定义(在“选项/体验”中定义的)
+IDS_9	lang=None	自定义
+IDS_10	lang=None	确定
+IDS_11	lang=None	计算机名为空，或包含无效字符。请尝试再次键入。\n\n无效字符包括: 空格、制表符、; : < > * + = \\ | ? , "
+IDS_14	lang=None	低速宽带(256 kbps - 2 Mbps)
+IDS_15	lang=None	卫星(2 Mbps - 16 Mbps，高延迟)
+IDS_0	lang=None	高速宽带(2 Mbps - 10 Mbps)
+IDS_1	lang=None	WAN (10 Mbps 或更高速度，高延迟)
+IDS_12	lang=None	自动检测连接质量
+IDS_0	lang=None	由于一个未知错误，远程会话将被中断。本地计算机的内存可能不足。\n关闭一些程序，然后重新连接到远程计算机。
+IDS_1	lang=None	远程会话连接将被中断。计算机可能内存不足。\n关闭一些应用程序后，再重新连接到远程计算机。
+IDS_2	lang=None	错误: 内存不足。远程会话将被中断。\n关闭本地计算机上的一些程序，然后重新连接到远程计算机。
+IDS_3	lang=None	错误: 无法分配窗口资源。远程会话将被中断。\n关闭本地计算机上的一些程序，然后重新连接到远程计算机。
+IDS_4	lang=None	错误: 无法分配窗口资源。会话将被中断。\n关闭一些应用程序后，重新连接会话。
+IDS_5	lang=None	出现了内部状态错误。远程会话将被中断，你的本地计算机的内存可能不足。\n关闭一些程序，然后重新连接到远程计算机。
+IDS_6	lang=None	你的远程桌面服务会话即将结束。\n\n此计算机的虚拟内存可能不足。请关闭其他程序，然后重试连接远程计算机。如果问题仍然存在，请联系网络管理员或技术支持人员。
+IDS_7	lang=None	错误: 客户端试图连接时出现了一个不可恢复的错误。\n关闭一些程序，然后重新连接到远程计算机。
+IDS_6	lang=None	你的远程桌面服务会话即将结束。\n\n此计算机的虚拟内存可能不足。请关闭其他程序，然后重试连接远程计算机。如果问题仍然存在，请联系网络管理员或技术支持人员。
+IDS_7	lang=None	严重错误(错误代码: %d)
+IDS_8	lang=None	帮助(&H)
+IDS_9	lang=None	远程桌面连接帮助(&H)
+IDS_10	lang=None	关于(&A)
+IDS_5	lang=None	关闭(&C)
+IDS_9	lang=None	智能调整大小(&A)
+IDS_0	lang=None	会话诊断(&I)
+IDS_1	lang=None	远程命令(&R)
+IDS_2	lang=None	应用命令(&A)
+IDS_3	lang=None	超级按钮(&C)
+IDS_5	lang=None	切换应用(&W)
+IDS_6	lang=None	开始(&S)
+IDS_7	lang=None	网关信息(&G)
+IDS_8	lang=None	全屏(&F)
+IDS_9	lang=None	缩放(&Z)
+IDS_10	lang=None	缩放(&Z)(%d%%)
+IDS_11	lang=None	50%
+IDS_12	lang=None	75%
+IDS_13	lang=None	100%
+IDS_14	lang=None	125%
+IDS_15	lang=None	150%
+IDS_0	lang=None	175%
+IDS_1	lang=None	200%
+IDS_2	lang=None	250%
+IDS_3	lang=None	300%
+IDS_4	lang=None	剪贴板重定向(&L)
+IDS_5	lang=None	将本地剪贴板与远程会话同步(&L)
+IDS_6	lang=None	将远程会话与本地剪贴板同步(&R)
+IDS_7	lang=None	重定向智能卡(&D)
+IDS_0	lang=None	远程桌面连接
+IDS_1	lang=None	使用你的计算机连接至位于其他位置的计算机并运行程序或访问文件。
+IDS_2	lang=None	连接
+IDS_3	lang=None	编辑
+IDS_4	lang=None	远程桌面连接
+IDS_5	lang=None	附件
+IDS_6	lang=None	使用“远程桌面连接”进行连接
+IDS_7	lang=None	连接至选定的计算机，使用其所有程序、文件和网络资源。
+IDS_9	lang=None	主页
+IDS_12	lang=None	添加订阅
+IDS_8	lang=None	关于
+IDS_2	lang=None	退出
+IDS_12	lang=None	发送反馈
+IDS_4	lang=None	从注册表项 %s 加载时出错
+IDS_5	lang=None	计算机无法连接到远程计算机。\n\n请尝试重新连接。如果问题仍然存在，请联系远程计算机的所有者或网络管理员。
+IDS_6	lang=None	高级
+IDS_7	lang=None	详细信息(&D) >>
+IDS_8	lang=None	详细信息(&D) <<
+IDS_9	lang=None	显示详细信息(&D)
+IDS_10	lang=None	隐藏详细信息(&D)
+IDS_12	lang=None	请复查显示的所有消息。
+IDS_14	lang=None	已连接 %s
+IDS_2	lang=None	找不到远程计算机。请就此错误联系支持人员。
+IDS_3	lang=None	指定的计算机名中包含无效字符。\n请联系系统管理员以获取帮助。
+IDS_10	lang=None	到远程计算机的网络连接已丢失。
+IDS_11	lang=None	正在尝试重新连接...
+IDS_12	lang=None	确定
+IDS_13	lang=None	连接
+IDS_14	lang=None	重新连接远程会话
+IDS_14	lang=None	允许我稍后选择
+IDS_15	lang=None	询问密码
+IDS_0	lang=None	智能卡或 Windows Hello 企业版
+IDS_1	lang=None	使用我当前登录凭据
+IDS_2	lang=None	询问密码(基础)
+IDS_3	lang=None	必须指定有效网关服务器地址。
+IDS_4	lang=None	你的系统配置不支持使用网关服务器进行连接。
+IDS_5	lang=None	你已指定使用网关服务器，但你的系统配置不支持此功能。
+IDS_6	lang=None	你已指定自动检测网关服务器是否存在，但你的系统配置不支持此功能。如果继续，将不使用网关服务器。是否要继续?
+IDS_7	lang=None	默认(如有必要则使用网关)
+IDS_8	lang=None	默认(始终使用网关)
+IDS_10	lang=None	如有必要则使用网关
+IDS_11	lang=None	始终使用网关
+IDS_12	lang=None	不使用网关
+IDS_0	lang=None	不要尝试身份验证
+IDS_1	lang=None	始终连接，即使身份验证失败
+IDS_2	lang=None	如果身份验证失败则不连接
+IDS_3	lang=None	如果身份验证失败则显示警告
+IDS_8	lang=None	Windows 不识别在计算机名字段中指定的名称。请验证所键入的名称正确，然后重试。
+IDS_9	lang=None	当你连接时将向你询问凭据。
+IDS_10	lang=None	将使用此远程计算机的保存凭据进行连接。你可以<a id="TscLinkEditSavedCreds">编辑</a>或<a id="TscLinkDelSavedCreds">删除</a>这些凭据。
+IDS_11	lang=None	当你连接时将向你询问凭据。要使用保存的凭据，请清除以下复选框。
+IDS_12	lang=None	你的系统管理员不允许询问凭据。
+IDS_13	lang=None	将使用当前登录的用户的凭据进行连接。
+IDS_14	lang=None	当你连接时将向你询问凭据。要使用当前用户的凭据，请清除以下复选框。
+IDS_15	lang=None	你的系统管理员不允许询问凭据。
+IDS_0	lang=None	不会将凭据发送到此远程计算机。
+IDS_1	lang=None	将使用在当前使用的 RDP 文件中保存的凭据进行连接。你可以<a id="TscLinkDelRdpCreds">删除</a>这些凭据。
+IDS_2	lang=None	你确定要删除这些保存的凭据吗?
+IDS_3	lang=None	远程计算机名无效。请输入有效的远程计算机名。
+IDS_4	lang=None	计算机名字段为空。请输入远程计算机名。
+IDS_6	lang=None	将不会建立连接，因为系统管理员已限制了可能使用的凭据。
+IDS_8	lang=None	更新 %s 的凭据。当连接远程计算机时将使用这些凭据。
+IDS_9	lang=None	未知设备
+IDS_10	lang=None	其他支持的即插即用(PnP)设备
+IDS_11	lang=None	驱动器
+IDS_12	lang=None	稍后插入的设备
+IDS_13	lang=None	稍后插入的驱动器
+IDS_14	lang=None	更新你的凭据
+IDS_15	lang=None	这些凭据将用于连接 %s。单击“提交”将覆盖以前的凭据。
+IDS_0	lang=None	这些凭据将用于连接 %s。如果 %s 不支持网络级别身份验证，它不会接受这些凭据。单击“提交”将覆盖以前的凭据。
+IDS_1	lang=None	其他支持的 RemoteFX USB 设备
+IDS_2	lang=None	智能卡或 Windows Hello 企业版
+IDS_3	lang=None	端口
+IDS_4	lang=None	视频捕获设备
+IDS_5	lang=None	稍后插入的设备
+IDS_11	lang=None	未指定
+IDS_14	lang=None	这些凭据将用于连接到 %s。单击“确定”将覆盖以前的凭据。
+IDS_15	lang=None	更新你的 RD 网关服务器凭据
+IDS_0	lang=None	将在你连接到 %s 时向你请求凭据。
+IDS_1	lang=None	RD 网关服务器将不用于连接到远程计算机。
+IDS_12	lang=None	隐藏错误
+IDS_13	lang=None	发生未指定的错误。
+IDS_14	lang=None	组策略设置已配置为需要用户的同意。请验证策略设置的配置。
+IDS_15	lang=None	组策略设置已配置为用于查看访问。请验证策略设置的配置。
+IDS_0	lang=None	组策略设置已配置为用于查看访问并且需要用户的同意。请验证策略设置的配置。
+IDS_1	lang=None	此版本的 Windows 不支持远程控制。
+IDS_2	lang=None	在此服务器上运行的 Windows 版本不支持用户隐藏。
+IDS_3	lang=None	你不能隐藏自己的会话。
+IDS_4	lang=None	你无法隐藏指定的会话，因为该会话已处于隐藏状态。
+IDS_5	lang=None	在 %3 上查看 %1 (sessionID %2)
+IDS_6	lang=None	在 %3 上控制 %1 (sessionID %2)
+IDS_7	lang=None	未连接指定的会话。
+IDS_8	lang=None	已断开连接隐藏会话。
+IDS_0	lang=None	这些凭据将用于连接到 %s。单击“确定”将覆盖以前的凭据。
+IDS_1	lang=None	这些凭据将用于连接到 %s。如果 %s 不支持网络级别的身份验证，它将不接受这些凭据。单击“确定”将覆盖你以前的凭据。
+IDS_3	lang=None	RemoteApp
+IDS_4	lang=None	正在等待 RemoteApp 程序启动...
+IDS_5	lang=None	注销 RemoteApp
+IDS_6	lang=None	RemoteApp 连接已断开
+IDS_7	lang=None	远程程序已终止。\n请联系系统管理员以获取帮助。
+IDS_8	lang=None	远程计算机上的此程序未启动。\n请联系你的系统管理员以获取帮助。
+IDS_9	lang=None	无法打开此程序或文件。或者是因为 %s 存在问题，或者是因为无法访问你尝试打开的文件。\n请联系你的系统管理员以获取帮助。
+IDS_10	lang=None	RemoteApp 错误
+IDS_12	lang=None	请指定一个要运行的远程程序或一个要打开的远程文件。
+IDS_13	lang=None	你必须解锁远程桌面服务会话才能启动 RemoteApp 程序。
+IDS_14	lang=None	Windows 无法启动 RemoteApp 程序。\n\n以下 RemoteApp 程序未显示在授权程序的列表中: \n%s\n\n请联系你的系统管理员以获取帮助。
+IDS_15	lang=None	远程计算机未配置为打开你正在尝试打开的数据文件类型。\n你正在尝试打开的文件的完整名称是:\n	%s\n请与系统管理员联系以获取帮助。
+IDS_0	lang=None	在远程桌面服务会话处于安全桌面模式中时，远程程序无法启动。
+IDS_1	lang=None	未指定
+IDS_2	lang=None	无法验证此 RDP 文件的数字签名。远程连接无法启动。
+IDS_3	lang=None	此 RDP 文件已损坏。远程连接无法启动。
+IDS_4	lang=None	管理员已设置阻止启动此 RDP 文件的策略。远程连接无法启动。
+IDS_5	lang=None	此 RDP 文件具有无法被命令行替代的设置。远程连接无法启动。
+IDS_8	lang=None	支持远程桌面协议 %s。
+IDS_9	lang=None	外壳版本 %d.%d.%d
+IDS_11	lang=None	MSTSC [<connection file>] [/v:<server[:port]>] [/g:<gateway>] [/admin] [/f[ullscreen]] [/w:<width> /h:<height>] [/public] | [/span] [/multimon] [/edit "connection file"] [/restrictedAdmin] [/remoteGuard] [/prompt] [/shadow:<sessionID> [/control] [/noConsentPrompt]]\n\n"connection file" -- 指定用于连接的 .RDP 文件的名称。\n\n/v:<server[:port]> -- 指定要连接到的远程 PC。\n\n/g:<gateway> -- 指定要用于连接的 RD 网关服务器。仅当使用 /v 指定终结点远程 PC 时，才会读取该参数。\n\n/admin -- 将你连接到会话以管理远程 PC。\n\n/f -- 在全屏模式下启动远程桌面。\n\n/w:<width> -- 指定“远程桌面”窗口的宽度。\n\n/h:<height> -- 指定“远程桌面”窗口的高度。\n\n/public -- 在公共模式下运行远程桌面。\n\n/span -- 使远程桌面的宽度和高度与本地虚拟桌面相匹配，如有必要，跨多个监视器进行扩展。若要跨多个监视器进行扩展，必须将监视器排列成一个矩形。\n\n/multimon -- 将远程桌面服务会话监视器布局配置为与当前的客户端配置相同。\n\n/edit -- 打开指定的 .RDP 连接文件以供编辑。\n\n/restrictedAdmin -- 在受限管理模式下将你连接到远程 PC。在此模式下，将不会向远程 PC 发送凭据，如果你连接到的电脑已受到安全威胁，这样做可为你提供保护。但是，从远程 PC 建立的连接可能不会由其他电脑进行身份验证，这可能会影响应用程序功能和兼容性。此参数表示 /admin。\n\n/remoteGuard -- 使用远程防护将你的设备连接到远程设备。远程防护可防止将凭据发送到远程 PC，如果你连接到的远程 PC 已受到安全威胁，这可帮助保护你的凭据。与受限管理模式不同，远程防护还通过将所有请求重定向回你的设备来支持从远程 PC 建立的连接。\n\n/prompt -- 在你连接到远程 PC 时提示你输入凭据。\n\n/shadow:<sessionID> -- 指定要隐藏的会话 ID。\n\n/control -- 允许在隐藏时控制会话。\n\n/noConsentPrompt -- 允许在无需用户同意的情况下隐藏。
+IDS_12	lang=None	我们必须关闭你的 RemoteApp 程序，才能解决服务器存在的问题。请重试打开它们。
+IDS_2	lang=None	正在启动你的应用
+IDS_2	lang=None	当连接到此 RD 网关服务器时，系统将向你询问凭据。
+IDS_3	lang=None	你的 Windows 登录凭据将用于连接到此 RD 网关服务器。
+IDS_4	lang=None	已保存的凭据将用于连接到此 RD 网关服务器。你可以<a id="TscProxyLinkEditSavedCreds">编辑</a>或<a id="TscProxyLinkDelSavedCreds">删除</a>这些凭据。
+IDS_5	lang=None	示例: computer.fabrikam.com
+IDS_7	lang=None	连接并且不显示警告
+IDS_8	lang=None	不连接
+IDS_9	lang=None	显示警告
+IDS_10	lang=None	将使用保存的凭据连接到此计算机。可以<a id="TscLinkEditSavedCreds">编辑</a>或<a id="TscLinkDelSavedCreds">删除</a>这些凭据。
+IDS_11	lang=None	将使用你的 Windows 登录凭据进行连接。
+IDS_12	lang=None	计算机名字段为空。请输入完整的远程计算机名。
+IDS_15	lang=None	如果实际验证不满足最低策略要求(&A):
+IDS_0	lang=None	选择要在连接到远程计算机时应用的身份验证方法(&A)。
+IDS_1	lang=None	服务器身份验证会验证你是否正在连接目标远程计算机。连接所需的验证强度由系统安全策略确定。
+IDS_5	lang=None	在断开连接后，远程计算机上的程序将继续运行。之后可通过再次登录重新连接到此远程会话。
+IDS_13	lang=None	如果服务器身份验证失败(&A):
+IDS_14	lang=None	不再显示此消息(&D)
+IDS_15	lang=None	远程会话即将断开连接
+IDS_8	lang=None	在 %s, %s 收到消息
+\n
+IDS_9	lang=None	-------------------------------------------------------------------------------------------------
+\n
+IDS_10	lang=None	
+\n
+\n
+\n
+IDS_0	lang=None	自动发送连接信息
+IDS_1	lang=None	你正在访问的服务器支持自动发送连接信息，以帮助改进服务和诊断问题。\n\n是否要自动发送此信息?\n\n<a href="http://www.microsoft.com/">隐私声明</a>
+IDS_13	lang=None	RdClient
+IDS_14	lang=None	RemoteApp 和桌面连接
+IDS_4	lang=None	关于 %s
+IDS_5	lang=None	应用仍在运行，并且在任务栏中处于最小化状态
+IDS_9	lang=None	远程资源
+IDS_10	lang=None	正在更新
+IDS_11	lang=None	是否确实要注销? 任何已打开的应用都将断开连接。
+IDS_12	lang=None	更新应用列表时出现问题。请等待几分钟，然后重试。
+IDS_13	lang=None	无法更新应用列表。请刷新并重试。如果问题仍然存在，请联系你的管理员。
+IDS_14	lang=None	你收到了新邀请。单击此处可查看它们。
+IDS_15	lang=None	没有任何分配给你的应用。如果问题持续存在，请联系你的管理员。
+IDS_0	lang=None	你没有收到任何应用邀请。
+IDS_1	lang=None	正在查找你的应用
+IDS_2	lang=None	正在获取邀请列表
+IDS_3	lang=None	如果希望使用其他用户名，请注销。
+IDS_4	lang=None	是否确定要退出 RemoteApp 和桌面连接?
+IDS_5	lang=None	是否确定要退出 RemoteApp 和桌面连接? 任何打开的应用程序都将断开连接。
+IDS_6	lang=None	正在清理并退出，请稍候
+IDS_7	lang=None	已更新 RemoteApp 和桌面连接客户端。单击此处以重启应用。
+IDS_8	lang=None	正在取消订阅
+IDS_9	lang=None	你没有分配给你的任何应用。单击 "添加订阅" 以开始
+IDS_10	lang=None	你即将取消订阅此租户(或这些租户)。任何打开的应用程序都将断开连接。 
+IDS_11	lang=None	是否确定要删除订阅?
+IDS_12	lang=None	上一个更新仍在进行中。请稍候，然后立即重试。
+IDS_6	lang=None	20
+IDS_7	lang=None	500
+IDS_8	lang=None	Microsoft YaHei UI
+IDS_9	lang=None	租户: %s
+IDS_10	lang=None	邀请者: %s
+IDS_11	lang=None	10
+IDS_12	lang=None	400
+IDS_13	lang=None	16
+IDS_14	lang=None	12
+IDS_15	lang=None	20
+IDS_0	lang=None	Segoe UI
+IDS_14	lang=None	刷新
+IDS_15	lang=None	删除订阅
+IDS_1	lang=None	H
+IDS_2	lang=None	H2
+IDS_11	lang=None	H4
+
+# DIALOG (122 条文本)
+dlg=401	DIALOG_CAPTION	关于远程桌面连接
+dlg=410	DIALOG_CAPTION	远程桌面连接
+dlg=410	IDC_917554	取消
+dlg=414	DIALOG_CAPTION	位图磁盘缓存失败
+dlg=417	DIALOG_CAPTION	RemoteApp 和桌面连接
+dlg=417	IDC_655560	电子邮件地址或连接 URL(&E):
+dlg=417	IDC_4587820	示例:
+
+	https://contoso.com
+
+	https://contoso.com/api/feeddiscovery/webfeeddiscovery.aspx
+
+	john@contoso.com
+dlg=417	IDC_983085	下一步(&N)
+dlg=418	DIALOG_CAPTION	RemoteApp 和桌面连接
+dlg=418	IDC_655435	连接 URL:
+dlg=418	IDC_655675	待定
+dlg=418	IDC_655410	电子邮件地址:
+dlg=418	IDC_655610	待定
+dlg=418	IDC_1638700	Windows 已准备好将此连接中的可用资源(程序和桌面)添加到你的计算机。若要继续，请单击“下一步”
+dlg=418	IDC_5243145	待定
+dlg=418	IDC_983085	下一步(&N)
+dlg=419	DIALOG_CAPTION	RemoteApp 和桌面连接
+dlg=422	DIALOG_CAPTION	浏览计算机
+dlg=13020	DIALOG_CAPTION	常规
+dlg=13020	IDC_655560	输入远程计算机的名称。
+dlg=13020	IDC_589865	计算机(&C):
+dlg=13020	IDC_3408122	连接设置
+dlg=13020	IDC_1441812	#13005
+dlg=13020	IDC_1048778	将当前连接设置保存到 RDP 文件或打开一个已保存的连接。
+dlg=13020	IDC_917569	保存(&S)
+dlg=13020	IDC_917569	另存为(&V)...
+dlg=13021	DIALOG_CAPTION	显示
+dlg=13021	IDC_1048789	选择远程桌面的大小。将滑块拖动到最右边来使用全屏(&S)。
+dlg=13021	IDC_1245268	Slider1
+dlg=13021	IDC_786454	小
+dlg=13021	IDC_786474	大
+dlg=13021	IDC_655485	640 x 480 像素
+dlg=13021	IDC_655560	将我的所有监视器用于远程会话(&U)
+dlg=13021	IDC_3145978	颜色
+dlg=13021	IDC_1441812	#13009
+dlg=13021	IDC_655560	选择远程会话的颜色深度(&C)。
+dlg=13022	DIALOG_CAPTION	本地资源
+dlg=13022	IDC_655552	配置远程音频设置。
+dlg=13022	IDC_917579	设置(&S)...
+dlg=13022	IDC_3473658	键盘
+dlg=13022	IDC_1441812	#13003
+dlg=13022	IDC_983212	应用 Windows 组合键(&K):
+dlg=13022	IDC_655532	示例: Alt+Tab
+dlg=13022	IDC_4587770	本地设备和资源
+dlg=13022	IDC_1310740	#13008
+dlg=13022	IDC_1179838	选择你要在远程会话中使用的设备和资源。
+dlg=13022	IDC_720979	打印机(&T)
+dlg=13022	IDC_720979	剪贴板(&L)
+dlg=13024	DIALOG_CAPTION	体验
+dlg=13024	IDC_721097	选择连接速度来优化性能(&P)。
+dlg=13024	IDC_655561	允许以下功能:
+dlg=13024	IDC_655561	与连接质量相关的功能:
+dlg=13024	IDC_786613	桌面背景(&B)
+dlg=13024	IDC_655541	桌面背景
+dlg=13024	IDC_786613	字体平滑(&F)
+dlg=13024	IDC_655541	字体平滑
+dlg=13024	IDC_786613	桌面合成(&D)
+dlg=13024	IDC_655541	桌面合成
+dlg=13024	IDC_786617	拖动时显示窗口内容(&S)
+dlg=13024	IDC_655545	拖动时显示窗口内容
+dlg=13024	IDC_786607	菜单和窗口动画(&M)
+dlg=13024	IDC_655535	菜单和窗口动画
+dlg=13024	IDC_786601	视觉样式(&V)
+dlg=13024	IDC_655529	视觉样式
+dlg=13024	IDC_786601	持久位图缓存(&A)
+dlg=13028	IDC_13196	Expando
+dlg=13029	IDC_524326	计算机:
+dlg=13029	IDC_917554	确定
+dlg=13029	IDC_917554	取消
+dlg=13030	IDC_917554	确定
+dlg=13032	DIALOG_CAPTION	远程桌面连接
+dlg=13032	IDC_1573084	选择要在远程会话中使用的这台计算机上的设备和资源。
+dlg=13032	IDC_786474	设置
+dlg=13032	IDC_5898475	设置
+dlg=13032	IDC_917554	确定
+dlg=13033	DIALOG_CAPTION	凭据
+dlg=13033	IDC_590016	始终要求凭据(&A)
+dlg=13034	DIALOG_CAPTION	远程桌面连接
+dlg=13034	IDC_655536	在此计算机上播放(&P)
+dlg=13034	IDC_655536	不要播放(&D)
+dlg=13034	IDC_655536	在远程计算机上播放(&O)
+dlg=13034	IDC_2949380	远程音频录制
+dlg=13034	IDC_1441812	#13013
+dlg=13034	IDC_655536	从此计算机进行录制 (&R)
+dlg=13034	IDC_655536	不录制(&N)
+dlg=13034	IDC_917554	确定
+dlg=13234	DIALOG_CAPTION	远程桌面服务管理消息
+dlg=14030	IDC_13196	Expando
+dlg=15000	DIALOG_CAPTION	RD 网关服务器设置
+dlg=15000	IDC_721136	使用这些 RD 网关服务器设置(&U):
+dlg=15000	IDC_721136	不使用 RD 网关服务器(&D)
+dlg=15000	IDC_786497	服务器名(&S):
+dlg=15000	IDC_786497	登录方法(&L):
+dlg=15000	IDC_721124	不对本地地址使用 RD 网关服务器(&B)
+dlg=15000	IDC_4325636	登录设置
+dlg=15000	IDC_589882	用户名:
+dlg=15000	IDC_721136	将我的 RD 网关凭据用于远程计算机(&E)
+dlg=15000	IDC_917554	确定
+dlg=15001	DIALOG_CAPTION	远程桌面连接
+dlg=15001	IDC_917564	Expando
+dlg=15001	IDC_917554	连接(&N)
+dlg=15001	IDC_917554	帮助(&H)
+dlg=15002	DIALOG_CAPTION	凭据
+dlg=15002	IDC_721018	始终要求凭据(&A)
+dlg=15003	DIALOG_CAPTION	远程桌面连接
+dlg=15004	DIALOG_CAPTION	远程桌面连接
+dlg=15021	DIALOG_CAPTION	高级
+dlg=15021	IDC_1179665	#13000
+dlg=15021	IDC_3539194	从任意位置连接
+dlg=15021	IDC_1179665	#13001
+dlg=15021	IDC_1179848	远程工作时，请配置设置以通过远程桌面网关进行连接。
+dlg=15021	IDC_917569	设置(&S)...
+dlg=15032	DIALOG_CAPTION	远程桌面连接
+dlg=20019	IDC_983240	欢迎使用 RemoteApp 和桌面连接。
+dlg=20019	IDC_2621640	RemoteApp 和桌面连接可以帮助你使用手机、平板电脑或计算机中的工作应用。
+dlg=20019	IDC_852038	开始(&G)
+dlg=20050	IDC_1179666	#13014
+dlg=20050	IDC_1311035	仅接受你信任的人的邀请。如果你不能确定邀请是否可信，请联系你的管理员。
+dlg=20050	IDC_852018	完成(&D)
+dlg=20090	IDC_3276990	你好像无权访问任何 RemoteApp 程序。
+
+是否要尝试一些演示应用?
+dlg=20090	IDC_852038	开始免费试用(&S)
+dlg=20090	IDC_852023	不，谢谢(&N)
+
+# MENU (2)
+menu=20016	MENU_ITEM_0	ViewListView 菜单
+menu=20016	MENU_ITEM_35270	图

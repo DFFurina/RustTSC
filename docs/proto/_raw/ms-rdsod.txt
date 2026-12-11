@@ -1,0 +1,507 @@
+﻿
+
+Table of contents 
+
+Exit editor mode
+
+Ask Learn
+
+Ask Learn
+
+Reading mode
+
+Table of contents
+
+Read in English
+
+Add
+
+Add to Plans
+
+Edit
+
+Copy Markdown
+
+Print
+
+Note
+
+Access to this page requires authorization. You can try signing in or changing directories.
+
+Access to this page requires authorization. You can try changing directories.
+
+[MS-RDSOD]: Remote Desktop Services Protocols Overview
+
+Feedback
+
+Summarize this article for me
+
+Provides an overview of the functionality and relationship
+of the protocols implemented in the Remote Desktop services in Windows, which
+includes the protocols specified in [MS-RDPBCGR], [MS-TSGU], [MS-TSTS],
+[MS-TSWP], [MS-RDPEDC], [MS-RDPEGDI], [MS-RDPCR2], [MS-RDPNSC], [MS-RDPRFX], [
+MS-RDPEPS], [MS-RDPELE], [MS-RDPECLIP], [MS-RDPEDYC], [MS-RDPEFS], [MS-RDPESP],
+[MS-RDPEPC], [MS-RDPESC], [MS-RDPEA], [MS-RDPEAI], [MS-RDPEMC], [MS-RDPEPNP],
+[MS-RDPEUSB], [MS-RDPERP], [MS-RDPEV], [MS-RDPEXPS], [MS-RDPERP], [MS-RDPEUDP],[MS-RDPEGFX],
+[MS-RDPEMT], [MS-RDPEECO], [MS-RDPEVOR], [MS-RDPEI], and [MS-RDPEAR]. Using the
+Remote Desktop protocols, a user of a remote client can initiate a user session
+on a server and then run programs, save files, and use network resources. This
+supports the hosting of multiple simultaneous user sessions on servers. Remote
+Desktop protocols support scenarios such as redirecting keyboard, mouse,
+clipboard, media player content, print jobs, smart card data, and file system
+data between the RDP client and the server.
+
+This page and associated content may be
+updated frequently. We recommend you subscribe to the RSS feed to receive update notifications.
+
+Abstract
+
+Published Version
+
+Date
+
+ | 
+ 
+ Protocol Revision
+
+ | 
+ 
+ Revision Class
+
+ | 
+ 
+ Downloads
+
+ | 
+
+3/13/2023
+
+ | 
+ 
+ 9.1
+
+ | 
+ 
+ Minor
+
+ | 
+ 
+ PDF
+ | DOCX
+ | Diff
+
+ | 
+
+Click
+here to download a zip file of all PDF files for Windows Protocols.
+
+Previous Versions
+
+Date
+
+ | 
+ 
+ Protocol Revision
+
+ | 
+ 
+ Revision Class
+
+ | 
+ 
+ Downloads
+
+ | 
+
+10/26/2021
+
+ | 
+ 
+ 9.0
+
+ | 
+ 
+ Major
+
+ | 
+ 
+ PDF
+ | DOCX
+ | Diff
+ | Capture
+
+ | 
+
+6/3/2021
+
+ | 
+ 
+ 8.0
+
+ | 
+ 
+ Major
+
+ | 
+ 
+ PDF
+ | DOCX
+ | Diff
+ | Capture
+
+ | 
+
+11/5/2018
+
+ | 
+ 
+ 7.0
+
+ | 
+ 
+ Major
+
+ | 
+ 
+ PDF
+ | DOCX
+ | Diff
+ | Capture
+
+ | 
+
+12/15/2017
+
+ | 
+ 
+ 6.0
+
+ | 
+ 
+ Major
+
+ | 
+ 
+ PDF
+ | DOCX
+ | Diff
+ | Capture
+
+ | 
+
+6/1/2017
+
+ | 
+ 
+ 5.2
+
+ | 
+ 
+ None
+
+ | 
+ 
+ PDF
+ | DOCX
+ | Diff
+ | Capture
+
+ | 
+
+9/26/2016
+
+ | 
+ 
+ 5.2
+
+ | 
+ 
+ Minor
+
+ | 
+ 
+ PDF
+ | DOCX
+ | Diff
+ | Capture
+
+ | 
+
+10/16/2015
+
+ | 
+ 
+ 5.1
+
+ | 
+ 
+ None
+
+ | 
+ 
+ PDF
+ | DOCX
+
+ | 
+
+9/24/2015
+
+ | 
+ 
+ 5.1
+
+ | 
+ 
+ Minor
+
+ | 
+ 
+ PDF
+ | DOCX
+ | Capture
+
+ | 
+
+6/30/2015
+
+ | 
+ 
+ 5.0
+
+ | 
+ 
+ Major
+
+ | 
+ 
+ PDF
+ | DOCX
+
+ | 
+
+5/15/2014
+
+ | 
+ 
+ 4.0
+
+ | 
+ 
+ None
+
+ | 
+ 
+ PDF
+ | DOCX
+
+ | 
+
+2/13/2014
+
+ | 
+ 
+ 4.0
+
+ | 
+ 
+ None
+
+ | 
+ 
+ PDF
+ | DOCX
+
+ | 
+
+11/14/2013
+
+ | 
+ 
+ 4.0
+
+ | 
+ 
+ Major
+
+ | 
+ 
+ PDF
+ | DOCX
+ | Capture
+
+ | 
+
+8/8/2013
+
+ | 
+ 
+ 3.0
+
+ | 
+ 
+ Major
+
+ | 
+ 
+ PDF
+ | DOCX
+
+ | 
+
+1/31/2013
+
+ | 
+ 
+ 2.0
+
+ | 
+ 
+ None
+
+ | 
+
+| 
+
+10/25/2012
+
+ | 
+ 
+ 2.0
+
+ | 
+ 
+ Major
+
+ | 
+
+| 
+
+7/12/2012
+
+ | 
+ 
+ 1.0
+
+ | 
+ 
+ None
+
+ | 
+
+| 
+
+3/30/2012
+
+ | 
+ 
+ 1.0
+
+ | 
+ 
+ New
+
+ | 
+
+| 
+
+Preview Versions
+
+From time to time, Microsoft may
+publish a preview, or pre-release, version of an Open Specifications technical
+document for community review and feedback. To submit feedback for a preview
+version of a technical document, please follow any instructions specified for
+that document. If no instructions are indicated for the document, please
+provide feedback by using the Open
+Specification Forums.
+
+The preview period for a technical document varies.
+Additionally, not every technical document will be published for preview.
+
+A preview version of this document may be
+available on the Windows Protocols - Preview Documents page.
+After the preview period, the most current version of the document is available
+on this page.
+
+Development Resources
+
+Find
+resources for creating interoperable solutions for Microsoft software,
+services, hardware, and non-Microsoft products: 
+
+Plugfests
+and Events, Test Tools,
+Development
+Support, and Open Specifications
+Dev Center.
+
+Intellectual Property Rights Notice for Open Specifications Documentation
+
+Technical Documentation. Microsoft publishes Open
+Specifications documentation (âthis documentationâ) for protocols, file
+formats, data portability, computer languages, and standards support.
+Additionally, overview documents cover inter-protocol relationships and
+interactions. 
+
+Copyrights. This documentation is covered by Microsoft
+copyrights. Regardless of any other terms that are contained in the terms of
+use for the Microsoft website that hosts this documentation, you can make
+copies of it in order to develop implementations of the technologies that are
+described in this documentation and can distribute portions of it in your
+implementations that use these technologies or in your documentation as
+necessary to properly document the implementation. You can also distribute in
+your implementation, with or without modification, any schemas, IDLs, or code
+samples that are included in the documentation. This permission also applies to
+any documents that are referenced in the Open Specifications documentation. 
+
+No Trade Secrets. Microsoft does not claim any trade
+secret rights in this documentation. 
+
+Patents. Microsoft has patents that might cover your
+implementations of the technologies described in the Open Specifications
+documentation. Neither this notice nor Microsoft's delivery of this
+documentation grants any licenses under those patents or any other Microsoft
+patents. However, a given Open Specifications document might be covered by the
+Microsoft Open
+Specifications Promise or the Microsoft Community
+Promise. If you would prefer a written license, or if the technologies
+described in this documentation are not covered by the Open Specifications
+Promise or Community Promise, as applicable, patent licenses are available by
+contacting iplg@microsoft.com. 
+
+License Programs. To see all of the protocols in scope
+under a specific license program and the associated patents, visit the Patent Map. 
+
+Trademarks. The names of companies and products contained
+in this documentation might be covered by trademarks or similar intellectual
+property rights. This notice does not grant any licenses under those rights.
+For a list of Microsoft trademarks, visit www.microsoft.com/trademarks. 
+
+Fictitious Names. The example companies, organizations,
+products, domain names, email addresses, logos, people, places, and events that
+are depicted in this documentation are fictitious. No association with any real
+company, organization, product, domain name, email address, logo, person,
+place, or event is intended or should be inferred.
+
+Reservation of Rights. All other
+rights are reserved, and this notice does not grant any rights other than as
+specifically described above, whether by implication, estoppel, or otherwise. 
+
+Tools.
+The Open Specifications documentation does not require the use of Microsoft
+programming tools or programming environments in order for you to develop an
+implementation. If you have access to Microsoft programming tools and
+environments, you are free to take advantage of them. Certain Open
+Specifications documents are intended for use in conjunction with publicly
+available standards specifications and network programming art and, as such,
+assume that the reader either is familiar with the aforementioned material or
+has immediate access to it.
+
+Support.
+For questions and support, please contact dochelp@microsoft.com.
+
+Additional resources
+
+Last updated on 
+ 2023-03-13
+
+

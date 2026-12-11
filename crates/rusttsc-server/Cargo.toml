@@ -1,0 +1,21 @@
+[package]
+name = "rusttsc-server"
+description = "Windows RDP server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread","net","time","sync","macros"] }
+tracing = "0.1"
+
+[[bin]]
+name = "rusttsc-server"
+path = "src/main.rs"
+
+[lints]
+workspace = true

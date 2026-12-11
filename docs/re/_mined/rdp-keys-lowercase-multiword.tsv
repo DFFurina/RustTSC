@@ -1,0 +1,60 @@
+# 候选 .rdp 键（全小写多词/键值串），来源 文件 编码 偏移
+0 oj	mstscax_dll A 0x005AE370
+28 r	mstscax_dll A 0x0065E0A5
+5 74	mstscax_dll A 0x004067E3
+9i t	mstscax_dll A 0x0033F36C
+9o v	mstscax_dll A 0x0006FCA4
+9q t	mstscax_dll A 0x003128E7
+9s t	mstscax_dll A 0x00312910 | mstscax_dll A 0x0033F168
+9u t	mstsc_exe A 0x00069229
+9w t	mstscax_dll A 0x002E475E | mstscax_dll A 0x002E4855 | mstscax_dll A 0x002FE861 | mstscax_dll A 0x002FE8DF
+9y u	mstscax_dll A 0x00295287 | mstscax_dll A 0x0029530B | mstscax_dll A 0x0029538F
+argument can not be null	mstscax_dll A 0x006E16F0
+buffers is not 1	mstscax_dll A 0x00603178
+caching user name failed	mstscax_dll A 0x006F7400
+can not create stage texture	mstscax_dll A 0x0070F2F8
+can not create texture	mstscax_dll A 0x0070F328
+cannot serialize empty signature	mstsc_exe A 0x0014F410 | mstscax_dll A 0x006B0640
+checking output parameters failed	mstscax_dll A 0x0070B0B8
+couldnt send incoming header	mstscax_dll A 0x006E89C0
+defining allocation size failed	mstscax_dll A 0x006F7540
+duplicate interface node definition	mstscax_dll A 0x007089A8
+duplicate setup classes node definition	mstscax_dll A 0x007089F8
+error getting region rect count	mstscax_dll A 0x006D0D08
+error getting region rects	mstscax_dll A 0x006D0DB0
+f qx	mstscax_dll A 0x0066A4A2
+failed sending incoming packet	mstscax_dll A 0x005FC688
+failed to populate crypt description	mstscax_dll A 0x006F7598
+failed to populate crypt entropy	mstscax_dll A 0x006F75C0
+failed writing formats response	mstscax_dll A 0x005FC6C8
+forming target name failed	mstscax_dll A 0x006F76B0
+gmtime failed	mstscax_dll A 0x005FEC00
+height should be even	mstscax_dll A 0x006CAB20
+implicit eviction failed	mstscax_dll A 0x006F4230
+invalid container id type	mstscax_dll A 0x00708FF0
+invalid length of signature field	mstsc_exe A 0x0014F4B0 | mstscax_dll A 0x006B06E0
+invalid signature type	mstsc_exe A 0x0014F460 | mstscax_dll A 0x006B0690
+invalid signature version	mstsc_exe A 0x0014F440 | mstscax_dll A 0x006B0670
+malloc prop failed	mstsc_exe A 0x0014D198 | mstscax_dll A 0x006A3268
+na 7	mstscax_dll A 0x0065E642
+no signature field	mstsc_exe A 0x0014F478 | mstscax_dll A 0x006B06A8
+populating creds failed	mstscax_dll A 0x006F73E8
+public key notification failed	mstscax_dll A 0x006A8CA0
+registering for events failed	mstscax_dll A 0x006E19B8
+resource name is empty	mstsc_exe A 0x00155348
+t f90u	mstscax_dll A 0x000267AC | mstscax_dll A 0x000267FB | mstscax_dll A 0x0007EAEC | mstscax_dll A 0x00081C68
+t f98u	mstscax_dll A 0x000A4B67 | mstscax_dll A 0x000D25E2 | mstscax_dll A 0x0014103F | mstscax_dll A 0x0014AD47 | mstscax_dll A 0x00580483 | mstscax_dll A 0x005805C3
+texture is mapped already	mstscax_dll A 0x0070F3F8
+time failed	mstscax_dll A 0x005FEC80
+too few bytes in signature	mstsc_exe A 0x0014EA18 | mstscax_dll A 0x005E5EE0
+unable to get instance id	mstscax_dll A 0x0071A318
+unable to remove all listeners	mstsc_exe A 0x0014AA90 | mstscax_dll A 0x005F0CA0
+unexpected event	mstscax_dll A 0x005E6070
+unsupported rotation angles	mstscax_dll A 0x00715C00
+validating message size failed	mstscax_dll A 0x0070AB00
+validating video message payload failed	mstscax_dll A 0x00601A60
+version not supported	mstscax_dll A 0x00726060
+width should be even	mstscax_dll A 0x006CAB08
+windir too short	mstscax_dll A 0x00719FF8
+y ip	mstscax_dll A 0x0064E9D7
+zt 3	mstscax_dll A 0x004F32BA | mstscax_dll A 0x004F3315

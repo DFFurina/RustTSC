@@ -1,0 +1,27 @@
+[package]
+name = "rusttsc-net"
+description = "RDP client network driver: TCP/TLS/UDP, connector, session loop, channel IO, reconnect, gateway"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread","net","time","sync","macros","io-util"] }
+tracing = "0.1"
+bytes = "1"
+rusttsc-common = { path = "../rusttsc-common" }
+rusttsc-pdu = { path = "../rusttsc-pdu" }
+rusttsc-crypto = { path = "../rusttsc-crypto" }
+rusttsc-core = { path = "../rusttsc-core" }
+rusttsc-security = { path = "../rusttsc-security" }
+
+[features]
+default = []
+nla = []
+
+[lints]
+workspace = true

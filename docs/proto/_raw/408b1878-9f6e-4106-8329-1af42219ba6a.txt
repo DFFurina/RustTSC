@@ -1,0 +1,134 @@
+﻿
+
+Table of contents 
+
+Exit editor mode
+
+Ask Learn
+
+Ask Learn
+
+Reading mode
+
+Table of contents
+
+Read in English
+
+Add
+
+Add to Plans
+
+Edit
+
+Copy Markdown
+
+Print
+
+Note
+
+Access to this page requires authorization. You can try signing in or changing directories.
+
+Access to this page requires authorization. You can try changing directories.
+
+2.2.7.2.10.1 Bitmap Codecs (TS_BITMAPCODECS)
+
+Feedback
+
+Summarize this article for me
+
+The TS_BITMAPCODECS structure contains an array of bitmap
+codec capabilities.
+
+0
+ | 
+ 1
+ | 
+ 2
+ | 
+ 3
+ | 
+ 4
+ | 
+ 5
+ | 
+ 6
+ | 
+ 7
+ | 
+ 8
+ | 
+ 9
+ | 
+ 10
+ | 
+ 1
+ | 
+ 2
+ | 
+ 3
+ | 
+ 4
+ | 
+ 5
+ | 
+ 6
+ | 
+ 7
+ | 
+ 8
+ | 
+ 9
+ | 
+ 20
+ | 
+ 1
+ | 
+ 2
+ | 
+ 3
+ | 
+ 4
+ | 
+ 5
+ | 
+ 6
+ | 
+ 7
+ | 
+ 8
+ | 
+ 9
+ | 
+ 30
+ | 
+ 1
+ | 
+
+bitmapCodecCount
+
+ | 
+ 
+ bitmapCodecArray (variable)
+
+ | 
+
+...
+
+ | 
+
+bitmapCodecCount (1 byte): An 8-bit, unsigned
+integer. The number of bitmap codec capability entries contained in the
+bitmapCodecArray field (the maximum allowed is 255).
+
+bitmapCodecArray (variable): A variable-length
+array containing a series of TS_BITMAPCODEC structures (section 2.2.7.2.10.1.1)
+that describes the supported bitmap codecs. The number of TS_BITMAPCODEC
+structures contained in the array is given by the bitmapCodecCount
+field.
+
+Additional resources
+
+Last updated on 
+ 2019-03-12
+
+

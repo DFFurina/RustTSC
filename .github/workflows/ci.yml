@@ -1,0 +1,206 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  # 仓库内 .cargo/config.toml 把 target-dir 指到 ../rusttsc-build/target，
+  # CI 上显式覆盖，避免相对路径跑到 runner 外面去。
+  CARGO_TARGET_DIR: target
+
+jobs:
+  fmt-clippy:
+    name: fmt + clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: fmt
+        run: cargo fmt --all -- --check
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+  test-linux:
+    name: test linux x64
+    runs-on: ubuntu-latest
+    needs: fmt-clippy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: install gui deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libwayland-dev libx11-dev libxi-dev libgl1-mesa-dev \
+            libasound2-dev pkg-config
+      - name: test
+        run: cargo test --workspace --lib --bins
+
+  test-windows:
+    name: test windows x64
+    runs-on: windows-latest
+    needs: fmt-clippy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: test
+        run: cargo test --workspace --lib --bins
+
+  test-macos:
+    name: test macos arm64
+    runs-on: macos-14
+    needs: fmt-clippy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: test
+        run: cargo test --workspace --lib --bins
+
+  build-matrix:
+    name: build ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    needs: test-linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Windows x64 客户端与服务端
+          - label: windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            tool: cargo
+          # Windows x86（32 位）客户端与服务端：用 cargo-xwin 免装 VS
+          - label: windows-x86
+            os: windows-latest
+            target: i686-pc-windows-msvc
+            tool: xwin
+          # macOS arm64 / x64
+          - label: macos-arm64
+            os: macos-14
+            target: aarch64-apple-darwin
+            tool: cargo
+          - label: macos-x64
+            os: macos-14
+            target: x86_64-apple-darwin
+            tool: cargo
+          # Linux x64 / x86
+          - label: linux-x64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            tool: cargo
+          - label: linux-x86
+            os: ubuntu-latest
+            target: i686-unknown-linux-gnu
+            tool: cargo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+
+      - name: gui deps (linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libwayland-dev libx11-dev libxi-dev libgl1-mesa-dev \
+            libasound2-dev pkg-config gcc-multilib
+
+      - name: install cargo-xwin
+        if: matrix.tool == 'xwin'
+        run: cargo install cargo-xwin --locked
+
+      - name: build (cargo)
+        if: matrix.tool == 'cargo'
+        run: |
+          cargo build --release --target ${{ matrix.target }} \
+            -p rusttsc-cli -p rusttsc-gui -p rusttsc-server -p rusttsc-cfg -p rusttsc-net
+
+      - name: build (cargo-xwin, 32-bit windows)
+        if: matrix.tool == 'xwin'
+        run: |
+          cargo xwin build --release --target ${{ matrix.target }} \
+            -p rusttsc-cli -p rusttsc-server -p rusttsc-cfg -p rusttsc-net
+
+      - name: upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rusttsc-${{ matrix.label }}
+          if-no-files-found: warn
+          path: |
+            target/${{ matrix.target }}/release/rusttsc*
+            target/${{ matrix.target }}/release/*.exe
+            target/${{ matrix.target }}/release/*.dll
+
+  build-android:
+    name: build android ${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    needs: test-linux
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: install cargo-ndk
+        run: cargo install cargo-ndk --locked
+      - name: build
+        run: |
+          cargo ndk -t ${{ matrix.abi }} --platform 24 --output-dir dist/android-${{ matrix.abi }} \
+            build --release -p rusttsc-cli -p rusttsc-cfg -p rusttsc-net
+      - name: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: rusttsc-android-${{ matrix.abi }}
+          if-no-files-found: warn
+          path: dist/android-${{ matrix.abi }}
+
+  release:
+    name: package release binaries
+    runs-on: ubuntu-latest
+    needs: [test-linux, build-matrix]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: linux x64 release binaries
+        run: |
+          cargo build --release -p rusttsc-cli -p rusttsc-server -p rusttsc-cfg -p rusttsc-net -p rusttsc-gui || true
+          ls -la target/release/ | head -50
+      - name: staging
+        run:
+          mkdir -p dist
+      - name: collect
+        run: |
+          for f in rusttsc rusttsc-gui rusttsc-server; do
+            if [ -f "target/release/$f" ]; then
+              install -m 0755 "target/release/$f" dist/ || true
+            fi
+          done
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rusttsc-release-linux-x64
+          if-no-files-found: warn
+          path: dist

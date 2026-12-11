@@ -1,0 +1,1992 @@
+# 错误/日志模板候选
+0JcRedirectionWarningTypeDefaultWWW	mstscax_dll A 0x0078E3E9
+2GFRdpEdpPolicyManager::CreateInstance failed!	mstscax_dll A 0x0072650D
+2GetCertificate failed	mstsc_exe A 0x0014F197
+AXControl::get_TransportSettings4 failed.	mstscax_dll A 0x006E5B50
+AcquireSharedCreds failed!	mstscax_dll A 0x006FB100
+AcquireTsCredentials failed!	mstscax_dll A 0x006FB320
+AddCapSet(TS_CAPSETTYPE_MULTIFRAGMENTUPDATES) failed!	mstscax_dll A 0x005E5620
+ApplyGatewayEncryptedAuthCookie failed!	mstscax_dll A 0x006E5668
+ApplyPromptForCreds failed!	mstscax_dll A 0x006E4E28
+ApplyPromptForCredsOnClient failed!	mstscax_dll A 0x006E41B0
+ApplyRDPSigningSettings failed!	mstsc_exe A 0x00140580 | mstscax_dll A 0x006E4DE0
+ApplyRdpSigningSettings failed.	mstscax_dll A 0x006E3D00
+ApplyRedirectionServerName failed!	mstscax_dll A 0x006E4E00
+ApplyTSWASettings failed!	mstsc_exe A 0x001405A0
+AssignDeviceChannelAndSendNotification failed	mstscax_dll A 0x006C1BB8
+BRdpClipClient_CreateInstance failed!	mstscax_dll A 0x0070B5AF
+Bind sink TSC_EVENT_ON_INPUT_IDLE_TIMER failed!	mstscax_dll A 0x006EC3F8
+Bind sink TSC_EVENT_ON_RECEIVED_CAPS failed	mstscax_dll A 0x0070E3B0
+Bind sink TSC_EVENT_ON_SENDBUFFERSAVAILABLE failed	mstscax_dll A 0x0070E600
+Bind sink TSC_EVENT_ON_UNHANDLED_FASTPATH_UPDATE failed	mstscax_dll A 0x0070E3E0
+Bind sink TSC_EVENT_TRANS_DISCONNECTED failed	mstscax_dll A 0x0070E550
+Bind to RdpWindowedMappedRendererSinkMap failed	mstscax_dll A 0x006C43B8
+BindNotificationSink(TSC_EVENT_ON_DESKTOP_SIZE_CHANGE) failed!	mstscax_dll A 0x006FB698
+BindNotificationSink(TSC_EVENT_PROP_CHANGE_DISPLAY_VIEW_ORIENTATION) failed!	mstscax_dll A 0x006FB6E0
+BindNotificationSink(TSC_EVENT_PROP_COUNTER_ROTATE_TOP_LANDSCAPE_DISPLAY) failed!	mstscax_dll A 0x006FB820
+CAAHttpClientChannel::Initialize failed	mstscax_dll A 0x00724E58
+CACHE: RdpCacheDatabase::CacheToSurface failed!	mstscax_dll A 0x005FD8E8
+CACHE: RdpCacheDatabase::EvictCacheEntry failed!	mstscax_dll A 0x006F3A68
+CACHE: RdpCacheDatabase::SurfaceToCache failed!	mstscax_dll A 0x006F3AD0
+CClientRdrVirtualChannel::CreateInstance failed!	mstscax_dll A 0x0070B7A8
+CClientVirtualChannel failed to initialize	mstscax_dll A 0x006F67D0
+CCommonVCChannel::InitializeChannel failed	mstscax_dll A 0x006B17A0
+CCredentialsPlugin::CreateInstance() failed	mstscax_dll A 0x006C7E20
+CDuiCoreWindowDialog::Initialize failed from CDuiCertificateErrorDialog::Initialize	mstscax_dll A 0x006A7300
+CDuiCoreWindowDialog::Initialize failed from CDuiDeviceRedirectionWarningDialog::Initialize	mstscax_dll A 0x006A6AF0
+CDuiCoreWindowDialog::Initialize failed from CDuiGatewayConsentDialog::Initialize	mstscax_dll A 0x006A7CC0
+CIdleSynchronizer: ITSCoreApi::GetInput failed	mstscax_dll A 0x006C0850
+CIdleSynchronizer: ITSWin32Input::ForceSendInputEvent failed	mstscax_dll A 0x006C0958
+CMMChannelManager::Initialize failed	mstscax_dll A 0x006EAB10
+CMsRdpDevice::Initialize failed	mstscax_dll A 0x006E0B50
+CMsRdpDrive::Initialize failed	mstscax_dll A 0x006E1F68
+CMsTsAx::put_RedirectDynamicDevices failed	mstscax_dll A 0x006E1208
+CMsTscAx::UpdateSessionDisplaySettings failed	mstscax_dll A 0x006DFA68
+CMsTscAx::get_DeviceCollection failed	mstscax_dll A 0x006E1078
+CMsTscAx::get_DriveCollection failed	mstscax_dll A 0x006E0EA0
+CMsTscAx::get_RedirectDynamicDrives failed	mstscax_dll A 0x006E0EF8
+CMsTscAx::put_RedirectDynamicDrives failed	mstscax_dll A 0x006E0F28
+CMstscAx::get_RedirectDynamicDevices failed	mstscax_dll A 0x006E10A0
+CPropertyBinder: TSLoadString failed	mstscax_dll A 0x007008A8
+CRDPCollection::CreateInstance failed	mstsc_exe A 0x0014B760 | mstscax_dll A 0x006D9C00
+CRDPNsCodec_CreateInstance failed!	mstscax_dll A 0x006F36B0
+CRDPSource::FlushAllPinsForStop() - pStream->FlushSamples() failed.	mstscax_dll A 0x006EB9A0
+CRDPSource::FlushPin() - pStream->FlushSamples() failed.	mstscax_dll A 0x006EB9E8
+CRDPSource::MonitorChanged() failed.	mstscax_dll A 0x006EBB18
+CRDPSource::OnEndOfStream() - pStream->OnEndOfStream() failed.	mstscax_dll A 0x006EBA28
+CRDPStream::CRDPStream failed	mstscax_dll A 0x006EBA98
+CRdpAACDecoder::CreateInstance spObj->Initialize failed	mstscax_dll A 0x006E96F0
+CRdpAACDecoder::Decode SetSampleDuration failed	mstscax_dll A 0x006E9B48
+CRdpAACDecoder::Decode m_spMFTDecoderObj->GetOutputStreamInfo failed	mstscax_dll A 0x006E9CC0
+CRdpAACDecoder::Decode m_spMFTDecoderObj->ProcessOutput failed	mstscax_dll A 0x006E9D40
+CRdpAACDecoder::Decode m_spMFWrapper->TS_MFCreateMemoryBuffer failed	mstscax_dll A 0x006E99B0
+CRdpAACDecoder::Decode m_spMFWrapper->TS_MFCreateSample failed	mstscax_dll A 0x006E9B08
+CRdpAACDecoder::Decode spBufferIn->Lock failed	mstscax_dll A 0x006E9A70
+CRdpAACDecoder::Decode spBufferIn->SetCurrentLength failed	mstscax_dll A 0x006E99F8
+CRdpAACDecoder::Decode spBufferIn->Unlock failed	mstscax_dll A 0x006E9C80
+CRdpAACDecoder::Decode spBufferOut->GetCurrentLength failed	mstscax_dll A 0x006E9B78
+CRdpAACDecoder::Decode spBufferOut->Lock failed	mstscax_dll A 0x006E9BF8
+CRdpAACDecoder::Decode spBufferOut->Unlock failed	mstscax_dll A 0x006E9D80
+CRdpAACDecoder::Decode spSampleIn->AddBuffer failed	mstscax_dll A 0x006E9A38
+CRdpAACDecoder::Decode spSampleOut->AddBuffer failed	mstscax_dll A 0x006E9D08
+CRdpAACDecoder::Initialize GetStreamCount failed	mstscax_dll A 0x006E9918
+CRdpAACDecoder::Initialize GetStreamIDs failed	mstscax_dll A 0x006E9950
+CRdpAACEncoder::CreateInstance spObj->Initialize failed	mstscax_dll A 0x006E8D78
+CRdpAACEncoder::Encode failed (m_dwCurrentFormatSamplesPerSecond == 0)	mstscax_dll A 0x006E92C0
+CRdpAACEncoder::Encode m_spMFTEncoderObj->GetOutputStreamInfo failed	mstscax_dll A 0x006E9640
+CRdpAACEncoder::Encode m_spMFWrapper->TS_MFCreateMemoryBuffer failed	mstscax_dll A 0x006E94E0
+CRdpAACEncoder::Encode m_spMFWrapper->TS_MFCreateSample failed	mstscax_dll A 0x006E9698
+CRdpAACEncoder::Encode spBufferIn->Lock failed	mstscax_dll A 0x006E9420
+CRdpAACEncoder::Encode spBufferIn->SetCurrentLength failed	mstscax_dll A 0x006E93A8
+CRdpAACEncoder::Encode spBufferIn->Unlock failed	mstscax_dll A 0x006E9600
+CRdpAACEncoder::Encode spBufferOut->GetCurrentLength failed	mstscax_dll A 0x006E9580
+CRdpAACEncoder::Encode spBufferOut->Lock failed	mstscax_dll A 0x006E9790
+CRdpAACEncoder::Encode spBufferOut->Unlock failed	mstscax_dll A 0x006E9810
+CRdpAACEncoder::Encode spMFWrapper->TS_MFCreateSample failed	mstscax_dll A 0x006E9268
+CRdpAACEncoder::Encode spSampleIn->AddBuffer failed	mstscax_dll A 0x006E93E8
+CRdpAACEncoder::Encode spSampleIn->SetSampleDuration failed	mstscax_dll A 0x006E9460
+CRdpAACEncoder::Encode spSampleIn->SetSampleTime failed	mstscax_dll A 0x006E94A0
+CRdpAACEncoder::Encode spSampleOut->AddBuffer failed	mstscax_dll A 0x006E9548
+CRdpAACEncoder::Initialize CoInitializeEx failed	mstscax_dll A 0x006E8E78
+CRdpAACEncoder::Initialize GetStreamCount failed	mstscax_dll A 0x006E8DB0
+CRdpAACEncoder::Initialize GetStreamIDs failed	mstscax_dll A 0x006E8DE8
+CRdpAACEncoder::SetInputType(NULL) failed	mstscax_dll A 0x006E9308
+CRdpAACEncoder::SetInputType(spInputType) failed	mstscax_dll A 0x006E9338
+CRdpAACEncoder::Start ProcessMessage failed	mstscax_dll A 0x006E9370
+CRdpAudioController::InitializeInstance failed to create playback object.	mstscax_dll A 0x006B4430
+CRdpComposedMappedRenderer_CreateInstance() failed.  Will try other renderer types.	mstscax_dll A 0x006C3D80
+CRdpComposedVideoRenderer::CreateInstance() failed	mstscax_dll A 0x006C5B70
+CRdpCompositePrimarySurface InitializeInstance failed	mstscax_dll A 0x006F35E8
+CRdpCompositePrimarySurface RdpX_CreateObject failed. Expected on non-Windows systems	mstscax_dll A 0x006F3590
+CRdpD2DPixelMap::CreateFromTexture failed	mstscax_dll A 0x006C1140
+CRdpDX11Texture2DPixelMap::CreateFromTexture failed	mstscax_dll A 0x006BE458
+CRdpHardwareCompositePrimarySurface InitializeInstance failed	mstscax_dll A 0x006C6C20
+CRdpHardwareCompositePrimarySurface RdpX_CreateObject failed	mstscax_dll A 0x006C6C90
+CRdpMeanVarianceStatTracker::CreateInstance() failed	mstscax_dll A 0x006C4638
+CRdpMeanVarianceStatTracker::CreateInstance(Compressed) failed	mstscax_dll A 0x006C6590
+CRdpMeanVarianceStatTracker::CreateInstance(Uncompressed) failed	mstscax_dll A 0x006C65D0
+CRdpNullRenderer::CreateInstance() failed	mstscax_dll A 0x006C3A50
+CRdpSettingsStore::ApplyCertSignature failed	mstsc_exe A 0x0014E6B0 | mstscax_dll A 0x006F6E78
+CRdpSettingsStore::CalculateSignScopeLength failed	mstsc_exe A 0x0014EB90 | mstscax_dll A 0x006F7138
+CRdpSettingsStore::GenerateSecureSettingsBlob failed	mstsc_exe A 0x0014E8C0 | mstscax_dll A 0x006F6EF8
+CRdpSettingsStore::GetSignature failed	mstsc_exe A 0x0014E7D0 | mstscax_dll A 0x005FDD68
+CRdpSettingsStore::GetSignatureType failed	mstsc_exe A 0x0014E7A0 | mstscax_dll A 0x006F6E30
+CRdpSettingsStore::InitializeSignature failed.	mstsc_exe A 0x0014E828 | mstscax_dll A 0x006F6F90
+CRdpSettingsStore::SetUnsignedBlob failed	mstsc_exe A 0x0014E8F8 | mstscax_dll A 0x006F6F30
+CRdpSettingsStore::VerifySenstitiveSettings failed	mstsc_exe A 0x0014E888 | mstscax_dll A 0x006F6EC0
+CRdpSettingsStore::VerifySignature failed	mstsc_exe A 0x0014E7F8 | mstscax_dll A 0x006F6F60
+CRdpSumStatTracker::CreateInstance() failed	mstscax_dll A 0x006C53A0
+CRdpSurfacePresenter::CreateInstance failed!	mstscax_dll A 0x006E01A0
+CRdpSurfacePresenter::RequestFrame failed!	mstscax_dll A 0x006E05F8
+CRdpVideoFramerateTracker::CreateInstance() failed	mstscax_dll A 0x006C5440
+CRdpWin32HookEvents::CreateInstance failed	mstscax_dll A 0x006BDF20
+CRdpWinAudioWaveoutPlayback::GetPosition waveOutGetPosition failed	mstscax_dll A 0x006B4620
+CRdpWindowedMappedRenderer::CreateInstance() failed.  Will try other renderer types.	mstscax_dll A 0x006C3D20
+CTSAutoReconnectionHandler.Initialize failed	mstscax_dll A 0x005E2938
+CTSBufferPool::CreateInstance failed!	mstscax_dll A 0x006C6CF0
+CTSBufferResult::CreateInstance failed!	mstsc_exe A 0x00159550 | mstscax_dll A 0x006DBB70
+CTSBufferResult::CreateInstancePool failed!	mstsc_exe A 0x00158FF0 | mstscax_dll A 0x006DB5C0
+CTSClientPrintDriver::Initialize failed	mstscax_dll A 0x006E7240
+CTSCoreObject::Initialize failed!	mstscax_dll A 0x006FB428
+CTSCredManAssistant::CreateInstance failed	mstscax_dll A 0x005FB478
+CTSCredManAssistant::CreateInstance failed!	mstsc_exe A 0x001412C8 | mstscax_dll A 0x006DF948
+CTSCryptUtils::ProtectCredential failed	mstscax_dll A 0x007048D0
+CTSCryptUtils::StringToBinary(EpCertificate) failed !	mstscax_dll A 0x006E6CF8
+CTSCryptUtils::StringToBinary(ServerAuthBlob) failed !	mstscax_dll A 0x006E6C78
+CTSDXPlayer::AreFilterInputsConnected() - pCurrentFilter->EnumPins() failed.	mstscax_dll A 0x006EB860
+CTSDXPlayer::Initialize failed	mstscax_dll A 0x006EB0F0
+CTSDXPlayer::IsFilterConnected() - pCurrentPin->QueryDirection() failed.	mstscax_dll A 0x006EB8B0
+CTSDXPlayer::OnPlaybackStarted() - pResult->GetBuffer() failed.	mstscax_dll A 0x005FCAB0
+CTSDXPlayer::OnServerMediaFormat. Invalid TS_AM_MEDIA_TYPE blob received	mstscax_dll A 0x005FC970
+CTSDXPlayer::SetAllocatorProps() - pResult->GetBuffer() failed.	mstscax_dll A 0x006EB2A0
+CTSDXPlayer::Shutdown() - CBasePlayer::Shutdown() failed.	mstscax_dll A 0x006EB218
+CTSDXPlayer::Shutdown() - SpecificShutdown() failed.	mstscax_dll A 0x006EB1E0
+CTSDXPlayer::StartPlayback() - CTSDXPlayer::PreStartInitialization() failed.	mstscax_dll A 0x006EB690
+CTSDXPlayer::StartPlayback() - StartGraph() failed.	mstscax_dll A 0x006EB650
+CTSDXPlayer::StartPlayback() - StopGraph() failed.	mstscax_dll A 0x006EB618
+CTSDXPlayer::TryGetQualPropInterface() - pFilterGraph->EnumFilters() failed.	mstscax_dll A 0x006EB810
+CTSDrive::GetInstanceOf failed	mstscax_dll A 0x00706E70
+CTSDrive::GetRedirectionState failed	mstscax_dll A 0x00706EA8
+CTSDrive::Initialize failed	mstscax_dll A 0x00706ED0
+CTSDriveCollection::GetDriveByIndex failed	mstscax_dll A 0x00706F30
+CTSDriveCollection::GetDriveCount failed	mstscax_dll A 0x00706F80
+CTSDriveCollection::GetInitializedInstanceOf failed	mstscax_dll A 0x006F1998
+CTSDriveCollection::GetInitializedInstanceOf failed!	mstscax_dll A 0x006E1F30
+CTSDriveCollection::Initialize failed!	mstscax_dll A 0x00706FB0
+CTSGraphicsDrawNineGridHandler_CreateInstance failed!	mstscax_dll A 0x006A33E0
+CTSGraphicsSurfaceBase::AddUpdateRegion failed!	mstscax_dll A 0x006A4AE0
+CTSGraphicsSurfaceBase::FastBltPlanar failed!	mstscax_dll A 0x006A49B8
+CTSGraphicsSurfaceBase::Initialize failed!	mstscax_dll A 0x006A4770
+CTSMFPlayer::OnPlaybackStarted() - pResult->GetBuffer() failed.	mstscax_dll A 0x0071AD50
+CTSMFPlayer::Shutdown() - CBasePlayer::Shutdown() failed.	mstscax_dll A 0x0071AE58
+CTSMFPlayer::Shutdown() - SpecificShutdown() failed.	mstscax_dll A 0x0071AE98
+CTSMfWrapper::CreateInstance() failed	mstscax_dll A 0x006C5378
+CTSMonitorConfig::CreateInstance failed!	mstscax_dll A 0x006A3368
+CTSMsg::CreateInstancePool failed!	mstsc_exe A 0x00159020 | mstscax_dll A 0x006DB5F0
+CTSNetBuffer::CreateInstancePool failed!	mstscax_dll A 0x006A9F98
+CTSNetworkDetectCoreObject::OnConnected() failed.	mstscax_dll A 0x005E33D0
+CTSNetworkDetectCoreObject::OnDisconnected() failed.	mstscax_dll A 0x006AC1C8
+CTSProtocolHandlerBase::OnDisconnected failed.	mstscax_dll A 0x006AD9B8
+CTSProtocolHandlerBase::SendBuffer failed!	mstscax_dll A 0x006BA098
+CTSRdpConnectionStack::CreateInstance failed!	mstscax_dll A 0x006AA518
+CTSSimpleComPtrArray<IRDPSurfacePresenterOverlay>::Add failed	mstscax_dll A 0x0071D768
+CTSSimpleComPtrArray<IRDPSurfacePresenterOverlay>::Remove failed	mstscax_dll A 0x0071D720
+CTSSimpleEnumerator::Skip failed	mstscax_dll A 0x00708D58
+CTSSyncWaitResult::CreateInstancePool failed!	mstsc_exe A 0x00158FC0 | mstscax_dll A 0x006DB618
+CTSUnknown::Initialize failed	mstscax_dll A 0x005E5FD8
+CTSUnknown::TerminateConfiguration failed	mstscax_dll A 0x006B2448
+CTSUpdateBufferResultPool::GetPooledObject failed	mstscax_dll A 0x006AEF78
+CTSWindowInformation failed to initialize	mstscax_dll A 0x006C1240
+CTSWindowInformation::CreateInstance failed	mstscax_dll A 0x005EAD20
+CTsAuthUi.Initialize failed!	mstscax_dll A 0x006F9A90
+CTsAuthUtil::GetAuthLevel failed!	mstscax_dll A 0x006AAC68
+CTsRdpCertSignature::GetCertificateChainContext failed	mstsc_exe A 0x00144C88 | mstscax_dll A 0x006E5308
+CTsRdpCertSignature::GetCertificateThumbPrint failed	mstsc_exe A 0x00144C50 | mstscax_dll A 0x006E52D0
+CTsRdpSignature::Initialize failed	mstsc_exe A 0x0014EAB8 | mstscax_dll A 0x005FDEE0
+CTsRequest::Initialize failed	mstscax_dll A 0x0071A740
+CTsUsbRequest::CreateInstance failed	mstscax_dll A 0x0071A6A8
+CTscAuthenticationBlob::CreateInstance failed!	mstscax_dll A 0x005FFFD0
+CTscCertErrorDialog	mstscax_dll A 0x006FEB40
+CTscComHelper::StartRemoteApplication failed!	mstsc_exe A 0x00145A20
+CTscCredentialsQueryUi::CreateInstance failed!	mstsc_exe A 0x0014D2F0 | mstscax_dll A 0x006E1E88
+CTscCredentialsQueryUi::GetCredType failed	mstscax_dll A 0x006FEEA0
+CTscCredentialsQueryUi::GetUserName failed	mstscax_dll A 0x006FEF10
+CTscCredentialsQueryUi::UnpackBlob failed	mstscax_dll A 0x006E1E58
+CTscCredsAssistant::CreateInstance failed!	mstscax_dll A 0x006F9AB0
+CTscProxyUtil::GetEffectiveSettings failed	mstsc_exe A 0x001417D8 | mstscax_dll A 0x005FB0A8
+CTscRedirectorAuthInfo::CreateInstance failed!	mstscax_dll A 0x006BA4B0
+CTscRemoteSession.Initialize failed	mstsc_exe A 0x00145978
+CTscRemoteSession::CreateInstance failed	mstsc_exe A 0x0013FFC8
+CTscRemoteSession::CreateInstance failed!	mstsc_exe A 0x0013F768
+CTscRemoteSession::StartShell failed	mstsc_exe A 0x0013FFF8
+CTscServerAuthErrorDialog::Initialize failed!	mstscax_dll A 0x006FEB58
+CTscSettings::LoadDrives failed!	mstsc_exe A 0x00145490
+CTscSettings::LoadRedirectedCameras failed!	mstsc_exe A 0x00145460
+CTscSettings::LoadRedirectedDrivesAndDevices failed	mstsc_exe A 0x00145678
+CTscSettings::LoadSupportedDevices failed!	mstsc_exe A 0x001454B8
+CTscSettings::LoadSupportedPnPDevices failed!	mstsc_exe A 0x00145400
+CTscSettings::LoadSupportedUsbDevices failed!	mstsc_exe A 0x00145430
+CUsbRedirectionControl::CreateInstance failed	mstscax_dll A 0x00719DD8
+CUsbRedirectionControl::Initialize failed	mstscax_dll A 0x00719DA8
+Cannot GetSurfaceDecoder for RDPGFX_CODECID_CAPROGRESSIVE_V1/V2	mstscax_dll A 0x006F4140
+Cannot allocate memory for media format.  pTsAmMediaType->cbFormat is too large and would overflow.	mstscax_dll A 0x00603670
+Cannot get RdpgfxCapsAvcDisable caps	mstscax_dll A 0x005FD618
+Cannot get RdpgfxCapsH264Enabled caps	mstscax_dll A 0x005FD5F0
+CertChainContextToArray failed	mstsc_exe A 0x0014F298 | mstscax_dll A 0x006B04C8
+CertDuplicateCertificateChain failed	mstscax_dll A 0x006DEA78
+CertErrorDialogDisplayed	mstscax_dll A 0x006FA630
+CertGetCertificateContextProperty failed!	mstscax_dll A 0x006FEB10
+Channel->Write failed	mstscax_dll A 0x00729990
+Channel::StartWrite failed	mstscax_dll A 0x006B1978
+ChannelRunLengthDecode failed	mstscax_dll A 0x00716460
+CheckCertificate failed!	mstscax_dll A 0x006AFB88
+CheckSendingCredentials failed!	mstscax_dll A 0x006FFCE0
+ClearCredentials failed!	mstscax_dll A 0x005FFE00
+CloseVirtualChannel failed!	mstscax_dll A 0x0070C178
+CompareWithRedirectedCertificate failed!	mstscax_dll A 0x005E6DE8
+CompressRdp8::Initialize() failed!	mstscax_dll A 0x006B1900
+CompressRdp8__CreateInstance failed!	mstscax_dll A 0x006B18D8
+ConstructCertificateChain failed!	mstsc_exe A 0x0014F5D0 | mstscax_dll A 0x006B0800
+CopyTo ppCredManAssistant failed!	mstsc_exe A 0x0014F7C8 | mstscax_dll A 0x006F7280
+CopyTo ppCredentialsQueryUi failed!	mstsc_exe A 0x0014D8E8 | mstscax_dll A 0x006F2CC0
+CopyTo ppCredsAssistant failed!	mstscax_dll A 0x006FEDB8
+CopyTo ppRdpStack failed	mstscax_dll A 0x006AA720
+Could not find DUI element by ID (certificate error list)	mstscax_dll A 0x006A7658
+Create ITSTransport failed	mstscax_dll A 0x00605748
+CreateDeviceChannel failed	mstscax_dll A 0x006C1CA0
+CreateDeviceResources failed in RdpWin32RemoteAppPresenter::GetTexture	mstscax_dll A 0x006C1020
+CreateDeviceResources failed in RdpWin32RemoteAppPresenter::Present	mstscax_dll A 0x005EB950
+CreateDeviceResources failed in RdpWinDesktopRemoteAppUIManager::Present	mstscax_dll A 0x005EA920
+CreateDeviceResources failed in RdpWinDesktopRemoteAppWindow::Present	mstscax_dll A 0x006BEE80
+CreateInstance failed for CTSBufferResult!	mstsc_exe A 0x00159340 | mstscax_dll A 0x005F6EB0
+CreateInstance failed for CTSMsg!	mstsc_exe A 0x00159280 | mstscax_dll A 0x006DB8A0
+CreateInstance failed for CTSNetBuffer!	mstscax_dll A 0x006AA020
+CreateInstance of CMsRdpDevice failed	mstscax_dll A 0x006E0B70
+CreateInstance of CMsRdpDrive failed	mstscax_dll A 0x006E1F88
+CreateRdpUdpStreamWrapper failed	mstscax_dll A 0x005F1118
+CreateTSDXPlayer failed	mstscax_dll A 0x006EAC70
+CreateTSMFMediaSource failed	mstscax_dll A 0x0071AFF0
+CreateTSMFPlayer failed	mstscax_dll A 0x006EAC58
+CredDelete failed	mstsc_exe A 0x0014D2D8 | mstscax_dll A 0x00706BE0
+CredDelete for canonical name failed	mstsc_exe A 0x0014D2B0 | mstscax_dll A 0x00706B80
+CredDelete(SPN) failed	mstsc_exe A 0x0014F978 | mstscax_dll A 0x006F7490
+CredDelete(Server) failed	mstsc_exe A 0x0014F990 | mstscax_dll A 0x006F74A8
+CredDelete(Server,CRED_TYPE_DOMAIN_EXTENDED) failed	mstsc_exe A 0x0014F940 | mstscax_dll A 0x006F7458
+CredProtect() failed	mstscax_dll A 0x005F6CA0
+CredProtect(NULL) failed	mstscax_dll A 0x005F6D98
+CredRead(Server) failed	mstsc_exe A 0x0014F9B0 | mstscax_dll A 0x006F7398
+CredReadDomainCredentials failed	mstsc_exe A 0x0014D288 | mstscax_dll A 0x00706BA8
+CredUnprotect(NULL) failed	mstscax_dll A 0x005F6DB8
+CredWrite failed	mstsc_exe A 0x0014FA08 | mstscax_dll A 0x006F7638
+CredWriteDomainCredentials failed	mstsc_exe A 0x0014D448 | mstscax_dll A 0x00706DE8
+CredWriteDomainCredentials for canonical name failed	mstsc_exe A 0x0014D470 | mstscax_dll A 0x00706DB0
+CredentialsClientChannel::Initialize failed!	mstscax_dll A 0x006C7F50
+Creds.Attach failed!	mstsc_exe A 0x0013FC28
+CryptUIDlgViewCertificate failed	mstsc_exe A 0x00146CF8
+DecompressRdp8__CreateInstance failed!	mstscax_dll A 0x006B1888
+DeleteSavedCreds failed!	mstscax_dll A 0x006DF918
+DeleteSavedCreds(CRED_TYPE_DOMAIN_PASSWORD) failed	mstsc_exe A 0x0014F908 | mstscax_dll A 0x006F7420
+DeleteSavedCreds(CRED_TYPE_GENERIC) failed	mstsc_exe A 0x0014F8D8 | mstscax_dll A 0x006F7300
+DhvRdpRemoteAppPlugin::OnInitialize failed.	mstscax_dll A 0x00709705
+DisableDeviceRedirectionInCollectionfailed!	mstscax_dll A 0x006FFF18
+DisableDriveRedirectionInCollectionfailed!	mstscax_dll A 0x006FFFE0
+DisplayCertificateError failed	mstscax_dll A 0x006A7698
+EQueryInterface(IID_IRDPRecorderDataConsumer) failed!	mstscax_dll A 0x00700A7F
+ERDPENCGDIHLP_TransferBitmapBits failed!	mstscax_dll A 0x005F6367
+Error creating surface decoder from RdpSurfaceDecoderFactory	mstscax_dll A 0x006F4E80
+ExtractRedirectedCertificate failed!	mstscax_dll A 0x006BA218
+Failed CRDPFastPathOrderupdate::Initialize()	mstscax_dll A 0x006DA0A8
+Failed CTSConnectionHandler::OnNotifyPublicKey	mstscax_dll A 0x006AC198
+Failed CTSMfWrapper::CreateInstance	mstscax_dll A 0x006EA988
+Failed CTSProtocolHandlerBase::Initialize	mstscax_dll A 0x006AA0A0
+Failed CreateTSDshowSource	mstscax_dll A 0x006EB1C0
+Failed CreateTSMediaSample	mstscax_dll A 0x0071BC60
+Failed GetProperty TS_PROP_MTSTACK_REQUEST_ID	mstscax_dll A 0x006A8848
+Failed OnNewChannelConnection call	mstscax_dll A 0x006A9E08
+Failed ProcessExternalVirtualChannelPlugins	mstscax_dll A 0x00727C38
+Failed ProcessStaticVirtualChannelPlugins	mstscax_dll A 0x00727CA0
+Failed Startpacking(TS_UPDATETYPE_BITMAP)	mstscax_dll A 0x006DA578
+Failed Startpacking(TS_UPDATETYPE_MOUSEPTR_COLOR)	mstscax_dll A 0x005F6390
+Failed Startpacking(TS_UPDATETYPE_MOUSEPTR_LARGE_POINTER)	mstscax_dll A 0x005F6400
+Failed Startpacking(TS_UPDATETYPE_MOUSEPTR_POINTER)	mstscax_dll A 0x005F63C8
+Failed Startpacking(TS_UPDATETYPE_ORDERS)	mstscax_dll A 0x006DA4B8
+Failed TS_MFCreateMemoryBuffer	mstscax_dll A 0x006035F8
+Failed TS_MFCreateSample	mstscax_dll A 0x006035A0
+Failed WTSRegisterSessionNotification	mstscax_dll A 0x005E2598
+Failed configuring for RDmi creds, non-fatal	mstscax_dll A 0x005FAF88
+Failed initializing RdpBoundsAccumulator	mstscax_dll A 0x006D0B50
+Failed put_CLXCmdLine	mstsc_exe A 0x001404C0
+Failed put_CLXCmdLine.	mstscax_dll A 0x006E62A8
+Failed to Apply Redirection Settings	mstscax_dll A 0x006E4BE0
+Failed to ApplyPromptForCreds	mstscax_dll A 0x006E4190
+Failed to ApplyRedirectionServerName	mstscax_dll A 0x006E40B8
+Failed to CRdpDeviceRedirectionConfig::GetUpdateDeviceInterface	mstscax_dll A 0x006058F0
+Failed to Clear RDPX_TRANSPORT_PROPERTY_CONNECTED_NETSTREAM property	mstscax_dll A 0x0070ED80
+Failed to GetIUnknownProperty TS_PROP_WIN32CORE_TASKBAR_INTERFACE	mstscax_dll A 0x006BEEE0
+Failed to GetInterface XInterfaceId_RdpXInterfaceDesktopRemoteAppCore.	mstscax_dll A 0x00709990
+Failed to QI CTSNetworkDetectCoreObject for IID_IRDPNetworkDetectClientMgr	mstscax_dll A 0x0071FB20
+Failed to QI CoreObject interface for CTSNetworkDetectCoreObject	mstscax_dll A 0x0071F9C0
+Failed to QI IRDPCollection on running context.	mstsc_exe A 0x00148708 | mstscax_dll A 0x006D1CF8
+Failed to QI ITSGraphicsPalette for ITSGraphicsEx	mstscax_dll A 0x006A6598
+Failed to QI ITSGraphicsPalette for ITSWin32GraphicsPalette	mstscax_dll A 0x006A4140
+Failed to QI ITscAuthInfo for ITscServerCertProvider	mstscax_dll A 0x006AABA8
+Failed to QI for IMsRdpClientShell	mstscax_dll A 0x006DDB18
+Failed to QI for IRDPENCNetStream	mstsc_exe A 0x00148620 | mstscax_dll A 0x006D1B50
+Failed to QI for IRDPENCPlatformContext	mstsc_exe A 0x00149E18 | mstscax_dll A 0x006D38D0
+Failed to QI for IRDPMGXProvider	mstscax_dll A 0x006B2FF8
+Failed to QI for IRDPNetworkDetectTransport	mstscax_dll A 0x0071FA80
+Failed to QI for IRDPRecorderDataConsumerEvents	mstscax_dll A 0x006F9198
+Failed to QI for ITSCapabilities	mstscax_dll A 0x00728EB0
+Failed to QI for ITSClientPlugin	mstscax_dll A 0x0071E3F0
+Failed to QI for ITSCoreAPIInternal	mstscax_dll A 0x006B1FE0
+Failed to QI for ITSCoreApiInternal	mstscax_dll A 0x00601460
+Failed to QI for ITSGraphicsEx	mstscax_dll A 0x005FEE20
+Failed to QI for ITSInstance	mstscax_dll A 0x006FC908
+Failed to QI for ITSInstance in context	mstscax_dll A 0x006B0CE8
+Failed to QI for ITSWin32GraphicsSurface	mstscax_dll A 0x006FE3B8
+Failed to QI for ITSWin32GraphicsSurfacePrimary	mstscax_dll A 0x006F8D90
+Failed to QI for IWTSListener	mstscax_dll A 0x0071A2B0
+Failed to QI for IWTSVirtualChannelCallbackEx	mstscax_dll A 0x005E6098
+Failed to QI for IWTSVirtualChannelCallbackEx since callback was NULL	mstscax_dll A 0x005E60D0
+Failed to QI for the CRDPEncRecorderPlugin	mstscax_dll A 0x006B2E50
+Failed to QI for the IRDPCoreConnectionMgr	mstscax_dll A 0x006B2D90
+Failed to QI network detector for IID_IRDPNetworkQualityManager	mstscax_dll A 0x0071FA40
+Failed to QI on CRdpBaseCoreApi	mstscax_dll A 0x0071DC18
+Failed to QI ourselves for IRdpBaseCoreApi	mstscax_dll A 0x00603930
+Failed to QI spClx for IID_ITSCLX	mstscax_dll A 0x0071ED50
+Failed to QI spCoreObject for IID_IRDPNetworkDetectClientMgr	mstscax_dll A 0x0071EF68
+Failed to QI spCoreObject for IID_ITSGraphics	mstscax_dll A 0x0071ED80
+Failed to QI spCoreObject for IID_ITSInput	mstscax_dll A 0x0071ED08
+Failed to QI spCoreObject for IID_ITSTransportStack	mstscax_dll A 0x0071EEC0
+Failed to QI spCoreObject for IID_ITSTransportStackFactory	mstscax_dll A 0x0071EE40
+Failed to QI spCoreObject for IID_ITSVirtualChannelPluginLoader	mstscax_dll A 0x0071EE80
+Failed to QI spGraphicsStack for IID_ITSCoreGraphicsStack	mstscax_dll A 0x0071ECB0
+Failed to QI the IRDPENCNetStream	mstscax_dll A 0x006CEE08
+Failed to QI the transport filter for ITscServerCertProvider	mstscax_dll A 0x006AAC08
+Failed to SetRdpXInterface for RdpDirectServerName	mstscax_dll A 0x0070ED08
+Failed to SetRdpXInterface for localIp	mstsc_exe A 0x001541D0 | mstscax_dll A 0x006CF2E8
+Failed to SetRdpXInterface for remoteIp	mstsc_exe A 0x001541A8 | mstscax_dll A 0x006CF1F8
+Failed to SetVirtualChannelPluginList on vc loader	mstscax_dll A 0x0071E578
+Failed to TS_PROP_CONNECTION_MODE_PREFIX property!	mstscax_dll A 0x00729020
+Failed to TsOpenMemorySettingsStore	mstscax_dll A 0x006E1780
+Failed to add TrackpackCursorOverlay to IRDPSurfacePresenter	mstscax_dll A 0x006E28F8
+Failed to add cancel command to CDuiCertificateErrorDialog	mstscax_dll A 0x006A7398
+Failed to add cancel command to CDuiDeviceRedirectionWarningDialog	mstscax_dll A 0x006A6BA0
+Failed to add cancel command to CDuiGatewayConsentDialog	mstscax_dll A 0x006A7D50
+Failed to add certificate error to UI tree	mstscax_dll A 0x006A77D8
+Failed to add close command to CDuiCertificateErrorDialog	mstscax_dll A 0x006A73D8
+Failed to add connect command to CDuiCertificateErrorDialog	mstscax_dll A 0x006A7358
+Failed to add connect command to CDuiDeviceRedirectionWarningDialog	mstscax_dll A 0x006A6B50
+Failed to add ok command to CDuiGatewayConsentDialog	mstscax_dll A 0x006A7D18
+Failed to add sub-region to the RdpGfxClientChannel subregion list	mstscax_dll A 0x006C6F20
+Failed to add window to RdpXSPtrArray	mstscax_dll A 0x006BE358
+Failed to allocate buffer for IOCTL_TSUSBGD_PNP_QUERY_DEVICE_TEXT	mstscax_dll A 0x00603440
+Failed to allocate m_channelVolume	mstscax_dll A 0x0071C330
+Failed to apply Gateway AuthCookieServerAddr	mstscax_dll A 0x006E5F40
+Failed to apply Gateway AuthLoginPage	mstscax_dll A 0x006E5E20
+Failed to apply Gateway CredSharing	mstscax_dll A 0x006E5EF0
+Failed to apply Gateway EncryptedAuthCookie	mstscax_dll A 0x006E41D8
+Failed to apply Gateway PreAuthServer	mstscax_dll A 0x006E5F18
+Failed to apply Gateway Proxy Creds Source	mstscax_dll A 0x006E5D18
+Failed to apply Gateway Proxy Profile Usage Method	mstscax_dll A 0x006E5CE0
+Failed to apply Gateway Proxy Usage method	mstscax_dll A 0x006E5CB0
+Failed to apply Gateway RequirePreAuth	mstscax_dll A 0x006E5EC8
+Failed to apply Gateway SupportUrl	mstscax_dll A 0x006E5E48
+Failed to apply Gateway host name.	mstscax_dll A 0x006E5C88
+Failed to apply Gateway supportUrl	mstscax_dll A 0x006E3FE8
+Failed to apply gateway cred sharing	mstscax_dll A 0x006E4068
+Failed to apply gateway cred source	mstscax_dll A 0x006E4010
+Failed to bind FILE_CONTENTS_REQUEST event sink!	mstscax_dll A 0x007265F0
+Failed to bind FILE_CONTENTS_RESPONSE event sink!	mstscax_dll A 0x00726870
+Failed to call LSA with credential operation buffer	mstscax_dll A 0x006C8078
+Failed to call RdpWinDesktopRemoteAppWindow::UpdateWindowTitle()	mstscax_dll A 0x006C1570
+Failed to clear creds!	mstscax_dll A 0x00600248
+Failed to clear the the proxy profile creds	mstscax_dll A 0x006FA698
+Failed to connect to the RDP property store	mstscax_dll A 0x00701200
+Failed to convert string property (TS_PROP_CORE_CORRELATION_ID) to GUID	mstscax_dll A 0x005FAEF0
+Failed to copy IDuiDialog pointer (CDuiCertificateErrorDialog)	mstscax_dll A 0x006A72C0
+Failed to copy IDuiDialog pointer (CDuiDeviceRedirectionWarningDialog)	mstscax_dll A 0x006A6AA0
+Failed to copy IDuiDialog pointer (CDuiGatewayConsentDialog)	mstscax_dll A 0x006A7C68
+Failed to create CLIP_EVENT_FILE_CONTENTS_REQUEST event source!	mstscax_dll A 0x007280C0
+Failed to create CLIP_EVENT_FILE_CONTENTS_RESPONSE event source!	mstscax_dll A 0x00728010
+Failed to create CRdpGfxCaps for RDP	mstscax_dll A 0x006F3350
+Failed to create CRdpGfxCaps for RDP10.1 version	mstscax_dll A 0x006F3378
+Failed to create CTSEnumerator instance	mstscax_dll A 0x00708238
+Failed to create CTscPCBFilter instance	mstscax_dll A 0x006BAAE8
+Failed to create CTscSslFilter instance	mstscax_dll A 0x006B9A40
+Failed to create CredentialsClientChannel	mstscax_dll A 0x006C7EF0
+Failed to create DUI certificate error dialog	mstscax_dll A 0x006FEA48
+Failed to create IRDPCollection	mstscax_dll A 0x006F9240
+Failed to create IRDPENCConnectorStringSerializer	mstsc_exe A 0x00147ED0 | mstscax_dll A 0x006D2190
+Failed to create IRDPRecorderFactory	mstscax_dll A 0x006B2ED0
+Failed to create IRdpScheduler	mstsc_exe A 0x0014B950 | mstscax_dll A 0x006D9E68
+Failed to create IRdpWatchdog. Not fatal	mstscax_dll A 0x006C79A0
+Failed to create ITSThreadInternal	mstsc_exe A 0x00159048 | mstscax_dll A 0x006DB598
+Failed to create MsTscAxMessageForwarder	mstscax_dll A 0x006DF7F8
+Failed to create RDP stack property set!	mstscax_dll A 0x006AA740
+Failed to create RDPRecorderDataConsumer	mstscax_dll A 0x006B2F50
+Failed to create RdpEventLogSession	mstscax_dll A 0x005EA538
+Failed to create RdpInputSink	mstscax_dll A 0x006DF7D8
+Failed to create RdpLocationClientChannel	mstscax_dll A 0x006C8758
+Failed to create RdpX connector	mstscax_dll A 0x0070ECE8
+Failed to create RemoteAppGfxRedirChannel	mstscax_dll A 0x006C82E8
+Failed to create TS Transport Stack	mstscax_dll A 0x00603C40
+Failed to create TS Transport Stack Factory	mstscax_dll A 0x006F83E8
+Failed to create TS VC Plugin Loader	mstscax_dll A 0x00603AD0
+Failed to create TSInstance	mstscax_dll A 0x006F8258
+Failed to create certificate error CDuiCoreWindowDialogUIFragment for CDuiCertificateErrorDialog	mstscax_dll A 0x006A7700
+Failed to create device redirection entry CDuiCoreWindowDialogUIFragment for CDuiDeviceRedirectionWarningDialog	mstscax_dll A 0x006A6EC0
+Failed to create listener for URBDR channel	mstscax_dll A 0x0071A1A8
+Failed to create test IRDPRecorderDataConsumer	mstscax_dll A 0x006B2DD8
+Failed to create test IRDPRecorderDataConsumer from DLL	mstscax_dll A 0x006B2D58
+Failed to create the GatewayWorker thread	mstscax_dll A 0x006D49C0
+Failed to decode certificate	mstscax_dll A 0x006DD610
+Failed to dispatch FILECONTENTS_REQUEST!	mstscax_dll A 0x00728318
+Failed to dispatch FILECONTENTS_RESPONSE!	mstscax_dll A 0x00728290
+Failed to gather proxy credentials	mstscax_dll A 0x006003E0
+Failed to get BOOL property TS_PROP_CORE_ENABLE_SSL_WITH_USERAUTH	mstscax_dll A 0x006E0FD0
+Failed to get CTSConnectionHandler	mstscax_dll A 0x006AC170
+Failed to get Core Property TS_PROP_SIDETRANSPORT_TYPE	mstscax_dll A 0x005FACD0
+Failed to get Core Property TS_PROP_URCP_ENABLED	mstscax_dll A 0x00701118
+Failed to get CoreAPI from ITSInstance	mstscax_dll A 0x006EBCE8
+Failed to get EnableDynamicDeviceRedirection property	mstscax_dll A 0x006BDAC8
+Failed to get EnablePOSDeviceRedirection property	mstscax_dll A 0x006BDB50
+Failed to get EnableTsRedirectFlag property	mstscax_dll A 0x006BDB00
+Failed to get ForceDisablePnPDeviceRedirection property	mstscax_dll A 0x006BDA90
+Failed to get Gateway host name.	mstscax_dll A 0x006E4838
+Failed to get IID_ITSCoreVirtualChannel	mstscax_dll A 0x006A9098
+Failed to get ITSInput	mstscax_dll A 0x005E3478
+Failed to get ITSVirtualChannelPluginLoader	mstscax_dll A 0x006F8998
+Failed to get ITsWatchdog	mstsc_exe A 0x0014B908 | mstscax_dll A 0x006D9D80
+Failed to get MCS message channel ID from core properties! Setting it to -1	mstscax_dll A 0x005E3380
+Failed to get PromptForCreds from store	mstscax_dll A 0x006E5010
+Failed to get PromptForCredsOnClient from store	mstscax_dll A 0x006E4EF0
+Failed to get ProxyCredSharing from store	mstscax_dll A 0x006E57E8
+Failed to get ProxyCredsSource from store	mstscax_dll A 0x006E5618
+Failed to get RDP stack	mstscax_dll A 0x00729120
+Failed to get RdpClientUtils	mstsc_exe A 0x0014E9D8 | mstscax_dll A 0x005FDDC0
+Failed to get RdpTapConnectionNotification interface	mstscax_dll A 0x006F83B0
+Failed to get RdpXInterfaceStream	mstsc_exe A 0x001542D8 | mstscax_dll A 0x006CF420
+Failed to get RedirectionServerName settings from store	mstscax_dll A 0x006E4F48
+Failed to get TS_PROP_CORE_AUDIO_QUALITY property	mstscax_dll A 0x0070E5C8
+Failed to get TS_PROP_CORE_AUDIO_REDIRECTION_MODE property	mstscax_dll A 0x006AC2B0
+Failed to get TS_PROP_CORE_CONNECTION_IS_RAIL	mstscax_dll A 0x005FF300
+Failed to get TS_PROP_CORE_CONNECTION_IS_RAIL!	mstscax_dll A 0x005E35D0
+Failed to get TS_PROP_CORE_ENABLE_SERVER_REDIRECTION_PDU_PROCESSING!	mstscax_dll A 0x005E49E0
+Failed to get TS_PROP_CORE_ENABLE_TEST_RECORDING	mstscax_dll A 0x006F9160
+Failed to get TS_PROP_CORE_IH_MINUTES_TO_IDLE_TIMEOUT property!	mstscax_dll A 0x006F9CF0
+Failed to get TS_PROP_CORE_PASSWORD property!	mstscax_dll A 0x00728F80
+Failed to get TS_PROP_CORE_PASSWORD_IS_SC_PIN property!	mstscax_dll A 0x00728F48
+Failed to get TS_PROP_CORE_PASSWORD_IS_SC_PIN!	mstscax_dll A 0x005E3560
+Failed to get TS_PROP_CORE_PERFORMANCE_FLAGS	mstscax_dll A 0x006F9340
+Failed to get TS_PROP_CORE_RECORDER_DLL_NAME	mstscax_dll A 0x006F9100
+Failed to get TS_PROP_CORE_REMOTEAPP_HIDEF_MODE!	mstscax_dll A 0x005E3690
+Failed to get TS_PROP_CORE_REMOTEAPP_IS_HIDEFRAIL_SUPPORTED_BY_CLIENT!	mstscax_dll A 0x005E3630
+Failed to get TS_PROP_CORE_REMOTE_SESSION_ID property!	mstscax_dll A 0x005E2D60
+Failed to get TS_PROP_CORE_USERNAME property!	mstscax_dll A 0x006FF210
+Failed to get TS_PROP_CORE_USING_SAVED_CREDS!	mstscax_dll A 0x005E35A0
+Failed to get TS_PROP_CORE_VIDEO_PLAYBACK property	mstscax_dll A 0x006AC310
+Failed to get TS_PROP_REDIRECTION_USE_SCARD_LOGON!	mstscax_dll A 0x006AB3A8
+Failed to get TS_PROP_TRANSPORT_PROXYBROKERINGTYPE	mstscax_dll A 0x005FB058
+Failed to get TS_PROP_TRANSPORT_PROXYCREDSSOURCE	mstscax_dll A 0x006DE750
+Failed to get TS_PROP_TRANSPORT_PROXYHOSTNAME	mstscax_dll A 0x006DE6B0
+Failed to get TS_PROP_TRANSPORT_PROXYPROFILEUSAGEMETHOD	mstscax_dll A 0x006DE718
+Failed to get TS_PROP_TRANSPORT_PROXYUSAGEMETHOD	mstscax_dll A 0x006DE6E0
+Failed to get TS_PROP_WIN32CORE_BBAR_SHOW_RESTORE_BTN property!	mstscax_dll A 0x006F9D60
+Failed to get TS_PROP_WIN32CORE_DISABLE_REMOTEAPPS_CAPSCHECK property	mstscax_dll A 0x00601350
+Failed to get TS_PROP_WIN32CORE_INPUT_MIN_SEND_INTERVAL	mstscax_dll A 0x006A5E60
+Failed to get TS_PROP_WIN32CORE_MIN_SEND_INTERVAL_OVERRIDE	mstscax_dll A 0x006A5E20
+Failed to get VBOOL property TS_PROP_CORE_ENABLE_SSL_WITH_USERAUTH	mstscax_dll A 0x006DEA30
+Failed to get VBOOL property TS_PROP_CORE_USE_RDSTLS	mstscax_dll A 0x006DE9B8
+Failed to get a buffer to send redirected credential!	mstscax_dll A 0x006BA038
+Failed to get alternate context from TS_PROP_REDIRECT_AUTH_REQUEST_ALT_CONTEXT property	mstscax_dll A 0x006C8000
+Failed to get alternate security context (TSPKG) for redirected authentication	mstscax_dll A 0x005E6EC0
+Failed to get certificate property	mstscax_dll A 0x006DD590
+Failed to get fUseMcsMsgChannel property from coreprops	mstscax_dll A 0x006AF290
+Failed to get lpszGatewayAuthToken token from store	mstscax_dll A 0x006E5B80
+Failed to get params from ITSAsyncResult	mstscax_dll A 0x006C0348
+Failed to get password from credman.	mstscax_dll A 0x005FB550
+Failed to get proxy creds source	mstscax_dll A 0x00600128
+Failed to get server cert provider	mstscax_dll A 0x00729138
+Failed to get the RDP GFX Caps Version from collection!	mstscax_dll A 0x006F4AA8
+Failed to get the core api from TSInstance	mstscax_dll A 0x006BE900
+Failed to get the server certificate property	mstscax_dll A 0x006AA7B0
+Failed to get_AudioCaptureRedirectionMode.	mstscax_dll A 0x006E4518
+Failed to get_AudioRedirectionMode.	mstscax_dll A 0x006E4620
+Failed to get_AuthenticationLevel.	mstscax_dll A 0x006E4590
+Failed to get_BitmapPersistence.	mstscax_dll A 0x006E4690
+Failed to get_ClientProtocolSpec	mstscax_dll A 0x006E4910
+Failed to get_ConnectToAdministerServer.	mstscax_dll A 0x006E4560
+Failed to get_GatewayAuthCookieServerAddr.	mstscax_dll A 0x006E4888
+Failed to get_GatewayAuthLoginPage.	mstscax_dll A 0x006E48B8
+Failed to get_GatewayCredSharing.	mstscax_dll A 0x006E47E0
+Failed to get_GatewayCredsSource.	mstscax_dll A 0x006E47B8
+Failed to get_GatewayPreAuthRequirement.	mstscax_dll A 0x006E4808
+Failed to get_GatewayPreAuthServerAddr.	mstscax_dll A 0x006E4860
+Failed to get_GatewayProfileUsageMethod.	mstscax_dll A 0x006E4788
+Failed to get_GatewaySupportUrl.	mstscax_dll A 0x006E4988
+Failed to get_LoadBalanceInfo.	mstscax_dll A 0x006E4648
+Failed to get_PerformanceFlags	mstscax_dll A 0x006E5250
+Failed to get_RDPPort.	mstscax_dll A 0x006E4548
+Failed to get_RedirectClipboard.	mstscax_dll A 0x006E45F8
+Failed to get_RedirectPrinters.	mstscax_dll A 0x006E45D8
+Failed to get_RedirectSmartCards.	mstscax_dll A 0x006E49B0
+Failed to get_ShowRedirectionWarningDialog.	mstscax_dll A 0x006E49D8
+Failed to get_minInputSendInterval.	mstscax_dll A 0x006E4668
+Failed to handle certificate error dialog command	mstscax_dll A 0x006A7808
+Failed to handle proxy credential error	mstscax_dll A 0x005FEF50
+Failed to init CTsUsbDevice	mstscax_dll A 0x0071A570
+Failed to init CTsUsbIoControl	mstscax_dll A 0x0071A808
+Failed to init CTsUsbRequest	mstscax_dll A 0x0071A760
+Failed to init RdpXStream	mstsc_exe A 0x00154300 | mstscax_dll A 0x006CF480
+Failed to init event TSC_CONNECTION_STACK_INITIALIZED	mstscax_dll A 0x006AA280
+Failed to init event TSC_CONNECTION_STACK_TERMINATED	mstscax_dll A 0x006AA2B8
+Failed to init event TSC_EVENT_ON_BUFFER_AVAILABLE	mstscax_dll A 0x006A89B8
+Failed to init event TSC_EVENT_ON_RECEIVED_CAPS	mstscax_dll A 0x006AC9F8
+Failed to init event TSC_EVENT_ON_SENDING_CAPS	mstscax_dll A 0x006AC9C8
+Failed to init event TSC_EVENT_SECURITY_LAYER_NEGOTIATION_COMPLETE	mstscax_dll A 0x006FECA0
+Failed to init event TSC_EVENT_SERVICE_MESSAGE_RECEIVED	mstscax_dll A 0x0071EBD8
+Failed to initialize CDuiCertificateErrorDialog	mstscax_dll A 0x006A7290
+Failed to initialize CDuiDeviceRedirectionWarningDialog	mstscax_dll A 0x006A6A68
+Failed to initialize CDuiGatewayConsentDialog	mstscax_dll A 0x006A7C38
+Failed to initialize CRdpDeviceRedirectionConfig	mstscax_dll A 0x00727DB0
+Failed to initialize CRdpWin32HookEvents	mstscax_dll A 0x006C0710
+Failed to initialize CRdpWinLanguageEvents	mstscax_dll A 0x006C0B10
+Failed to initialize CTSCredManAssistant!	mstsc_exe A 0x0014F798 | mstscax_dll A 0x006F7250
+Failed to initialize CTSEnumerator	mstscax_dll A 0x00708D90
+Failed to initialize CTSNetworkDetectCoreObject	mstscax_dll A 0x0071F990
+Failed to initialize CTSRdpConnectionStack!	mstscax_dll A 0x006AA6F0
+Failed to initialize CTscAuthenticationBlob!	mstsc_exe A 0x0014D8B8 | mstscax_dll A 0x006F2C90
+Failed to initialize CTscCredsAssistant!	mstscax_dll A 0x006FED58
+Failed to initialize CTscPCBFilter!	mstscax_dll A 0x006BAAC0
+Failed to initialize CTscRedirectorAuthInfo!	mstscax_dll A 0x006BA4E0
+Failed to initialize CTscSslFilter!	mstscax_dll A 0x006B9CB8
+Failed to initialize RDP scheduler	mstsc_exe A 0x0014B970 | mstscax_dll A 0x006D9E40
+Failed to initialize RDV::RDP::Encoder::FrameEncodingEn counter	mstsc_exe A 0x0014BB80 | mstscax_dll A 0x006D0FD0
+Failed to initialize RDV::RDP::Encoder::FrameEncodingStart counter	mstsc_exe A 0x0014BAE0 | mstscax_dll A 0x006D0EF0
+Failed to initialize RDV::RDP::Encoder::ProtocolBytes perf counter	mstsc_exe A 0x0014BC10 | mstscax_dll A 0x006D0F80
+Failed to initialize RDV::RDP::GraphicsPipeline::ProgressiveEncodingStatus perf counter	mstsc_exe A 0x0014BCD0 | mstscax_dll A 0x006D1050
+Failed to initialize RDV::RDP::TransUDP::CwndChange counter	mstscax_dll A 0x006D5020
+Failed to initialize RDV::RDP::TransUDP::FPckSent perf counter	mstscax_dll A 0x006D50E0
+Failed to initialize RDV::RDP::TransUDP::FTPckSent perf counter	mstscax_dll A 0x006D5060
+Failed to initialize RDV::RDP::TransUDP::LRTPckSent perf counter	mstscax_dll A 0x006D5120
+Failed to initialize RDV::RDP::TransUDP::SPckSent perf counter	mstscax_dll A 0x006D50A0
+Failed to initialize RDV::RDP::TransUDP::SSTChange counter	mstscax_dll A 0x006D4FE0
+Failed to initialize RdpInputSink	mstscax_dll A 0x006E2080
+Failed to initialize RdpMouseSynthesizer	mstscax_dll A 0x006E21C0
+Failed to initialize RdpRemoteAppCore	mstscax_dll A 0x00709A80
+Failed to initialize RdpUdpETWEvents	mstscax_dll A 0x006D4FA8
+Failed to initialize RdpWin32SurfacePresenter	mstscax_dll A 0x006FC188
+Failed to initialize TLSLogger in CRDPENCCONStream!	mstsc_exe A 0x0014A008 | mstscax_dll A 0x006D39E0
+Failed to initialize TLSLogger in CTscSslFilter!	mstscax_dll A 0x006B9A98
+Failed to initialize TS Input	mstscax_dll A 0x00603B38
+Failed to initialize channel	mstscax_dll A 0x006C67A0
+Failed to initialize m_spGatewayMessageHandler	mstscax_dll A 0x0071FEC0
+Failed to initialize settings with specified rdp file	mstsc_exe A 0x00144A40
+Failed to initialize the CRDPENCONPort	mstsc_exe A 0x00148F88 | mstscax_dll A 0x006D4808
+Failed to initialize the CRdpGfxCaps object	mstscax_dll A 0x00717BE8
+Failed to load Internal RDPDR	mstscax_dll A 0x00727D70
+Failed to load Internal RDPSND	mstscax_dll A 0x00727D20
+Failed to load RDPDR plugin	mstscax_dll A 0x00727C18
+Failed to load RDPSND plugin	mstscax_dll A 0x00727D90
+Failed to load RdpWinStlHelper.dll	mstsc_exe A 0x00157748 | mstscax_dll A 0x005EEE08
+Failed to load channel plugins	mstscax_dll A 0x006A9078
+Failed to lookup TSPKG ID	mstscax_dll A 0x006C80F0
+Failed to present RdpWinDesktopRemoteAppWindow	mstscax_dll A 0x005EAB68
+Failed to put_ShowRedirectionWarningDialog.	mstscax_dll A 0x006E43A0
+Failed to query RdpXInterfaceUIOutputMapManager interface	mstscax_dll A 0x006C8210
+Failed to read TS_PROP_WIN32CORE_SHOWGATEWAYINFORMATION	mstscax_dll A 0x006FA018
+Failed to read TS_PROP_WIN32CORE_SHOWSESSIONDIAGNOSTICS	mstscax_dll A 0x006F9EB0
+Failed to register TSC_EVENT_FASTPATH_OUTPUT_DECOUPLE src	mstscax_dll A 0x006AA330
+Failed to register TSC_EVENT_IDLE_TIMEOUT_ABOUT_TO_GO_OFF_WARNING!	mstscax_dll A 0x006A51D0
+Failed to register TSC_EVENT_ON_CURSOR_CHANGE!	mstscax_dll A 0x006A5250
+Failed to register TSC_EVENT_ON_INPUT_IDLE_TIMER!	mstscax_dll A 0x006A5198
+Failed to register TSC_EVENT_PROTOCOL_ON_PACKET_RECEIVED src	mstscax_dll A 0x006AA2F0
+Failed to register TSC_EVENT_QUERY_INPUT_IDLE_TIMER!	mstscax_dll A 0x006A5218
+Failed to remove CLIP_EVENT_FILE_CONTENTS_REQUEST event source!	mstscax_dll A 0x007281E0
+Failed to remove CLIP_EVENT_FILE_CONTENTS_RESPONSE event source!	mstscax_dll A 0x00728130
+Failed to remove FILE_CONTENTS_REQUEST event sink!	mstscax_dll A 0x007267C8
+Failed to remove FILE_CONTENTS_RESPONSE event sink!	mstscax_dll A 0x00726738
+Failed to remove TouchPointer overlay from IRDPSurfacePresenter	mstscax_dll A 0x006E2720
+Failed to remove window from RdpXSPtrArray	mstscax_dll A 0x006BE3D8
+Failed to restrict CTSGraphicsSurfacePrimary update region to shadow bounds	mstscax_dll A 0x006A4A90
+Failed to send credential operation return buffer data	mstscax_dll A 0x006C80B0
+Failed to set PromptForCredsOnClient.	mstscax_dll A 0x006DDFF8
+Failed to set RDPAPI_PROP_SET_RECORDER_DLL_NAME	mstscax_dll A 0x006F9130
+Failed to set Rdp Gfx Caps Version in collection!	mstscax_dll A 0x005FD748
+Failed to set TS_PROP_AUTOLOGON	mstscax_dll A 0x005F98E8
+Failed to set TS_PROP_AUTOLOGON property!	mstscax_dll A 0x00729160
+Failed to set TS_PROP_CORE_AUDIO_ENFORCE_PCM	mstscax_dll A 0x005F98B8
+Failed to set TS_PROP_CORE_AUDIO_QUALITY property	mstscax_dll A 0x0070E590
+Failed to set TS_PROP_CORE_CONNECTION_IS_LOOPBACK	mstscax_dll A 0x005F97F0
+Failed to set TS_PROP_CORE_CORRELATION_ID_IS_STATIC	mstscax_dll A 0x005F95F8
+Failed to set TS_PROP_CORE_DISABLE_AVC_HARDWARE_DECODE	mstscax_dll A 0x0071E840
+Failed to set TS_PROP_CORE_DOMAIN property!	mstscax_dll A 0x006A8B88
+Failed to set TS_PROP_CORE_ENABLE_AVC_CPU_DECODE	mstscax_dll A 0x0071E878
+Failed to set TS_PROP_CORE_ENABLE_AVC_CPU_DECODE_MF	mstscax_dll A 0x0071E8B0
+Failed to set TS_PROP_CORE_ENABLE_CLIENTMODE_GRAPHICS	mstscax_dll A 0x005FD780
+Failed to set TS_PROP_CORE_ENABLE_SERVER_REDIRECTION_PDU_PROCESSING	mstscax_dll A 0x005F9910
+Failed to set TS_PROP_CORE_FORCE_CAPS_VERSION	mstscax_dll A 0x0071E770
+Failed to set TS_PROP_CORE_GRAPHICS_CAPS_VERSION	mstscax_dll A 0x005FD7D0
+Failed to set TS_PROP_CORE_HVSI_ENABLED	mstscax_dll A 0x005F9890
+Failed to set TS_PROP_CORE_PASSWORD_IS_SC_PIN!	mstscax_dll A 0x005E52F0
+Failed to set TS_PROP_CORE_REDIRECTED_AUTHENTICATION	mstscax_dll A 0x005F99D8
+Failed to set TS_PROP_CORE_REMOTE_SESSION_ID property!	mstscax_dll A 0x006A8BE8
+Failed to set TS_PROP_CORE_START_PROGRAM!	mstscax_dll A 0x006DD3E8
+Failed to set TS_PROP_CORE_TRANSPORT_UI_MESSAGING property	mstscax_dll A 0x0071FF40
+Failed to set TS_PROP_CORE_USERNAME property!	mstscax_dll A 0x006A8BB8
+Failed to set TS_PROP_CORE_USE_MULTITRANSPORTS	mstscax_dll A 0x005F9A10
+Failed to set TS_PROP_CORE_WORKING_DIR!	mstscax_dll A 0x006DD3C0
+Failed to set TS_PROP_REDIRECTION_GUID!	mstscax_dll A 0x005E5330
+Failed to set TS_PROP_REDIRECTION_TARGET_CERTIFICATE!	mstscax_dll A 0x005E5358
+Failed to set TS_PROP_REDIRECTION_USE_SCARD_LOGON!	mstscax_dll A 0x005E5390
+Failed to set TS_PROP_WIN32CORE_DISABLE_RDPSND_SVC	mstscax_dll A 0x005F9C20
+Failed to set TS_PROP_WIN32CORE_DISABLE_SCRIPTVC	mstscax_dll A 0x005F9C70
+Failed to set TS_PROP_WIN32CORE_ENABLE_DYNAMIC_DEVICE_REDIRECTION	mstscax_dll A 0x005F9AF0
+Failed to set TS_PROP_WIN32CORE_ENABLE_POS_DEVICE_REDIRECTION	mstscax_dll A 0x005F9AB0
+Failed to set TS_PROP_WIN32CORE_ENABLE_TS_REDIRECT_FLAG	mstscax_dll A 0x005F9958
+Failed to set TS_PROP_WIN32CORE_FORCE_DISABLE_PNP_DEVICE_REDIRECTION	mstscax_dll A 0x005F9990
+Failed to set TS_PROP_WIN32CORE_MIN_SEND_INTERVAL_OVERRIDE property	mstscax_dll A 0x0070E4B0
+Failed to set certificate property	mstscax_dll A 0x006DD630
+Failed to set certificate subject text content	mstscax_dll A 0x006A75F8
+Failed to set content string on certificate error DUI element	mstscax_dll A 0x006A7798
+Failed to set default command on CDuiCertificateErrorDialog	mstscax_dll A 0x006A7418
+Failed to set default command on CDuiDeviceRedirectionWarningDialog	mstscax_dll A 0x006A6BF0
+Failed to set default command on CDuiGatewayConsentDialog	mstscax_dll A 0x006A7D90
+Failed to set spIRdpDrConfig	mstscax_dll A 0x00727DE8
+Failed to set the certificate subject text	mstscax_dll A 0x006A7508
+Failed to set up list of certificate errors	mstscax_dll A 0x006A7458
+Failed to start the GatewayWorker thread	mstscax_dll A 0x006D4AF0
+Failed to terminate RdpWinDesktopRemoteAppUIManager	mstscax_dll A 0x006BDDE8
+FindDeviceChannel failed	mstscax_dll A 0x006C1B68
+FindFreeDeviceChannel failed	mstscax_dll A 0x006C1D98
+FireASyncNotification failed for event TSC_EVENT_CONNECTION_STATE_CHANGED	mstscax_dll A 0x006FB120
+FireASyncNotification(TSC_EVENT_HVSI_NOTIFICATION) failed!	mstscax_dll A 0x0070C280
+FireASyncNotification(TSC_EVENT_UI_WND_MOVE) failed!	mstscax_dll A 0x006FAD98
+FireASyncNotification(TSC_EVENT_VISIBLE_OUTPUT_WINDOW_CHANGED) failed!	mstscax_dll A 0x006FB8F0
+FireSyncNotification(TSC_EVENT_DISPLAY_UPDATE) failed!	mstscax_dll A 0x005FF218
+FlRdpSurfacePresenter::Initialize failed!	mstscax_dll A 0x005FF53E
+FrameBufferClientChannel::CreateClientAck failed!	mstscax_dll A 0x006C7A68
+FrameBufferClientChannel::GenerateObjectName failed!	mstscax_dll A 0x006C7AB8
+FrameBufferClientChannel::GetGlobalObjectNames failed!	mstscax_dll A 0x006C7A10
+FrameBufferClientChannel::Initialize failed!	mstscax_dll A 0x006C7938
+FrameBufferClientChannel::OpenGlobalObjects failed!	mstscax_dll A 0x006C7AF0
+FreeRdpUdpStreamWrapper failed	mstscax_dll A 0x006D4988
+Gateway proxy is not supported, so not applying ProxyCredSharing	mstscax_dll A 0x006E5A40
+Gateway proxy is not supported, so not applying ProxyCredsSource	mstscax_dll A 0x006E5820
+Gateway proxy is not supported, so not applying ProxyProfilePreAuth	mstscax_dll A 0x006E57A0
+Gateway proxy is not supported, so not applying ProxyProfileUsageMethod	mstscax_dll A 0x006E58D0
+Gateway proxy is not supported, so not applying ProxyUsageMethod	mstscax_dll A 0x006E55D0
+Gateway proxy is not supported, so not applying proxyAuthCookieServerAddr	mstscax_dll A 0x006E59D0
+Gateway proxy is not supported, so not applying proxyAuthLoginPage	mstscax_dll A 0x006E5C10
+Gateway proxy is not supported, so not applying proxyEncryptedAuthCookie	mstscax_dll A 0x006E5DD0
+Gateway proxy is not supported, so not applying proxyHostName	mstscax_dll A 0x006E56B0
+Gateway proxy is not supported, so not applying proxyPreAuthServer	mstscax_dll A 0x006E5920
+Gateway proxy is not supported, so not applying proxySupportUrl	mstscax_dll A 0x006E5B10
+Get Property for TS_PROP_CORE_REDIRECTED_AUTHENTICATION failed	mstscax_dll A 0x005E4008
+Get Property for TS_PROP_CORE_RESTRICTED_LOGON failed	mstscax_dll A 0x005E3FB0
+GetBSTRProperty(TS_PROP_CORE_USER_SPECIFIED_SERVERNAME) failed	mstscax_dll A 0x006E6410
+GetBSTRPropertyInternal(TS_PROP_WIN32CORE_AUDIO_CAPTURE_DEVICE) failed!	mstscax_dll A 0x005FA530
+GetBSTRPropertyInternal(TS_PROP_WIN32CORE_AUDIO_PLAYBACK_DEVICE) failed!	mstscax_dll A 0x005FA370
+GetBitmapRendererService failed from _spTSCoreApi	mstscax_dll A 0x006B2308
+GetBoolProperty (TS_PROP_CONNECT_TO_CHILD_SESSION) failed!	mstscax_dll A 0x005FFDC0
+GetBoolProperty (TS_PROP_CORE_ALLOW_PROMPTING_FOR_CREDS) failed!	mstscax_dll A 0x005FF100
+GetBoolProperty (TS_PROP_CORE_CORRELATION_ID) failed!	mstscax_dll A 0x005FD9D8
+GetBoolProperty (TS_PROP_CORE_DISABLE_AVC_HARDWARE_DECODE) failed! Non-fatal	mstscax_dll A 0x006C9420
+GetBoolProperty (TS_PROP_CORE_DISABLE_CREDENTIALS_DELEGATION) failed!	mstscax_dll A 0x005E6D00
+GetBoolProperty (TS_PROP_CORE_EDGE_ACTIONS_V1_SUPPORTED) failed!	mstscax_dll A 0x006F9FD0
+GetBoolProperty (TS_PROP_CORE_ENABLE_AVC_CPU_DECODE) failed!	mstscax_dll A 0x005ED768
+GetBoolProperty (TS_PROP_CORE_ENABLE_AVC_CPU_DECODE_MF) failed! Non-fatal	mstscax_dll A 0x006C93D0
+GetBoolProperty (TS_PROP_CORE_ENABLE_CLIENTMODE_GRAPHICS) failed.	mstscax_dll A 0x005ED6D0
+GetBoolProperty (TS_PROP_CORE_ENABLE_CREDSSP_SUPPORT) failed!	mstscax_dll A 0x005E2E00
+GetBoolProperty (TS_PROP_CORE_ENABLE_SSL_WITH_USERAUTH) failed!	mstscax_dll A 0x005E3060
+GetBoolProperty (TS_PROP_CORE_NEG_SEC_LAYER) failed!	mstscax_dll A 0x005E3ED8
+GetBoolProperty (TS_PROP_CORE_PUBLIC_MODE) failed!	mstscax_dll A 0x005FFB48
+GetBoolProperty (TS_PROP_CORE_RDG_IS_KDCPROXY) failed!	mstscax_dll A 0x006BA3A8
+GetBoolProperty (TS_PROP_CORE_REDIRECTED_AUTHENTICATION) failed!	mstscax_dll A 0x005E6E40
+GetBoolProperty (TS_PROP_CORE_REMOTEAPP_HIDEF_MODE) failed!	mstscax_dll A 0x005EAE30
+GetBoolProperty (TS_PROP_CORE_SEND_CORRELATION_ID) failed!	mstscax_dll A 0x006AD678
+GetBoolProperty (TS_PROP_CORE_SHADOW_BITMAP_ENABLED) failed!	mstscax_dll A 0x006FB170
+GetBoolProperty (TS_PROP_CORE_USE_RDP_SECURITY_LAYER) failed!	mstscax_dll A 0x005E3F60
+GetBoolProperty (TS_PROP_CORE_USE_RDSTLS) failed!	mstscax_dll A 0x006AD5F8
+GetBoolProperty (TS_PROP_CORE_USE_SSL_SECURITY_LAYER) failed!	mstscax_dll A 0x006AD330
+GetBoolProperty (TS_PROP_CORE_WORKSPACE_SSO_ENABLED) failed!	mstscax_dll A 0x005FFD38
+GetBoolProperty (TS_PROP_CREDSSP_IS_PRESENT) failed!	mstscax_dll A 0x006AD2E0
+GetBoolProperty (TS_PROP_ENABLE_AVC_CPU_DECODE) failed!	mstscax_dll A 0x005ED648
+GetBoolProperty (TS_PROP_REDIRECTION_CLIENT_REDIRECTED) failed!	mstscax_dll A 0x005E4360
+GetBoolProperty (TS_PROP_TRANSPORT_TSG_IS_USED) failed!	mstscax_dll A 0x005E6F98
+GetBoolProperty (TS_PROP_USE_REDIRECTION_SERVERNAME) failed!	mstscax_dll A 0x006ADA30
+GetBoolProperty (TS_PROP_USE_REDIRECTION_USERNAME) failed!	mstscax_dll A 0x006AFBF8
+GetBoolProperty (TS_PROP_WIN32CORE_ALLOW_CRED_SAVING) failed!	mstscax_dll A 0x005FFF50
+GetBoolProperty (TS_PROP_WIN32CORE_CONTAINER_HANDLES_FULLSCREEN) failed!	mstscax_dll A 0x006FA3F0
+GetBoolProperty (TS_PROP_WIN32CORE_DISABLE_FILE_CLIPBOARD) failed!	mstscax_dll A 0x0070C5F0
+GetBoolProperty (TS_PROP_WIN32CORE_DISABLE_PASSWORD_SAVING) failed!	mstscax_dll A 0x005FFEA0
+GetBoolProperty (TS_PROP_WIN32CORE_ENABLE_CLIP_REDIRECTION) failed!	mstscax_dll A 0x0070C4C0
+GetBoolProperty (TS_PROP_WIN32CORE_ENABLE_MANUAL_CLIP_SYNC) failed!	mstscax_dll A 0x0070C680
+GetBoolProperty (TS_PROP_WIN32CORE_ENABLE_REMOTEEDGEBAR) failed!	mstscax_dll A 0x006F9F80
+GetBoolProperty (TS_PROP_WIN32CORE_FORCE_DISABLE_CLIP_REDIRECTION) failed!	mstscax_dll A 0x0070C510
+GetBoolProperty (TS_PROP_WIN32CORE_FORCE_DISABLE_DRIVE_REDIRECTION) failed!	mstscax_dll A 0x00602D90
+GetBoolProperty (TS_PROP_WIN32CORE_LAUNCHED_VIA_CLIENTSHELL_IFACE) failed!	mstscax_dll A 0x006FF900
+GetBoolProperty (TS_PROP_WIN32CORE_PROMPT_FOR_CREDS) failed!	mstscax_dll A 0x005FFE58
+GetBoolProperty (TS_PROP_WIN32CORE_PROMPT_FOR_CREDS_ON_CLIENT) failed!	mstscax_dll A 0x006FF090
+GetBoolProperty (TS_PROP_WIN32CORE_TRUSTED_ZONE_SITE) failed!	mstscax_dll A 0x00700180
+GetBoolProperty (TS_PROP_WIN32CORE_WARN_ABOUT_SENDING_CREDS) failed!	mstscax_dll A 0x006FF8B0
+GetBoolProperty TS_PROP_CORE_CONNECTION_IS_RAIL failed	mstscax_dll A 0x007099F8
+GetBoolProperty TS_PROP_CORE_CONNECTION_IS_RAIL failed!	mstscax_dll A 0x005FF9C8
+GetBoolProperty TS_PROP_CORE_PASSWORD_IS_SC_PIN failed!	mstscax_dll A 0x006FEF40
+GetBoolProperty TS_PROP_CORE_PUBLIC_MODE failed!	mstscax_dll A 0x006FEFE8
+GetBoolProperty TS_PROP_IS_OOB_CLIENT failed!	mstscax_dll A 0x006FF950
+GetBoolProperty TS_PROP_WIN32CORE_ALLOW_CAPTURE_MOUSE failed	mstscax_dll A 0x006A5D48
+GetBoolProperty TS_PROP_WIN32CORE_ENABLE_CLIP_REDIRECTION failed!	mstscax_dll A 0x006FFAF0
+GetBoolProperty TS_PROP_WIN32CORE_ENABLE_DIRECTX_REDIRECTION failed!	mstscax_dll A 0x006FFD50
+GetBoolProperty TS_PROP_WIN32CORE_ENABLE_DYNAMIC_DEVICE_REDIRECTION failed!	mstscax_dll A 0x006FFDA0
+GetBoolProperty TS_PROP_WIN32CORE_ENABLE_PORT_REDIRECTION failed!	mstscax_dll A 0x006FFAA0
+GetBoolProperty TS_PROP_WIN32CORE_ENABLE_PRINTER_REDIRECTION failed!	mstscax_dll A 0x006FFD00
+GetBoolProperty TS_PROP_WIN32CORE_ENABLE_WORKSPACE_RECONNECT failed!	mstscax_dll A 0x005FF980
+GetBoolProperty TS_PROP_WIN32CORE_HOSTED_IN_WEBPAGE failed!	mstscax_dll A 0x006FEFA8
+GetBoolProperty TS_PROP_WIN32CORE_HOTKEYS_ENABLED failed	mstscax_dll A 0x006A5CF0
+GetBoolProperty TS_PROP_WIN32CORE_RELATIVE_MOUSE_ENABLED failed	mstscax_dll A 0x006A53A0
+GetBoolProperty TS_PROP_WIN32CORE_SHELL_MARK_RDPSECURE failed!	mstscax_dll A 0x006FE800
+GetBoolProperty TS_PROP_WIN32CORE_SHOW_RDRWARN_DLG failed!	mstscax_dll A 0x006FF728
+GetBoolProperty TS_PROP_WIN32CORE_WARN_ABOUT_CLIPBOARD failed!	mstscax_dll A 0x006FFA00
+GetBoolProperty TS_PROP_WIN32CORE_WARN_ABOUT_DIRECTX failed!	mstscax_dll A 0x006FF868
+GetBoolProperty TS_PROP_WIN32CORE_WARN_ABOUT_PRINTERS failed!	mstscax_dll A 0x006FF828
+GetBoolProperty(TS_PROP_CORE_AUTORECONNECT_ENABLED) failed!	mstscax_dll A 0x006ADAB8
+GetBoolProperty(TS_PROP_CORE_COMPRESS) failed	mstscax_dll A 0x006B1C60
+GetBoolProperty(TS_PROP_CORE_CONNECTION_IS_RAIL) failed	mstscax_dll A 0x006CADE0
+GetBoolProperty(TS_PROP_CORE_DELTA_ENCODER_ENABLED) failed!	mstscax_dll A 0x006AB260
+GetBoolProperty(TS_PROP_CORE_PUBLIC_MODE) failed	mstscax_dll A 0x006FEA10
+GetBoolProperty(TS_PROP_CORE_SAVE_IMG_TO_FILE) failed!	mstscax_dll A 0x006F3510
+GetBoolProperty(TS_PROP_CORE_SUPPRESS_ORDERS) failed!	mstscax_dll A 0x0071F2F0
+GetBoolProperty(TS_PROP_CORE_USE_MULTIMON) failed	mstscax_dll A 0x006C7888
+GetBoolProperty(TS_PROP_CORE_USE_MULTIMON) failed!	mstscax_dll A 0x006C73E8
+GetBoolProperty(TS_PROP_VIDEO_REMOTING_FRAME_DEBUG_ENABLED) failed	mstscax_dll A 0x006C5650
+GetBoolProperty(TS_PROP_WIN32CORE_ALLOW_SAS_SEQUENCE_TRANSMISSION) failed!	mstscax_dll A 0x006A5410
+GetBoolProperty(TS_PROP_WIN32CORE_DISABLE_TOUCH_REMOTING) failed!	mstscax_dll A 0x006C73A0
+GetBoolProperty(TS_PROP_WIN32CORE_ENABLE_LOCATION_REDIRECTION) failed!	mstscax_dll A 0x006C8710
+GetBoolProperty(TS_PROP_WIN32CORE_ENABLE_MEDIA_OPTIMIZATIONS) failed	mstscax_dll A 0x0071C050
+GetBoolProperty(TS_PROP_WIN32CORE_ENABLE_REMOTE_TOUCH_VISUALS) failed!	mstscax_dll A 0x006A5320
+GetBoolProperty(TS_PROP_WIN32CORE_ENABLE_SMART_SIZING) failed!	mstscax_dll A 0x006A4820
+GetBoolProperty(TS_PROP_WIN32CORE_FRAME_BUFFER_REDIRECTION) failed	mstscax_dll A 0x006C7810
+GetBoolProperty(TS_PROP_WIN32CORE_IGNORE_CLIENTSIDE_MOUSE_INPUT) failed!	mstscax_dll A 0x006A5980
+GetBoolProperty(TS_PROP_WIN32CORE_IGNORE_SERVER_MOUSE_MOVES) failed!	mstscax_dll A 0x006A5740
+GetBoolProperty(TS_PROP_WIN32CORE_MULTIPEN_REMOTING_SUPPORTED) failed!	mstscax_dll A 0x006C7580
+GetBoolProperty(TS_PROP_WIN32CORE_RENDER_VISUALIZATION_ENABLED) failed	mstscax_dll A 0x006C70B0
+GetBoolProperty(TS_PROP_WIN32CORE_SHOW_APPCONTCLIENT_DIALOGS) failed	mstscax_dll A 0x006B0F10
+GetBoolProperty(TS_PROP_WIN32CORE_TOUCH_DEVICE_PRESENT) failed!	mstscax_dll A 0x006C7460
+GetBoolProperty(TS_PROP_WIN32CORE_TRUSTED_ZONE_SITE) failed	mstscax_dll A 0x006FFB70
+GetBoolProperty(TS_PROP_WIN32CORE_USE_CLX_MIRROR_SURFACE) failed!	mstscax_dll A 0x005E1DB0
+GetBoolProperty(TS_PROP_WIN32CORE_USE_SURFACE_PRESENTER) failed	mstscax_dll A 0x005FEDE0
+GetBoolProperty(TS_PROP_WIN32CORE_USE_SURFACE_PRESENTER) failed!	mstscax_dll A 0x0070E770
+GetCapSet(TS_CAPSETTYPE_BITMAP) failed!	mstscax_dll A 0x006AB1E0
+GetCapSet(TS_CAPSETTYPE_GLYPHCACHE) failed!	mstscax_dll A 0x0071F2C0
+GetCapSet(TS_CAPSETTYPE_INPUT) failed!	mstscax_dll A 0x006AB208
+GetCapSet(TS_CAPSETTYPE_MULTIFRAGMENTUPDATES) failed!	mstscax_dll A 0x005E55E8
+GetCapSet(TS_CAPSETTYPE_ORDER) failed!	mstscax_dll A 0x0071F368
+GetCapSet(TS_CAPSETTYPE_SURFACE_COMMANDS) failed!	mstscax_dll A 0x006DA170
+GetCertificate failed	mstscax_dll A 0x006B03C8
+GetCertificateChainContext failed	mstsc_exe A 0x0014F1B0 | mstscax_dll A 0x006B03E0
+GetCertificateThumbPrint failed	mstsc_exe A 0x0014F1D8 | mstscax_dll A 0x006B0408
+GetChannelIndexFromBSTR failed!	mstscax_dll A 0x006DD440
+GetCoreProperty failed on TS_PROP_CORE_CORRELATION_ID	mstscax_dll A 0x006056A0
+GetErrorDescription failed in CMsRdpAppContainerClient::OnDisconnected	mstscax_dll A 0x006DFA20
+GetGatewayCredentials failed for test automation, ok to continue	mstscax_dll A 0x0071EB20
+GetIUnknownProperty (TS_PROP_AUTHENTICATION_BLOB) failed!	mstscax_dll A 0x005E6C18
+GetIUnknownProperty (TS_PROP_CORE_SELECTED_MONITORS) failed	mstscax_dll A 0x005E1808
+GetIUnknownProperty (TS_PROP_REDIRECTOR_AUTH_INFO) failed!	mstscax_dll A 0x006F9DA0
+GetIUnknownProperty (TS_PROP_SSL_FILTER) failed!	mstscax_dll A 0x006B99F8
+GetIUnknownProperty TS_PROP_WIN32CORE_DEVICE_COLLECTION failed!	mstscax_dll A 0x006FFDF0
+GetIUnknownProperty TS_PROP_WIN32CORE_DRIVE_COLLECTION failed!	mstscax_dll A 0x006FFC50
+GetIUnknownProperty(TS_PROP_GFX_CONTROLLER) failed!	mstscax_dll A 0x006ACD80
+GetIUnknownPropertyInternal(TS_PROP_CORE_CUSTOM_PERF_LOGGER) failed!	mstscax_dll A 0x005FAAA0
+GetIUnknownPropertyInternal(TS_PROP_WIN32CORE_FRAME_BUFFER_REDIRECTION_PRESENTER) failed!	mstscax_dll A 0x005FAB40
+GetIUnknownPropertyInternal(TS_PROP_WIN32CORE_MANUAL_CLIP_SYNC_INTERFACE) failed!	mstscax_dll A 0x006DEE10
+GetIntProperty failed for TS_PROP_WIN32CORE_CONNECTION_HEALTH_STATE	mstscax_dll A 0x006FA9A0
+GetIntProperty(TS_PROP_MAX_UPDATE_PDU_SIZE) failed	mstscax_dll A 0x005E3DA8
+GetIntProperty(TS_PROP_MAX_UPDATE_PDU_SIZE) failed!	mstscax_dll A 0x005E54B0
+GetIntProperty(TS_PROP_WIN32CORE_DETECTED_NETWORK_BANDWIDTH_INT) failed.	mstscax_dll A 0x0071FD50
+GetIntProperty(TS_PROP_WIN32CORE_DETECTED_NETWORK_RTT_INT) failed	mstscax_dll A 0x006B43D0
+GetIntProperty(TS_PROP_WIN32CORE_DETECTED_NETWORK_RTT_INT) failed.	mstscax_dll A 0x0071FC20
+GetIntProperty(TS_PROP_WIN32CORE_LAST_DETECTION_TICKCOUNT) failed.	mstscax_dll A 0x0071FD00
+GetInterface RdpXInterfaceLegacyXPlatInterop failed	mstscax_dll A 0x006B1A50
+GetInterface for ITSGraphics failed	mstscax_dll A 0x00603B58
+GetInterface for ITSInput failed	mstscax_dll A 0x005E1870
+GetInterface for ITSRdpCertSignature failed	mstsc_exe A 0x0014E730 | mstscax_dll A 0x006F6DC0
+GetInterface for ITSRdpSignature failed	mstsc_exe A 0x0014EA90 | mstscax_dll A 0x005FDEB8
+GetInterface for ITSShellNotifyInformation failed	mstscax_dll A 0x006BE080
+GetInterface for ITSZOrder failed	mstscax_dll A 0x006BE208
+GetInterface for RdpXInterfaceStream failed	mstscax_dll A 0x007097A8
+GetInterface(IID_RdpXInterfaceTexture2D) failed!	mstscax_dll A 0x006DB008
+GetInterface(XInterfaceId_RdpXInterfaceLegacyXPlatInterop) failed	mstscax_dll A 0x005ED4D0
+GetInterface(XInterfaceId_RdpXInterfaceTexture2D) failed!	mstscax_dll A 0x006CABB8
+GetPooledObject(CTSBufferResult) failed	mstsc_exe A 0x00159578 | mstscax_dll A 0x006DBB98
+GetProperty (TS_PROP_CORE_CLIENT_BUILD) failed.	mstscax_dll A 0x006AB308
+GetProperty (TS_PROP_CORE_LAST_SSL_DISCONNECT_REASON) failed!	mstscax_dll A 0x006FB288
+GetProperty (TS_PROP_CORE_REDIRECTED_AUTHENTICATION) failed!	mstscax_dll A 0x005E6CC0
+GetProperty (TS_PROP_TRANSPORT_PROXYUSERSELECTEDCREDSSOURCE) failed!	mstscax_dll A 0x006BA2C0
+GetProperty TS_PROP_CORE_PUBLIC_MODE failed!	mstscax_dll A 0x006FF380
+GetProperty TS_PROP_TRANSPORT_CREDSHARING failed!	mstscax_dll A 0x00600078
+GetProperty TS_PROP_TRANSPORT_PROXYBROKERINGTYPE failed!	mstscax_dll A 0x006001E8
+GetProperty TS_PROP_TRANSPORT_PROXYCREDSSOURCE failed!	mstscax_dll A 0x006FF3B0
+GetProperty TS_PROP_TRANSPORT_PROXYHOSTNAME failed!	mstscax_dll A 0x00600260
+GetProperty TS_PROP_TRANSPORT_PROXYPROFILEUSAGEMETHOD failed!	mstscax_dll A 0x006FF290
+GetProperty TS_PROP_TRANSPORT_PROXYUSAGEMETHOD failed!	mstscax_dll A 0x006FF348
+GetProperty TS_PROP_WIN32CORE_RDRWARN_TYPE failed!	mstscax_dll A 0x006FF170
+GetProperty failed for TS_PROP_WIN32CORE_DESKTOP_HEIGHT	mstscax_dll A 0x006BF6A0
+GetProperty failed for TS_PROP_WIN32CORE_DESKTOP_WIDTH	mstscax_dll A 0x006BF638
+GetProperty failed on TS_PROP_WIN32CORE_WORKSPACE_ID	mstscax_dll A 0x006FFB38
+GetProperty(TS_PROP_CORE_AVC_DECODE_MODE) failed	mstscax_dll A 0x007006B0
+GetProperty(TS_PROP_CORE_DELTA_ENCODER_CACHE_FRAMES) failed!	mstscax_dll A 0x006AB2B8
+GetProperty(TS_PROP_CORE_EDGE_ACTIONS_V1_SUPPORTED) failed!	mstscax_dll A 0x006A58D8
+GetProperty(TS_PROP_CORE_ENABLE_CLIENTMODE_GRAPHICS) failed	mstscax_dll A 0x00700770
+GetProperty(TS_PROP_CORE_ENCRYPTION_COVERAGE_PERCENTAGE) failed!	mstscax_dll A 0x005E3280
+GetProperty(TS_PROP_CORE_EXTENDED_GCC_SUPPORTED) failed!	mstscax_dll A 0x006AF3F8
+GetProperty(TS_PROP_CORE_FAST_PATH_EX_SUPPORTED) failed!	mstscax_dll A 0x006AD978
+GetProperty(TS_PROP_CORE_FORCED_ENCRYPTION_HEADER) failed!	mstscax_dll A 0x005E32E0
+GetProperty(TS_PROP_CORE_GRAPHICS_CAPS_VERSION) failed	mstscax_dll A 0x007007B8
+GetProperty(TS_PROP_CORE_IH_MINUTES_TO_IDLE_TIMEOUT) failed!	mstscax_dll A 0x006A60E8
+GetProperty(TS_PROP_CORE_USING_HARDWARE_RESOURCES) failed	mstscax_dll A 0x00700730
+GetProperty(TS_PROP_DESKTOP_ORIENTATION) failed!	mstscax_dll A 0x005E2B18
+GetProperty(TS_PROP_DESKTOP_SCALE_FACTOR) failed!	mstscax_dll A 0x005E2B68
+GetProperty(TS_PROP_DEVICE_SCALE_FACTOR) failed!	mstscax_dll A 0x005E2BB8
+GetProperty(TS_PROP_MTSTACK_PROTOCOL) failed!	mstscax_dll A 0x005E2898
+GetProperty(TS_PROP_NETWORK_CONNECTION_TYPE) failed!	mstscax_dll A 0x006AB350
+GetProperty(TS_PROP_PHYSICAL_DESKTOP_HEIGHT) failed!	mstscax_dll A 0x005E2AC8
+GetProperty(TS_PROP_PHYSICAL_DESKTOP_WIDTH) failed!	mstscax_dll A 0x005E2A78
+GetProperty(TS_PROP_STACK_SERVER_SELECTED_PROTOCOLS) failed!	mstscax_dll A 0x006AF3B8
+GetProperty(TS_PROP_VIDEO_REMOTING_AUDIO_DELAY) failed	mstscax_dll A 0x007006E8
+GetProperty(TS_PROP_WIN32CORE_COUNTER_ROTATE_TOP_LANDSCAPE_DISPLAY) failed!	mstscax_dll A 0x005E2320
+GetProperty(TS_PROP_WIN32CORE_DISPLAY_VIEW_ORIENTATION) failed	mstscax_dll A 0x006FAFE0
+GetProperty(TS_PROP_WIN32CORE_DISPLAY_VIEW_ORIENTATION) failed!	mstscax_dll A 0x005E22B0
+GetProperty(TS_PROP_WIN32CORE_KEYBOARD_HOOK_MODE) failed!	mstscax_dll A 0x006A5E98
+GetProperty(TS_PROP_WIN32CORE_MAXIMUM_TOUCH_CONTACTS) failed!	mstscax_dll A 0x006C7640
+GetProperty(TS_PROP_WIN32CORE_MONITOR_GAP_WIDTH) failed!	mstscax_dll A 0x005FF1B8
+GetProperty(TS_PROP_WIN32CORE_RENDER_LASTFRAMEID) failed	mstscax_dll A 0x007005C0
+GetProperty(TS_PROP_WIN32CORE_ZOOM_LEVEL) failed!	mstscax_dll A 0x005FF180
+GetRDPStack failed	mstscax_dll A 0x006A8AB8
+GetRDPStack failed!	mstscax_dll A 0x005E2988
+GetRDSTLSPasswordCredential failed!	mstscax_dll A 0x006B9FD0
+GetRdpFileContents failed	mstscax_dll A 0x006E15B8
+GetRdpTapConnectionNotification failed!	mstscax_dll A 0x006B4CC0
+GetRdpTapConnectionNotification failed.	mstscax_dll A 0x006FCAC0
+GetReceivedCapSet(TS_CAPSETTYPE_BITMAP_CODEC) failed	mstscax_dll A 0x00602F68
+GetReceivedCapSet(TS_CAPSETTYPE_MULTIFRAGMENTUPDATES) failed!	mstscax_dll A 0x005E5470
+GetReceivedCapset(TS_CAPSETTYPE_FRAME_ACKNOWLEDGE) failed	mstscax_dll A 0x00603020
+GetRedirectionState failed!	mstscax_dll A 0x00602E28
+GetSavedCreds failed!	mstscax_dll A 0x005FFF18
+GetSecureStringProperty (TS_PROP_CORE_PASSWORD) failed!	mstscax_dll A 0x006FF020
+GetSecureStringProperty (TS_PROP_TRANSPORT_PROXYPASSWORD) failed!	mstscax_dll A 0x006BA360
+GetSecureStringProperty (TS_PROP_TRANSPORT_PROXYUSERNAME) failed!	mstscax_dll A 0x006BA310
+GetSelectedCredentials failed!	mstsc_exe A 0x00146848
+GetSmartCardCertHash failed!	mstscax_dll A 0x006FF0D8
+GetStringProperty (TS_PROP_CORE_AUTH_SERVICE_CLASS) failed!	mstscax_dll A 0x005E57A0
+GetStringProperty (TS_PROP_CORE_CORRELATION_ID) failed!	mstscax_dll A 0x006F8658
+GetStringProperty (TS_PROP_CORE_DOMAIN) failed!	mstscax_dll A 0x005FFEE8
+GetStringProperty (TS_PROP_CORE_KDCPROXY_NAME) failed!	mstscax_dll A 0x006BA410
+GetStringProperty (TS_PROP_CORE_PCB) failed!	mstscax_dll A 0x006BAB58
+GetStringProperty (TS_PROP_CORE_SERVERFQDN) failed!	mstscax_dll A 0x006FB210
+GetStringProperty (TS_PROP_CORE_SERVERNAME) failed!	mstscax_dll A 0x005FB4E0
+GetStringProperty (TS_PROP_CORE_SERVERNAME_USED_FOR_AUTHENTICATION) failed!	mstscax_dll A 0x005E5890
+GetStringProperty (TS_PROP_CORE_SERVERNETBIOSNAME) failed!	mstscax_dll A 0x006FB248
+GetStringProperty (TS_PROP_CORE_USERNAME) failed!	mstscax_dll A 0x005E58E0
+GetStringProperty (TS_PROP_CORE_USER_SPECIFIED_SERVERNAME) failed!	mstscax_dll A 0x006BA450
+GetStringProperty (TS_PROP_CORE_WORKSPACE_DISPLAY_NAME) failed!	mstscax_dll A 0x005FFD80
+GetStringProperty (TS_PROP_REDIRECTION_PK_ENCRYPTED_PASSWORD) failed!	mstscax_dll A 0x006ADA70
+GetStringProperty (TS_PROP_USE_REDIRECTION_USERNAME) failed!	mstscax_dll A 0x006AFC38
+GetStringProperty (TS_PROP_WIN32CORE_WORKSPACE_ID) failed	mstscax_dll A 0x005FBB60
+GetStringProperty TS_PROP_CORE_HIDEF_REMOTEAPP_CONTAINER_GUID failed	mstscax_dll A 0x005EDAD0
+GetStringProperty TS_PROP_CORE_REMOTE_APPLICATION_ARGS failed!	mstscax_dll A 0x006FF448
+GetStringProperty TS_PROP_CORE_REMOTE_APPLICATION_NAME failed!	mstscax_dll A 0x006EDCD0
+GetStringProperty TS_PROP_CORE_REMOTE_APPLICATION_PROGRAM failed!	mstscax_dll A 0x006FF590
+GetStringProperty TS_PROP_CORE_USERNAME failed!	mstscax_dll A 0x006AD530
+GetStringProperty TS_PROP_CORE_USER_SPECIFIED_SERVERNAME failed!	mstscax_dll A 0x006FF980
+GetStringProperty TS_PROP_TRANSPORT_PROXYUSERNAME failed!	mstscax_dll A 0x00600178
+GetStringProperty(TS_PROP_CORE_CORRELATION_ID) failed!	mstscax_dll A 0x006F9058
+GetStringProperty(TS_PROP_CORE_IMG_FILENAME_BASE) failed!	mstscax_dll A 0x006F36D8
+GetStringProperty(TS_PROP_REDIRECTION_TARGET_CERTIFICATE) failed!	mstscax_dll A 0x006ADB00
+GetStringProperty(TS_PROP_WIN32CORE_AUDIO_PLAYBACK_DEVICE) failed	mstscax_dll A 0x006B46B0
+GetTSCoreApi failed!	mstscax_dll A 0x006B3D50
+GetTargetForExtednedCredential failed	mstsc_exe A 0x0014F8B0 | mstscax_dll A 0x006F72D8
+GetTsRegistryDeviceInformation failed	mstscax_dll A 0x006E0BD8
+GetULONGProperty(TS_PROP_CORE_LAST_CREDS_ACTION) failed	mstscax_dll A 0x006E1DA8
+GetULONGPropertyInternal(TS_PROP_DESKTOP_ORIENTATION) failed!	mstscax_dll A 0x005FA6D0
+GetULONGPropertyInternal(TS_PROP_DESKTOP_SCALE_FACTOR) failed!	mstscax_dll A 0x005FA8C8
+GetULONGPropertyInternal(TS_PROP_DEVICE_SCALE_FACTOR) failed!	mstscax_dll A 0x005FA888
+GetULONGPropertyInternal(TS_PROP_PHYSICAL_DESKTOP_HEIGHT) failed!	mstscax_dll A 0x005FA710
+GetULONGPropertyInternal(TS_PROP_PHYSICAL_DESKTOP_WIDTH) failed!	mstscax_dll A 0x005FA760
+GetULONGPropertyInternal(TS_PROP_PRINTING_PROGRESS_MODE) failed!	mstscax_dll A 0x005FADE0
+GetULONGPropertyInternal(TS_PROP_WIN32CORE_ZOOM_LEVEL) failed!	mstscax_dll A 0x005FAC90
+GetUlongPtrProperty TS_PROP_WIN32CORE_PUBLISHER_CERTIFICATE_CHAIN failed	mstscax_dll A 0x006FFF90
+GetUseCredSsp failed!	mstscax_dll A 0x006AD370
+GetVBOOLProperty(TS_PROP_CORE_ENABLE_CREDSSP_SUPPORT) failed!	mstscax_dll A 0x006DD740
+GetVBOOLProperty(TS_PROP_CORE_ENABLE_SSL_WITH_USERAUTH) failed!	mstscax_dll A 0x006DD6D0
+GetVBOOLPropertyInternal(TS_PROP_CONNECT_TO_CHILD_SESSION) failed!	mstscax_dll A 0x005FA7B0
+GetVBOOLPropertyInternal(TS_PROP_CORE_REQUEST_SESSION_ID) failed!	mstscax_dll A 0x005FA4E0
+GetVBOOLPropertyInternal(TS_PROP_WIN32CORE_BBAR_SHOW_QUALITY_BTN) failed!	mstscax_dll A 0x005FA580
+GetVBOOLPropertyInternal(TS_PROP_WIN32CORE_DISABLE_SEAMLESS_LANGUAGE_BAR) failed!	mstscax_dll A 0x005FABE0
+GetVBOOLPropertyInternal(TS_PROP_WIN32CORE_DISABLE_TOUCH_REMOTING) failed!	mstscax_dll A 0x005FAC40
+GetVBOOLPropertyInternal(TS_PROP_WIN32CORE_ENABLE_FRAME_BUFFER_REDIRECTION) failed!	mstscax_dll A 0x005FA910
+GetVBOOLPropertyInternal(TS_PROP_WIN32CORE_ENABLE_LOCATION_REDIRECTION) failed!	mstscax_dll A 0x005FAE30
+GetVBOOLPropertyInternal(TS_PROP_WIN32CORE_ENABLE_MANUAL_CLIP_SYNC) failed!	mstscax_dll A 0x005FAD90
+GetVBOOLPropertyInternal(TS_PROP_WIN32CORE_ENABLE_MEDIA_OPTIMIZATIONS) failed!	mstscax_dll A 0x005FA680
+GetVBOOLPropertyInternal(TS_PROP_WIN32CORE_ENABLE_REMOTEEDGEBAR) failed!	mstscax_dll A 0x005FAAF0
+GetVBOOLPropertyInternal(TS_PROP_WIN32CORE_ENABLE_REMOTE_TOUCH_VISUALS) failed!	mstscax_dll A 0x005FAA50
+GetVBOOLPropertyInternal(TS_PROP_WIN32CORE_IGNORE_CLIENTSIDE_MOUSE_INPUT) failed!	mstscax_dll A 0x005FA5D0
+GetVBOOLPropertyInternal(TS_PROP_WIN32CORE_IGNORE_SERVER_MOUSE_MOVES) failed!	mstscax_dll A 0x005FA630
+GetVirtualChannel failed	mstscax_dll A 0x007098D0
+GetVirtualChannelPluginLoader failed	mstscax_dll A 0x006B1C90
+HJInvalid RDPGFX_CAPS_VERSION	mstscax_dll A 0x00603296
+ICoreWindowDialog::get_Commands failed	mstscax_dll A 0x006F2028
+ICoreWindowInterop::get_WindowHandle failed	mstscax_dll A 0x006F21C8
+IIDFromString(TS_PROP_CORE_CORRELATION_ID) failed!	mstscax_dll A 0x005FB878
+IIDFromString(TS_PROP_CORE_DIAGNOSTICS_URL) failed!	mstscax_dll A 0x005FBC18
+IID_ITSDriveCollection::IsAnyDriveEnabled failed	mstscax_dll A 0x006FE130
+ILocalDevice::get_DeviceInstanceId failed	mstsc_exe A 0x001406E0 | mstscax_dll A 0x00708578
+ILocalDevice::get_ProtocolFlags failed	mstscax_dll A 0x00719D00
+ILocalDevice::get_RedirectionState failed	mstscax_dll A 0x00709410
+ILocalDevice::put_RedirectionState failed	mstscax_dll A 0x006FF7C0
+IMsRdpClient5::get_DeviceCollection failed!	mstsc_exe A 0x00144F88
+IMsRdpClient5::get_DriveCollection failed!	mstsc_exe A 0x001454E8
+IMsRdpClient8::Reconnect failed	mstscax_dll A 0x006DF978
+IMsRdpDevice::IsCompositeDevice failed	mstsc_exe A 0x001466E8
+IMsRdpDevice::IsOptionalDevice failed	mstsc_exe A 0x001457E0
+IMsRdpDevice::IsUSBDevice failed	mstsc_exe A 0x00145870
+IMsRdpDevice::get_ClassGuid failed	mstsc_exe A 0x001457B8
+IMsRdpDevice::get_CmDeviceInstance failed	mstsc_exe A 0x00145840
+IMsRdpDevice::get_DeviceDescription failed	mstsc_exe A 0x00146738
+IMsRdpDevice::get_DeviceInstanceId failed	mstsc_exe A 0x00145758
+IMsRdpDevice::get_DeviceText failed	mstsc_exe A 0x00146710
+IMsRdpDevice::get_DriveLetterBitmap failed	mstsc_exe A 0x00146698
+IMsRdpDevice::get_RedirectionState failed	mstsc_exe A 0x00145788
+IMsRdpDevice::put_RedirectionState failed	mstsc_exe A 0x00145898 | mstscax_dll A 0x006E1110
+IMsRdpDeviceCollection::DeviceCount failed!	mstsc_exe A 0x00145370
+IMsRdpDeviceCollection::GetDeviceCount failed	mstsc_exe A 0x00144FB8
+IMsRdpDeviceCollection::get_DeviceByIndex failed	mstsc_exe A 0x00145808
+IMsRdpDeviceCollection::get_DeviceByIndex failed!	mstsc_exe A 0x00144FE8
+IMsRdpDeviceCollection::get_DeviceCount failed	mstsc_exe A 0x001458F0
+IMsRdpDrive::get_DeviceInstanceId failed	mstsc_exe A 0x00145648
+IMsRdpDrive::get_Name failed!	mstsc_exe A 0x001455C8
+IMsRdpDrive::get_RedirectionState failed!	mstsc_exe A 0x00145618
+IMsRdpDrive::put_RedirectionState failed!	mstsc_exe A 0x00145578
+IMsRdpDriveCollection::GetDriveCount failed	mstsc_exe A 0x00145518
+IMsRdpDriveCollection::get_DriveByIndex failed!	mstsc_exe A 0x00145548
+IMsRdpDriveCollection::get_DriveCount failed!	mstsc_exe A 0x001455E8
+IMsRdpExtendedSettings::put_Property(DisableCredentialsDelegation) failed!	mstsc_exe A 0x00143C30
+IMsRdpExtendedSettings::put_Property(UTREG_PRINTING_PROGRESS_MODE) failed!	mstsc_exe A 0x00143B50
+IMsRdpExtendedSettings::put_Property(UTREG_UI_DESKTOP_SCALE_FACTOR) failed!	mstsc_exe A 0x00143B00
+IMsRdpExtendedSettings::put_Property(UTREG_UI_DEVICE_SCALE_FACTOR) failed!	mstsc_exe A 0x00143AB0
+IOCTL_TSUSBGD_QUERY_PROPRIETARY_ID failed	mstscax_dll A 0x0071A6D0
+IOCTL_TSUSB_FILTER_CLAIM_CHILD_DEVICES failed	mstscax_dll A 0x00719E38
+IOCTL_TSUSB_FILTER_QUERY_CHILD_DEVICE_PROPRIETARY_ID failed	mstscax_dll A 0x00719C68
+IOCTL_TSUSB_FILTER_QUERY_CHILD_DEVICE_TEXT failed	mstscax_dll A 0x00719E68
+IOCTL_TSUSB_FILTER_QUERY_DISALLOW_DEVICE_LIST failed	mstscax_dll A 0x00719960
+IQueryInterface(IID_IRdpInputPipe) failed!	mstscax_dll A 0x006C76DF
+IRDPSurfacePresenter::CreateTexture2D failed	mstscax_dll A 0x006FBAA8
+IRdpBaseCoreApi::GetCoreApi failed. Logging is disabled for this component.	mstscax_dll A 0x0070A810
+IRdpBaseCoreApi::GetProperties failed!	mstscax_dll A 0x006A3310
+IRdpCacheDatabase::InitalizeInstance failed!	mstscax_dll A 0x005FD808
+IRdpClientPointerInputHandler::SendTouchFrames failed!	mstscax_dll A 0x006A6458
+IRdpImageDecompressor::GetProperties failed!	mstscax_dll A 0x006F38B0
+IRdpInputSink::SendInputMessage failed	mstscax_dll A 0x006E03B0
+IRdpInputSink::SendInputMessage failed to translate message.	mstscax_dll A 0x006E05B8
+IRdpInputSink::SendInputMessage failed when synthesizing mouse input from touch	mstscax_dll A 0x006E0520
+ITSCoreApi::CreateEventLogSession failed (not critical)	mstscax_dll A 0x005FB230
+ITSCoreApi::CreateEventLogSession failed.	mstscax_dll A 0x00709A48
+ITSCoreApi::GetCoreProperties failed!	mstscax_dll A 0x006A32D0
+ITSCoreApi::GetInput failed	mstscax_dll A 0x006FB640
+ITSCoreEvents::BindNotificationSink failed	mstscax_dll A 0x006F9C68
+ITSCoreEvents::BindNotificationSink for TSC_EVENT_PRINTING_PROGRESS failed	mstscax_dll A 0x006F9CA0
+ITSCoreEvents::RemoveNotificationSink failed!	mstscax_dll A 0x006F9BD8
+ITSCoreEvents::RemoveNotificationSink for TSC_EVENT_PRINTING_PROGRESS failed!	mstscax_dll A 0x006F9DE0
+ITSDevice::put_RedirectionState failed	mstscax_dll A 0x006E1140
+ITSDeviceCollection::get_DeviceByIndex failed	mstscax_dll A 0x006E1168
+ITSDeviceCollection::get_DeviceCount failed	mstscax_dll A 0x006E1198
+ITSDrive::SetRedirectionState failed	mstscax_dll A 0x006FF700
+ITSDrive::put_RedirectionState failed	mstscax_dll A 0x006E0E18
+ITSDriveCollection::GetDriveByIndex failed	mstscax_dll A 0x006FF6D0
+ITSDriveCollection::IsAnyDriveEnabled failed	mstscax_dll A 0x006FF6A0
+ITSDriveCollection::get_DriveByIndex failed	mstscax_dll A 0x006E0E40
+ITSDriveCollection::get_DriveCount failed	mstscax_dll A 0x006E0E70
+ITSPlatform::CreateThread failed	mstsc_exe A 0x0014B830 | mstscax_dll A 0x006D9D30
+ITSPlatform::Initialize failed	mstsc_exe A 0x0014B740 | mstscax_dll A 0x006D9C28
+ITSPropertySet::GetBoolProperty of PNPRedir failed	mstscax_dll A 0x006F1A10
+ITSPropertySet::GetIUnknownProperty failed	mstscax_dll A 0x006F1A48
+ITSPropertySet::GetIUnknownProperty failed!	mstscax_dll A 0x00602D58
+ITSRailPlugin::ServerStartApp failed	mstscax_dll A 0x006E1350
+ITSThread::BindThread failed	mstsc_exe A 0x0014B858 | mstscax_dll A 0x006D9D10
+ITSThread::CreateThread failed!	mstscax_dll A 0x006C7B98
+ITSThread::StartThread failed!	mstscax_dll A 0x006C7B40
+ITSVirtualChannel.Write failed	mstscax_dll A 0x007099D8
+ITouchPointer::ProvideRdpSurfacePresenter failed	mstscax_dll A 0x006E0230
+ITsClientPlatformInstance::GetCoreAPI failed.	mstscax_dll A 0x0070A090
+ITsRdpSignature::Serialize failed	mstsc_exe A 0x0014EB48 | mstscax_dll A 0x006F7060
+ITsRdpSignature::SetCertificate failed	mstsc_exe A 0x0014E760 | mstscax_dll A 0x006F6DF0
+ITsRdpSignature::SetUnsignedBlob failed	mstsc_exe A 0x0014EB00 | mstscax_dll A 0x006F7018
+ITsRdpSignature::Sign failed	mstsc_exe A 0x0014EB28 | mstscax_dll A 0x006F7040
+ITsSettingsStore::GetSignature failed	mstsc_exe A 0x00144C28 | mstscax_dll A 0x006E52A8
+ITsSettingsStore::GetSignatureType failed	mstsc_exe A 0x00144BF8 | mstscax_dll A 0x006E5388
+IUICommand::get_Id failed	mstscax_dll A 0x006F2718
+IVector::get_Size failed	mstscax_dll A 0x006F20B0
+IWTSVirtualChannel::Write failed	mstscax_dll A 0x006C8520
+IWTSVirtualChannel::Write failed.	mstscax_dll A 0x006C79D0
+IXMLDOMNode::get_attributes failed	mstsc_exe A 0x00156C88
+IXMLDOMNode::get_nodeValue failed	mstsc_exe A 0x00156CC0
+IXMLDOMNodeList::get_item failed	mstsc_exe A 0x00157280
+IXMLDOMNodeList::get_length failed	mstsc_exe A 0x001573F8
+IXMLDOMNodeList::get_length failed for all folder nodes	mstsc_exe A 0x00157678
+IXMLDOMNodeList::get_length failed for all icon nodes	mstsc_exe A 0x001571E8
+IXMLDOMNodeList::get_length failed.	mstsc_exe A 0x00155A30
+IXmlDOMDocument::put_async failed.	mstsc_exe A 0x00155CB0
+IXmlDOMDocument::put_resolveExternals failed.	mstsc_exe A 0x00156CF8
+IXmlDOMDocument::put_validateOnParse failed.	mstsc_exe A 0x00155D38
+InitDeviceChannels failed	mstscax_dll A 0x006C1A08
+Initialize CTSCoreFactory failed	mstscax_dll A 0x006A9A30
+InternalGatherCreds failed!	mstscax_dll A 0x00706D68
+Invalid RDPGFX_CAPSDATA_VERSION	mstscax_dll A 0x00717C18
+Invalid TSMM_PACKET_TYPE_VIDEO_DATA packet received	mstscax_dll A 0x005ED350
+Invalid TSMM_PRESENTATION_REQUEST packet received	mstscax_dll A 0x005ED3C0
+Invalid channel count	mstscax_dll A 0x0071C370
+Invalid channel index	mstscax_dll A 0x0071C300
+Invalid channel value	mstscax_dll A 0x0071C318
+Invalid publisher certificate chain for signed RDP file	mstscax_dll A 0x006DEB20
+Invalid size for the RdpFileContents	mstscax_dll A 0x006E16C8
+IsDeviceRedirectionEnabled failed!	mstscax_dll A 0x006FFC90
+IsDriveRedirectionEnabled failed!	mstscax_dll A 0x006FFCB8
+IsSmartCardCertificateExist failed!	mstscax_dll A 0x005FFFA8
+KillWebAccountId for logon_cert (ADFS) failed, non-fatal	mstscax_dll A 0x005F7560
+L>RdpRawTouchFrames::Initialize failed!	mstscax_dll A 0x006F5D9E
+MFailed to QI for the IRDPRecorderDataConsumer	mstscax_dll A 0x006B2C67
+MSTSCTelemetryTraceLogging_Registe failed	mstsc_exe A 0x00147528
+MapOffscreenSurfaceToOutput(RDPGFX_WINDOW_ID_NONE) failed	mstscax_dll A 0x006F3CF0
+MoRdp AddWorkspaceResource failed	mstscax_dll A 0x006E1B70
+MohoroSaveCreds failed!	mstscax_dll A 0x006E1DE0
+Named point (TSC_RDPSTACK_FASTPATH_POINT) push failed!	mstscax_dll A 0x006AA948
+Named point (TSC_RDPSTACK_RAW_TRANSPORT_POINT) push failed!	mstscax_dll A 0x006AA8B8
+OOM on CDefaultDuiDialogFactory::CreateCertificateErrorDialog	mstscax_dll A 0x006A7250
+OOM on CDefaultDuiDialogFactory::CreateDeviceRedirectionWarningDialog	mstscax_dll A 0x006A6A20
+OnChannelVolume failed	mstscax_dll A 0x006EAF60
+OnNewChannelConnection failed	mstscax_dll A 0x006C67C0
+OpenVirtualChannel failed!	mstscax_dll A 0x00602CD0
+PAL_System_CredUnprotect failed for SC pin	mstscax_dll A 0x006BAC10
+PersistTsCredentialsAndUsernameHint failed!	mstscax_dll A 0x006FEF78
+PrepareForCredWriteNew failed	mstsc_exe A 0x0014F9E8 | mstscax_dll A 0x006F7708
+PrepareForCredWriteOld failed	mstsc_exe A 0x0014F9C8 | mstscax_dll A 0x006F76E8
+PromptForCreds failed	mstsc_exe A 0x0014FDB8
+PutTSPrivateDataOnClipboard failed!	mstscax_dll A 0x0070C398
+QI For ICommonVCChannelManagerInternal failed	mstscax_dll A 0x006A80E8
+QI For IID_IRDPClientTunnelInterface failed	mstscax_dll A 0x006A9EB0
+QI For IWTSListenerCallback failed	mstscax_dll A 0x006A80C0
+QI IID_IMstscAxInternal failed!	mstsc_exe A 0x00140C00
+QI IWTSCommonDynVCPluginLoader failed	mstscax_dll A 0x006B1A88
+QI as IID_ITSInstance failed	mstscax_dll A 0x005FF5C0
+QI as IID_ITSInstance failed. Expected on non-Win32 platforms	mstscax_dll A 0x00603E50
+QI failed for IRdpDeviceRedirectionConfig	mstscax_dll A 0x005ECE28
+QI failed for IRdpTestPixelMap	mstscax_dll A 0x005FD9B8
+QI failed for IRdpTestTexture2D	mstscax_dll A 0x006F45D8
+QI failed for IRdpTestpTexture2D	mstscax_dll A 0x006B36F8
+QI failed for ITSWindowMapper	mstscax_dll A 0x0071BFD0
+QI for IID_IMsRdpClient5 failed	mstscax_dll A 0x006DFAD0
+QI for IID_IMsRdpClient5 failed!	mstsc_exe A 0x001404D8
+QI for IID_IMsRdpClient9 failed!	mstsc_exe A 0x001401A8
+QI for IID_IMsRdpClient<#> failed!	mstsc_exe A 0x00142FE0 | mstscax_dll A 0x006E4960
+QI for IID_IMsRdpClientAdvancedSettings6 failed!	mstscax_dll A 0x006E3C38
+QI for IID_IMsRdpClientNonScriptable4 failed!	mstsc_exe A 0x00140550 | mstscax_dll A 0x006E3CD0
+QI for IID_IMsRdpClientNonScriptable5 failed!	mstsc_exe A 0x00140C68 | mstscax_dll A 0x006E3D40
+QI for IID_IMsRdpDeviceV2<#> failed!	mstsc_exe A 0x001458C8
+QI for IID_IMsRdpExtendedSettings failed - Non-Fatal	mstsc_exe A 0x00143080 | mstscax_dll A 0x006DFF50
+QI for IID_IMsRdpExtendedSettings failed!	mstscax_dll A 0x006E42B0
+QI for IID_IMsRdpPreferredRedirectionInfo failed!	mstsc_exe A 0x00143028 | mstscax_dll A 0x006E4728
+QI for IID_ITSInstance failed	mstscax_dll A 0x006F9568
+QI for IID_ITSInstance failed!	mstscax_dll A 0x006FB450
+QI for IID_ITSWin32CoreApi failed	mstscax_dll A 0x00709768
+QI for IID_ITSWin32Input failed	mstscax_dll A 0x005EB268
+QI for IID_ITsWkspInternal failed!	mstsc_exe A 0x00143148 | mstscax_dll A 0x006E53E8
+QI for IMsRdpClientNonScriptable3 failed!	mstsc_exe A 0x00144F58
+QI for IMsRdpClientNonScriptable7 failed	mstsc_exe A 0x001451C0
+QI for IMsRdpClientNonScriptable7 failed!	mstsc_exe A 0x00145020
+QI for ITSCoreApiInternal failed	mstscax_dll A 0x0070E368
+QI for ITSInstance failed	mstscax_dll A 0x006B2610
+QI of ITSWindowInformation failed	mstscax_dll A 0x0071C150
+QI(IMsRdpCameraRedirConfigCollectionEx) failed	mstscax_dll A 0x006C1A78
+QueryInterface (IID_IRdpGfxClientPluginConfig) failed!	mstscax_dll A 0x006C6938
+QueryInterface (IID_IRdpInputClientPluginConfig) failed!	mstscax_dll A 0x006C7318
+QueryInterface (IID_IRdpLocationClientPluginConfig) failed!	mstscax_dll A 0x006C86C8
+QueryInterface (IID_IRdpTapVcClientPluginConfig) failed!	mstscax_dll A 0x006B4C68
+QueryInterface (IID_ITSDriveCollection) failed!	mstscax_dll A 0x00602DF8
+QueryInterface (IID_ITSWin32GraphicsPalette) failed!	mstscax_dll A 0x00700C98
+QueryInterface (IID_ITscAuthenticationBlob) failed!	mstscax_dll A 0x005E6C88
+QueryInterface (IID_IWTSListenerInternal) failed!	mstscax_dll A 0x006C6A78
+QueryInterface (IID_IWTSVirtualChannelCallback) failed!	mstscax_dll A 0x006C6BE8
+QueryInterface IID_IRDPENCPlatformContext failed!. Ignoring the error	mstsc_exe A 0x0014B5F0 | mstscax_dll A 0x006D9A90
+QueryInterface IID_ITSRailApp failed	mstscax_dll A 0x00709BC8
+QueryInterface IID_ITSRailPlugin failed	mstscax_dll A 0x006E12B0
+QueryInterface IID_ITSRailVC failed	mstscax_dll A 0x0070A760
+QueryInterface IID_ITSWndPlugin failed	mstscax_dll A 0x0071BD50
+QueryInterface failed for IMsRdpExtendedSettings	mstsc_exe A 0x001402A0
+QueryInterface for IID_ITSVirtualChannel failed	mstscax_dll A 0x006F6778
+QueryInterface for IID_ITSVirtualChannelEx failed	mstscax_dll A 0x00709910
+QueryInterface for ITSInstance failed	mstscax_dll A 0x006CAEB8
+QueryInterface for RdpXInterface failed	mstscax_dll A 0x005EB790
+QueryInterface( IID_IWTSBitmapRenderService ) failed	mstscax_dll A 0x006C3588
+QueryInterface(IID_IMsRdpClient7) failed!	mstsc_exe A 0x001413E0
+QueryInterface(IID_IMsRdpClientNonScriptable7) failed!	mstsc_exe A 0x00140920
+QueryInterface(IID_IMsRdpExtendedSettings) failed!	mstsc_exe A 0x00140738
+QueryInterface(IID_IRDPENCPlatformContext) failed!	mstscax_dll A 0x006B2E80
+QueryInterface(IID_IRDPSurfacePresenter) failed on core object!	mstscax_dll A 0x006F8D40
+QueryInterface(IID_IRdpClientPointerInputHandler) failed!	mstscax_dll A 0x006F5A58
+QueryInterface(IID_IRdpClientPointerInputInterceptor) failed!	mstscax_dll A 0x006C74A0
+QueryInterface(IID_IRdpClipClient) failed!	mstscax_dll A 0x0070C6C8
+QueryInterface(IID_IRdpComposedSurface) failed	mstscax_dll A 0x006C6D18
+QueryInterface(IID_IRdpDX11Texture2D) failed	mstscax_dll A 0x005EDC58
+QueryInterface(IID_IRdpGfxAudioVideoSync) failed!	mstscax_dll A 0x006F53C0
+QueryInterface(IID_IRdpInputProtocolEncoder) failed!	mstscax_dll A 0x006F5C48
+QueryInterface(IID_IRdpPenDeviceIdRemapper) failed!	mstscax_dll A 0x006F63D8
+QueryInterface(IID_IRdpPipeProtocolClientDecoder) failed!	mstscax_dll A 0x006F30C8
+QueryInterface(IID_IRdpPipeProtocolClientEncoder) failed!	mstscax_dll A 0x00716FD0
+QueryInterface(IID_IRdpQpcTimeConverter) failed!	mstscax_dll A 0x006F6490
+QueryInterface(IID_IRdpRemoteAppLaunchInfo) failed	mstscax_dll A 0x0071E248
+QueryInterface(IID_IRdpSurfaceDecoder) failed!	mstscax_dll A 0x006F48C8
+QueryInterface(IID_IRdpSurfaceDecoderFactory) failed!	mstscax_dll A 0x006F4920
+QueryInterface(IID_ITSGraphicsEx) failed!	mstscax_dll A 0x006F9AE0
+QueryInterface(IID_ITSInstance) failed!	mstscax_dll A 0x0070C5C8
+QueryInterface(IID_ITSRailPlugin) failed	mstscax_dll A 0x0071E2C8
+QueryInterface(IID_ITSWin32GraphicsSurface) failed!	mstscax_dll A 0x006A4010
+QueryInterface(IID_ITSWin32GraphicsSurfacePrimary) failed!	mstscax_dll A 0x00700CD0
+QueryInterface(IID_ITscGraphicsController) failed!	mstscax_dll A 0x006ACDB8
+QueryInterface(IID_ITscGraphicsPresenter) failed!	mstscax_dll A 0x006F8B40
+QueryRemoteCertificate failed!	mstscax_dll A 0x005E6DA0
+RDPAPI_CreateInstance for m_spNetStream failed!	mstscax_dll A 0x006EC368
+RDPAPI_GetAutoLongCounter(DecodeQueueDepth) failed	mstscax_dll A 0x006F3650
+RDPAPI_GetAutoLongCounter(TileDelay) failed	mstscax_dll A 0x006F3620
+RDPAPI_GetGenericCounter GfxCacheEvictRects failed	mstsc_exe A 0x0014C668 | mstscax_dll A 0x006D12A8
+RDPAPI_GetGenericCounter GfxCacheInsertImports failed	mstsc_exe A 0x0014C5B8 | mstscax_dll A 0x006D12E0
+RDPAPI_GetGenericCounter GfxCacheInsertRects failed	mstsc_exe A 0x0014C508 | mstscax_dll A 0x006D1230
+RDPAPI_GetGenericCounter GfxClassifierInARects failed	mstsc_exe A 0x0014C718 | mstscax_dll A 0x006D1358
+RDPAPI_GetGenericCounter GfxClassifierOutImageRects failed	mstsc_exe A 0x0014C898 | mstscax_dll A 0x006D13D0
+RDPAPI_GetGenericCounter GfxClassifierOutSolidRects failed	mstsc_exe A 0x0014C968 | mstscax_dll A 0x006D1390
+RDPAPI_GetGenericCounter GfxClassifierOutTextRects failed	mstsc_exe A 0x0014C7D0 | mstscax_dll A 0x006D1318
+RDPAPI_GetGenericCounter GfxClearCodec failed	mstsc_exe A 0x0014CA18 | mstscax_dll A 0x006D1440
+RDPAPI_GetGenericCounter GfxCodecStats failed	mstsc_exe A 0x0014CAB8 | mstscax_dll A 0x006D1410
+RDPAPI_GetGenericCounter GfxDeltaReducedRects failed	mstsc_exe A 0x0014CB68 | mstscax_dll A 0x006D14B0
+RDPAPI_GetGenericCounter GfxInterFrameCacheHitRects failed	mstsc_exe A 0x0014C2A8 | mstscax_dll A 0x006D11F0
+RDPAPI_GetGenericCounter GfxInterFrameCacheInARects failed	mstsc_exe A 0x0014C1D8 | mstscax_dll A 0x006D1140
+RDPAPI_GetGenericCounter GfxInterFrameCacheOutARects failed	mstsc_exe A 0x0014C378 | mstscax_dll A 0x006D11B0
+RDPAPI_GetGenericCounter GfxIntraFrameCacheHitRects failed	mstsc_exe A 0x0014C448 | mstscax_dll A 0x006D1268
+RDPAPI_GetGenericCounter GfxMDInARects failed	mstsc_exe A 0x0014BEF8 | mstscax_dll A 0x006D10A8
+RDPAPI_GetGenericCounter GfxMDOutARects failed	mstsc_exe A 0x0014BFA0 | mstscax_dll A 0x006D1110
+RDPAPI_GetGenericCounter GfxMDOutMoves failed	mstsc_exe A 0x0014C118 | mstscax_dll A 0x006D1180
+RDPAPI_GetGenericCounter GfxUTInVideoARects failed	mstsc_exe A 0x0014BDA8 | mstscax_dll A 0x006D1010
+RDPAPI_GetGenericCounter GfxUTOutEncARects failed	mstsc_exe A 0x0014BE50 | mstscax_dll A 0x006D10D8
+RDPAPI_GetGenericCounter QOEServerFrameDetails failed	mstsc_exe A 0x0014CD68 | mstscax_dll A 0x006D14E8
+RDPAPI_GetGenericCounter TransUDP::ACKRecvd failed	mstscax_dll A 0x006D5210
+RDPAPI_GetGenericCounter TransUDP::ACKSent failed	mstscax_dll A 0x006D5408
+RDPAPI_GetGenericCounter TransUDP::APckRcvd failed	mstscax_dll A 0x006D51D8
+RDPAPI_GetGenericCounter TransUDP::APckSent failed	mstscax_dll A 0x006D5360
+RDPAPI_GetGenericCounter TransUDP::FPckDropped failed	mstscax_dll A 0x006D5398
+RDPAPI_GetGenericCounter TransUDP::FPckRcvd failed	mstscax_dll A 0x006D52B8
+RDPAPI_GetGenericCounter TransUDP::FecRecoverSrc failed	mstscax_dll A 0x006D5440
+RDPAPI_GetGenericCounter TransUDP::InvPckRcvd failed	mstscax_dll A 0x006D5328
+RDPAPI_GetGenericCounter TransUDP::PKtLost failed	mstscax_dll A 0x006D5248
+RDPAPI_GetGenericCounter TransUDP::RTRPckSent failed	mstscax_dll A 0x006D5280
+RDPAPI_GetGenericCounter TransUDP::RecvQueueSize failed	mstscax_dll A 0x006D54F0
+RDPAPI_GetGenericCounter TransUDP::SPckDropped failed	mstscax_dll A 0x006D53D0
+RDPAPI_GetGenericCounter TransUDP::SPckRcvd failed	mstscax_dll A 0x006D52F0
+RDPAPI_GetGenericCounter TransUDP::SendQueueSize failed	mstscax_dll A 0x006D5478
+RDPAPI_GetGenericCounter TransUDP::SndBufferQueue failed	mstscax_dll A 0x006D54B0
+RDPAPI_GetGenericCounter TransUDP::StateChange failed	mstscax_dll A 0x006D51A0
+RDPAPI_GetGenericCounter TransUDP::TimerFired failed	mstscax_dll A 0x006D5168
+RDPAPI_GetGenericCounter m_spPerfCounterGfxDirtyRects failed	mstsc_exe A 0x0014CC08 | mstscax_dll A 0x006D1470
+RDPAPI_GetGenericCounter m_spPerfCounterGfxPrimitiveRects failed	mstsc_exe A 0x0014CCC0 | mstscax_dll A 0x006D1520
+RDPAPI_GetGenericCounter( RDV::RDP::VOBREvents::VOBRAdjustFrameTimestamp ) failed.  Non-Fatal	mstscax_dll A 0x0070E190
+RDPAPI_GetGenericCounter( RDV::RDP::VOBREvents::VOBRDecodeFrame ) failed.  Non-Fatal	mstscax_dll A 0x0070CD50
+RDPAPI_GetGenericCounter( RDV::RDP::VOBREvents::VOBRDecodeFrameStart ) failed.  Non-Fatal	mstscax_dll A 0x0070CE10
+RDPAPI_GetGenericCounter( RDV::RDP::VOBREvents::VOBROnVideoData ) failed.  Non-Fatal	mstscax_dll A 0x006C55C0
+RDPAPI_GetLongCounter failed	mstscax_dll A 0x006A47C8
+RDPClientGfxTraceLogging_Register failed	mstscax_dll A 0x005F7DB8
+RDPENCORE_InitializeLibrary failed!	mstscax_dll A 0x005F7D30
+RDPENCORE_InitializeLibrary failed.	mstsc_exe A 0x00147638
+RDPGraphicsDecoderError	mstscax_dll A 0x006A15DA
+RDPGraphicsSubsampleError	mstscax_dll A 0x006A261D
+RDPLOCATION_HEADER::Writing pdu length failed!	mstscax_dll A 0x006C8978
+RDPLOCATION_HEADER::Writing pdu type failed!	mstscax_dll A 0x006C89F8
+RDPRailTraceLogging::RegisterProvider failed	mstscax_dll A 0x005F7D58
+RDPTransportError	mstscax_dll A 0x006A0ED1
+RDPTransportTraceLogging_Register failed	mstscax_dll A 0x005F7D88
+RDPVizualizerThread create thread failed	mstscax_dll A 0x006B3648
+RDPVizualizerThread start thread failed	mstscax_dll A 0x006B3678
+RDPVizualizerThread stop thread failed	mstscax_dll A 0x006B36A0
+RadcXmlResource::CreateRdpXResourceCopy failed	mstsc_exe A 0x00155B18
+RadcXmlTenantFeedInfo::CreateRdpXTenantFeedURLInfoCopy failed	mstsc_exe A 0x00156468
+RadcXmlUserConsentStatusInfo::CreateRdpXUserConsentStatusInfoCopy failed	mstsc_exe A 0x00156280
+RdpAudioClientPluginConfig_CreateInstance failed!	mstscax_dll A 0x006B1450
+RdpCacheDatabase_CreateInstance failed!	mstscax_dll A 0x006F3238
+RdpClientPointerInputHandler::CreateInstance failed!	mstscax_dll A 0x006C7528
+RdpClientPointerInputHandler::Initialize failed!	mstscax_dll A 0x006F5A20
+RdpContentPresentationPipeline::CreateInstance failed!	mstscax_dll A 0x0071D458
+RdpContentPresentationPipeline::Initialize failed!	mstscax_dll A 0x0071DAC0
+RdpDirtyRegion::Clear failed!	mstscax_dll A 0x0071D868
+RdpDirtyRegion::CreateInstance failed!	mstscax_dll A 0x0071DA38
+RdpDirtyRegion::GetRects failed!	mstscax_dll A 0x0071D678
+RdpDirtyRegion::Initialize failed!	mstscax_dll A 0x0071D8E8
+RdpDisplayControlChannel::CreateInstance failed!	mstscax_dll A 0x006C8AD0
+RdpDisplayControlChannel::Initialize failed!	mstscax_dll A 0x006C8A68
+RdpDynamicInputChannelPipe::CreateInstance failed!	mstscax_dll A 0x006C75C8
+RdpEdpPolicyManager::CreateInstance failed!	mstsc_exe A 0x001400F8
+RdpEdpPolicyManager::IsEndpointManaged failed!	mstscax_dll A 0x0070C148
+RdpEncodeBuffer CreateInstance failed	mstscax_dll A 0x006C7268
+RdpEncodeBuffer GetBuffer failed	mstscax_dll A 0x006C72C0
+RdpGfxAudioVideoSync_CreateInstance failed!	mstscax_dll A 0x006F3560
+RdpGfxClientChannel::CreateInstance failed!	mstscax_dll A 0x005ED4A0
+RdpGfxClientChannel::InitializeSelf failed!	mstscax_dll A 0x006C6BB8
+RdpGfxClientPluginConfig_CreateInstance failed!	mstscax_dll A 0x006B1350
+RdpGfxProtocolBaseEncoder::FlushCommands failed!	mstscax_dll A 0x00716F98
+RdpGfxProtocolClientEncoder_CreateInstance failed!	mstscax_dll A 0x006F3498
+RdpGfxProtocolDecoder::Decode failed!	mstscax_dll A 0x005ED598
+RdpGfxProtocolDecoder_CreateInstance failed!	mstscax_dll A 0x006C6D48
+RdpIconCache.Initialize failed	mstscax_dll A 0x0070A590
+RdpInputClientChannel::CreateInstance failed!	mstscax_dll A 0x006C7420
+RdpInputClientChannel::Initialize failed!	mstscax_dll A 0x006C74F8
+RdpInputClientPluginConfig_CreateInstance failed!	mstscax_dll A 0x006B12C8
+RdpInputProtocolEncoder::CreateInstance failed!	mstscax_dll A 0x006F5D60
+RdpInputProtocolEncoder::Initialize failed!	mstscax_dll A 0x006F5C18
+RdpInputProtocolEncoder_CreateInstance failed!	mstscax_dll A 0x006F5A98
+RdpLanguageEvents->SendCurrentLanguageProfile failed	mstscax_dll A 0x006BE250
+RdpLocationClientChannel::Initialize failed!	mstscax_dll A 0x006C87C8
+RdpLocationClientPlugin::CreateInstance() failed	mstscax_dll A 0x006C85D8
+RdpLocationClientPluginConfig_CreateInstance failed!	mstscax_dll A 0x006B14D0
+RdpPenDeviceIdRemapper::CreateInstance failed!	mstscax_dll A 0x006F6410
+RdpPenDeviceIdRemapper::Initialize failed!	mstscax_dll A 0x006F63A8
+RdpPointerIdRemapper::CreateInstance failed!	mstscax_dll A 0x006F5AC8
+RdpPointerIdRemapper::Initialize failed!	mstscax_dll A 0x006F5EA0
+RdpQpcTimeConverter::CreateInstance failed!	mstscax_dll A 0x006F64E0
+RdpQpcTimeConverter::Initialize failed!	mstscax_dll A 0x006F6468
+RdpRawPenFrames::CreateInstance failed!	mstscax_dll A 0x006F59D0
+RdpRawPenFrames::Initialize failed!	mstscax_dll A 0x006F5E28
+RdpRawPenFrames::Reset failed!	mstscax_dll A 0x006F5BD0
+RdpRawTouchFrames::CreateInstance failed!	mstscax_dll A 0x006F59A0
+RdpRawTouchFrames::Reset failed!	mstscax_dll A 0x006F59F8
+RdpRemoteAppLaunchInfo::CreateInstance failed	mstscax_dll A 0x0071E280
+RdpRemoteAppWindowCallbacks::CreateInstance failed	mstscax_dll A 0x0070A6A8
+RdpResizableByteBuffer::CreateInstance failed!	mstscax_dll A 0x006F5970
+RdpShellNotifyInformation failed to initialize	mstscax_dll A 0x0070AA30
+RdpShellNotifyInformation::CreateInstance failed	mstscax_dll A 0x0070A708
+RdpStagingSurface::CreateInstance failed!	mstscax_dll A 0x0071DA90
+RdpStagingSurface::Initialize failed!	mstscax_dll A 0x0071D9A0
+RdpStream::SetNetworkNotificationCallback failed	mstscax_dll A 0x006D49F0
+RdpSurfacePresenter::Present failed!	mstscax_dll A 0x0071D808
+RdpSurfacePresenter::Terminate failed!	mstscax_dll A 0x006FC150
+RdpSurfacePresenterOverlay::Present failed	mstscax_dll A 0x006CBA88
+RdpTapVcClientPluginConfig_CreateInstance failed!	mstscax_dll A 0x006B13D8
+RdpUdpStreamWrapper Initialize failed	mstscax_dll A 0x005F10C0
+RdpVideoPluginWriteContext::CreateInstance() failed	mstscax_dll A 0x006C6168
+RdpWicBitmapLock::Attach failed	mstscax_dll A 0x006E6A08
+RdpWicBitmapLock::Attach failed!	mstscax_dll A 0x0071D540
+RdpWicBitmapLock::CreateInstance failed	mstscax_dll A 0x006E6AD8
+RdpWicBitmapLock::CreateInstance failed!	mstscax_dll A 0x0071D568
+RdpWinDesktopRemoteAppWindow failed to initialize	mstscax_dll A 0x006BECD0
+RdpWinDiagnosticsHttpBuffer::Initialize failed	mstscax_dll A 0x005FE358
+RdpWinDiagnosticsHttpManager::Initialize Failed !	mstscax_dll A 0x005FB840
+RdpWinGdiTexture2D::CreateInstance failed	mstscax_dll A 0x006C0FC0
+RdpWinLanguageEvents::CreateInstance failed	mstscax_dll A 0x006BE780
+RdpWinRadcHttpRequest::InitializeInstance failed	mstsc_exe A 0x00155BB8 | mstscax_dll A 0x005EED10
+RdpWinRegion::CreateInstance failed	mstscax_dll A 0x006C84F8
+RdpWindowPlugin::OnInitialize failed.	mstscax_dll A 0x0070A4A0
+RdpWndZOrder::CreateInstance failed	mstscax_dll A 0x0070A568
+RdpXBaseCoreApiAdaptor RdpX_CreateObject failed	mstscax_dll A 0x006C6C60
+RdpXByteArrayTexture2D::CreateInstance failed	mstscax_dll A 0x006BE428
+RdpXInterfaceRemoteAppCore::sendRailPdu failed	mstscax_dll A 0x006BFC08
+RdpXRadcHttpRequestTask::CreateInstance failed	mstsc_exe A 0x001579B8 | mstscax_dll A 0x005EF018
+RdpXSPtrArray::GetValueAt failed	mstscax_dll A 0x006BE548
+RdpXSPtrArray<RdpXInterfaceRadcResourceMutable>::Add failed	mstsc_exe A 0x00155AD8
+RdpXSPtrArray<RdpXInterfaceRadcTenantFeedInfoMutable>::Add failed	mstsc_exe A 0x00156420
+RdpXSPtrArray<RdpXInterfaceRadcUserConsentStatusInfoMutable>::Add failed	mstsc_exe A 0x00156230
+RdpXThreadSafeArrayMap::Put failed	mstscax_dll A 0x006C06D0
+RdpXThreadSafeArrayMap::Remove failed	mstscax_dll A 0x006C0768
+RdpX_CreateObject CertSignature failed!	mstsc_exe A 0x0014E6E0 | mstscax_dll A 0x005FDD18
+RdpX_CreateObject RdpXTapConnectionNotification failed.	mstscax_dll A 0x00600850
+RdpX_CreateObject failed	mstscax_dll A 0x005E1DF8
+RdpX_CreateObject failed: RdpXInterface	mstscax_dll A 0x006039B0
+RdpX_CreateObject(XInterfaceId_RdpXInterfaceGatewayHelper) failed	mstscax_dll A 0x005FB790
+RdpX_CreateXUInt8Buffer failed.	mstscax_dll A 0x00700FD0
+RdpX_GetGlobalObject failed for graphics platform	mstscax_dll A 0x005E1B10
+RdpX_Strings_ConvertZeroTerminatedXChar16ToXChar8 failed.	mstscax_dll A 0x006008C8
+RdpX_Strings_CreateConstXChar16String failed	mstsc_exe A 0x001470F0 | mstscax_dll A 0x005EABC8
+RdpX_Strings_CreateConstXChar16String failed.	mstscax_dll A 0x005EDBC0
+ReadEffectivePolicyDWORD(TSC_POLICY_ENFORCE_RESTRICTED_ADMIN_MODE) failed	mstscax_dll A 0x006DE0E0
+ReadEffectivePolicyDWORD(TSC_POLICY_ENFORCE_RESTRICTED_ADMIN_MODE) failed!	mstsc_exe A 0x00144EC0
+RedirectionWarningType	mstscax_dll A 0x006DE9A0
+RedirectionWarningTypeMaxWWW	mstscax_dll A 0x0078E4F8
+RedirectionWarningTypeThirdPartySignedWW	mstscax_dll A 0x0078E498
+RedirectionWarningTypeTrustedWWW	mstscax_dll A 0x0078E4CC
+RedirectionWarningTypeUnknownWWW	mstscax_dll A 0x0078E444
+RedirectionWarningTypeUnsignedWW	mstscax_dll A 0x0078E418
+RedirectionWarningTypeUserWW	mstscax_dll A 0x0078E470
+RedirectionWarningTypeWW	mstscax_dll A 0x0078E394
+RegisterNotificationSource TSC_EVENT_AUTORECONNECT_END failed	mstscax_dll A 0x006F97E0
+RegisterNotificationSource TSC_EVENT_CONNECTION_STATE_CHANGED failed	mstscax_dll A 0x006F9820
+RegisterNotificationSource TSC_EVENT_HVSI_NOTIFICATION failed	mstscax_dll A 0x0070BF88
+RegisterNotificationSource TSC_EVENT_PLUGINS_INIT failed	mstscax_dll A 0x00603AF8
+RegisterNotificationSource TSC_EVENT_RAIL_WND_INFO failed	mstscax_dll A 0x00709810
+RegisterNotificationSource TSC_EVENT_UI_WND_MOVE failed	mstscax_dll A 0x006F9688
+RegisterNotificationSource TSC_EVENT_WND_ARCCOMPLETE failed	mstscax_dll A 0x0070A640
+RegisterNotificationSource TSC_EVENT_WND_DESKTOP failed	mstscax_dll A 0x0070A5C8
+RegisterNotificationSource TSC_EVENT_WND_INFO failed	mstscax_dll A 0x0070A4C8
+RegisterNotificationSource TSC_EVENT_WND_SHELLNOTIFY failed	mstscax_dll A 0x0070A600
+RegisterNotificationSource(TSC_EVENT_AUTORECONNECT_DIMMING_START) failed!	mstscax_dll A 0x006FB5A0
+RegisterNotificationSource(TSC_EVENT_AUTORECONNECT_DIMMING_STOP) failed!	mstscax_dll A 0x006FB5F0
+RegisterNotificationSource(TSC_EVENT_CLIENT_DISPLAY_UPDATE) failed!	mstscax_dll A 0x006FB550
+RegisterNotificationSource(TSC_EVENT_DISPLAY_UPDATE) failed!	mstscax_dll A 0x006FB508
+RegisterNotificationSource(TSC_EVENT_VISIBLE_OUTPUT_WINDOW_CHANGED) failed!	mstscax_dll A 0x006FB470
+RemoteAppGfxRedirChannel::Initialize failed!	mstscax_dll A 0x006C8328
+RemoveNotificationSource TSC_EVENT_HVSI_NOTIFICATION failed	mstscax_dll A 0x0070BE48
+SaveCreds failed!	mstsc_exe A 0x00150DD8 | mstscax_dll A 0x006FEE88
+SendRDSTLSCredential failed!	mstscax_dll A 0x006BA1D8
+SendSystemParameter (SPI_SETSTICKYKEYS) failed	mstscax_dll A 0x0070A350
+Set Property for TS_PROP_CORE_MCS_MSGCHANNEL_ID failed	mstscax_dll A 0x006AF690
+Set Property for TS_PROP_CORE_MULTITRANSPORTS_FLAG_SERVER failed	mstscax_dll A 0x006AF6D0
+Set Property for TS_PROP_CORE_REDIRECTED_AUTHENTICATION failed	mstscax_dll A 0x006AD720
+Set Property for TS_PROP_CORE_RESTRICTED_LOGON failed	mstscax_dll A 0x006AD760
+SetBSTRProperty(TS_PROP_CORE_PCB) failed!	mstscax_dll A 0x006E11C8
+SetBSTRProperty(TS_PROP_CORE_WORKSPACE_DISPLAY_NAME) failed	mstscax_dll A 0x005FBF28
+SetBSTRPropertyInternal(TS_PROP_CORE_CLIENT_DEVICE_NAME) failed!	mstscax_dll A 0x005FA300
+SetBSTRPropertyInternal(TS_PROP_CORE_CORRELATION_ID) failed	mstscax_dll A 0x005F9648
+SetBSTRPropertyInternal(TS_PROP_CORE_DIAGNOSTICS_URL) failed	mstscax_dll A 0x005F9688
+SetBSTRPropertyInternal(TS_PROP_CORE_FEDAUTH_TOKEN) failed!	mstscax_dll A 0x005F9740
+SetBSTRPropertyInternal(TS_PROP_CORE_RECORDER_DLL_NAME) failed!	mstscax_dll A 0x005F9330
+SetBSTRWin32Property(TS_PROP_WIN32CORE_WORKSPACE_ID failed!	mstscax_dll A 0x005FA240
+SetBoolProperty (TS_PROP_AUTOLOGON) failed!	mstscax_dll A 0x005FFC10
+SetBoolProperty (TS_PROP_CORE_ENABLE_CREDSSP_SUPPORT) failed!	mstscax_dll A 0x006FA440
+SetBoolProperty (TS_PROP_CORE_FORCE_RDP_SECURITY_LAYER) failed!	mstscax_dll A 0x006FAE80
+SetBoolProperty (TS_PROP_CORE_PASSWORD_IS_SC_PIN) failed!	mstscax_dll A 0x005FFC80
+SetBoolProperty (TS_PROP_CORE_USE_RDP_SECURITY_LAYER) failed!	mstscax_dll A 0x006A8C20
+SetBoolProperty (TS_PROP_CORE_USE_RDSTLS) failed!	mstscax_dll A 0x006FA480
+SetBoolProperty (TS_PROP_CORE_USING_SAVED_CREDS) failed!	mstscax_dll A 0x005FFC40
+SetBoolProperty (TS_PROP_CREDSSP_IS_PRESENT) failed!	mstscax_dll A 0x006FAEE0
+SetBoolProperty (TS_PROP_FRAME_ACK_ALWAYS_ON) failed!	mstscax_dll A 0x006C7B60
+SetBoolProperty (TS_PROP_REDIRECTION_CLIENT_REDIRECTED) failed!	mstscax_dll A 0x005E2E60
+SetBoolProperty (TS_PROP_WIN32CORE_CERT_ERROR_DIALOG_DISPLAYED) failed!	mstscax_dll A 0x006FA650
+SetBoolProperty (TS_PROP_WIN32CORE_DISABLE_PASSWORD_SAVING) failed!	mstscax_dll A 0x006F98A0
+SetBoolProperty (TS_PROP_WIN32CORE_ENABLE_CLIENTMODE_GRAPHICS) failed!	mstscax_dll A 0x005ED720
+SetBoolProperty TS_PROP_CORE_BBAR_LOADBBAR failed	mstscax_dll A 0x0071DF98
+SetBoolProperty TS_PROP_CORE_CLIP_MOUSE_TO_VISIBLE failed	mstscax_dll A 0x0071DF58
+SetBoolProperty TS_PROP_CORE_ENABLE_SSL_WITH_USERAUTH failed!	mstscax_dll A 0x006F96F8
+SetBoolProperty TS_PROP_CORE_HOTKEYS_ENABLED failed	mstscax_dll A 0x0071E058
+SetBoolProperty TS_PROP_CORE_INPUT_ALLOW_BACKGROUND_INPUT failed	mstscax_dll A 0x0071DFD0
+SetBoolProperty TS_PROP_CORE_REMOTEAPP_IS_HIDEFRAIL_SUPPORTED_BY_CLIENT failed!	mstscax_dll A 0x006FAF70
+SetBoolProperty TS_PROP_CORE_START_FULLSCREEN failed	mstscax_dll A 0x0071E108
+SetBoolProperty TS_PROP_CORE_SUPPRESS_WHEN_MINIMIZED failed	mstscax_dll A 0x006DDFB8
+SetBoolProperty TS_PROP_WIN32CORE_ALLOW_CAPTURE_MOUSE failed	mstscax_dll A 0x0071E018
+SetBoolProperty TS_PROP_WIN32CORE_ALLOW_SMART_SIZING failed	mstscax_dll A 0x0071E1D0
+SetBoolProperty TS_PROP_WIN32CORE_ENABLE_CLIP_REDIRECTION failed!	mstscax_dll A 0x006FFED0
+SetBoolProperty TS_PROP_WIN32CORE_ENABLE_DIRECTX_REDIRECTION failed!	mstscax_dll A 0x007000E0
+SetBoolProperty TS_PROP_WIN32CORE_ENABLE_DYNAMIC_DEVICE_REDIRECTION failed!	mstscax_dll A 0x00700090
+SetBoolProperty TS_PROP_WIN32CORE_ENABLE_DYNAMIC_DRIVE_REDIRECTION failed!	mstscax_dll A 0x006FFE30
+SetBoolProperty TS_PROP_WIN32CORE_ENABLE_PORT_REDIRECTION failed!	mstscax_dll A 0x006FFE80
+SetBoolProperty TS_PROP_WIN32CORE_FORCE_DISABLE_CLIP_REDIRECTION failed!	mstscax_dll A 0x006FB0B0
+SetBoolProperty TS_PROP_WIN32CORE_FORCE_DISABLE_DRIVE_REDIRECTION failed!	mstscax_dll A 0x005F9A40
+SetBoolProperty TS_PROP_WIN32CORE_FORCE_DISABLE_PNP_DEVICE_REDIRECTION failed!	mstscax_dll A 0x006FB2D0
+SetBoolProperty TS_PROP_WIN32CORE_FORCE_DISABLE_PORT_REDIRECTION failed!	mstscax_dll A 0x005F9BB0
+SetBoolProperty TS_PROP_WIN32CORE_FORCE_DISABLE_PRINTER_REDIRECTION failed!	mstscax_dll A 0x006FB060
+SetBoolProperty TS_PROP_WIN32CORE_FORCE_DISABLE_SCARD_REDIRECTION failed!	mstscax_dll A 0x005F9B40
+SetBoolProperty TS_PROP_WIN32CORE_RELATIVE_MOUSE_ENABLED failed	mstscax_dll A 0x0071E090
+SetBoolProperty for TS_PROP_WIN32CORE_HOSTED_IN_WEBPAGE failed!	mstscax_dll A 0x006DE460
+SetBoolProperty for TS_PROP_WIN32CORE_SHOW_RDRWARN_DLG failed!	mstscax_dll A 0x006DE540
+SetBoolProperty(TS_PROP_CORE_CORRELATION_ID_IS_STATIC) failed!	mstscax_dll A 0x0071EA20
+SetBoolProperty(TS_PROP_CORE_DISABLE_SOFT_SYNC) failed!	mstscax_dll A 0x0071E670
+SetBoolProperty(TS_PROP_CORE_DISABLE_UDP_TRANSPORT) failed!	mstscax_dll A 0x0071E608
+SetBoolProperty(TS_PROP_CORE_DYNVC_GFX_PROTOCOL_SUPPORTED) failed!	mstscax_dll A 0x006AD7C0
+SetBoolProperty(TS_PROP_CORE_ENABLE_WINDOWS_KEY) failed!	mstscax_dll A 0x005E25D8
+SetBoolProperty(TS_PROP_CORE_EXTENDED_GCC_SUPPORTED) failed!	mstscax_dll A 0x005E40A8
+SetBoolProperty(TS_PROP_CORE_LIVEID_SUPPORTED) failed!	mstscax_dll A 0x005E41D0
+SetBoolProperty(TS_PROP_CORE_SEND_CORRELATION_ID) failed!	mstscax_dll A 0x0071E7D8
+SetBoolProperty(TS_PROP_CORE_USE_MCS_MSGCHANNEL) failed!	mstscax_dll A 0x0071E4B8
+SetBoolProperty(TS_PROP_WIN32CORE_ENABLE_SMART_SIZING) failed!	mstscax_dll A 0x006F8AB0
+SetBoolProperty(TS_PROP_WIN32CORE_USE_CLX_MIRROR_SURFACE) failed!	mstscax_dll A 0x0071E6B0
+SetBoolProperty(TS_PROP_WIN32CORE_USE_SURFACE_PRESENTER) failed!	mstscax_dll A 0x006DF0A0
+SetBoolPropertyTS_PROP_CORE_EXTENDED_LIVEID_SUPPORTED) failed!	mstscax_dll A 0x006AD808
+SetCertificate failed	mstsc_exe A 0x0014F570 | mstscax_dll A 0x006B07A0
+SetConfiguration failed for RDPREMOTEAPPGFXREDIRECTION_CHANNEL_NAME	mstscax_dll A 0x006B2930
+SetConfiguration failed for TSGEOMETRY_CHANNEL_NAME	mstscax_dll A 0x006B2848
+SetConfiguration failed for TSMM_VIDEO_BITMAP_CONTROL_VC_NAME	mstscax_dll A 0x006B2768
+SetConfiguration(RDPDISPLAYCONTROL_CHANNEL_NAME) failed!	mstscax_dll A 0x006B29A0
+SetConfiguration(RDPGFX_CHANNEL_NAME) failed!	mstscax_dll A 0x006B13A8
+SetConfiguration(RDPINPUT_CHANNEL_NAME) failed!	mstscax_dll A 0x006B1320
+SetConfiguration(RDPLOCATION_CHANNEL_NAME) failed!	mstscax_dll A 0x006B1530
+SetCursorShape failed for CMsRdpAppContainerClient	mstscax_dll A 0x006E0830
+SetIUnknownProperty (TS_PROP_AUTHENTICATION_BLOB) failed!	mstscax_dll A 0x005FFCC0
+SetIUnknownProperty (TS_PROP_CORE_SELECTED_MONITORS) failed	mstscax_dll A 0x006DCBA8
+SetIUnknownProperty (TS_PROP_REDIRECTOR_AUTH_INFO) failed!	mstscax_dll A 0x006BA510
+SetIUnknownProperty (TS_PROP_SSL_FILTER) failed!	mstscax_dll A 0x006B99C0
+SetIUnknownProperty TS_PROP_SSL_FILTER failed	mstscax_dll A 0x006FA4B8
+SetIUnknownProperty(TS_PROP_GFX_CONTROLLER) failed!	mstscax_dll A 0x006FB660
+SetIUnknownProperty(TS_PROP_WIN32CORE_MANUAL_CLIP_SYNC_INTERFACE) failed.	mstscax_dll A 0x0070BA40
+SetIUnknownPropertyInternal(TS_PROP_CORE_CUSTOM_PERF_LOGGER) failed!	mstscax_dll A 0x005F8C50
+SetIUnknownWin32Property(TS_PROP_WIN32CORE_TASKBAR_INTERFACE) NULL failed	mstscax_dll A 0x005FB6E0
+SetIntProperty(TS_PROP_MAX_UPDATE_PDU_SIZE) failed	mstscax_dll A 0x005E3DE0
+SetIntProperty(TS_PROP_MAX_UPDATE_PDU_SIZE) failed!	mstscax_dll A 0x005E55B0
+SetIntProperty(TS_PROP_VIDEO_REMOTING_AUDIO_DELAY) failed.  Non-Fatal	mstscax_dll A 0x006F5340
+SetIntProperty(TS_PROP_WIN32CORE_DETECTED_NETWORK_BANDWIDTH_INT) failed!	mstscax_dll A 0x006047D0
+SetIntProperty(TS_PROP_WIN32CORE_DETECTED_NETWORK_RTT_INT) failed!	mstscax_dll A 0x00604730
+SetIntProperty(TS_PROP_WIN32CORE_LAST_DETECTION_TICKCOUNT) failed!	mstscax_dll A 0x006048A0
+SetProperty (TS_PROP_CORE_CLIENT_BUILD) failed.	mstscax_dll A 0x006DE628
+SetProperty TS_PROP_CORE_INTENDED_SERVERNAME failed	mstscax_dll A 0x005F7FD8
+SetProperty TS_PROP_CORE_KEYBOARD_HOOK_MODE failed	mstscax_dll A 0x0071E0D0
+SetProperty TS_PROP_CORE_LAST_CREDS_ACTION failed	mstscax_dll A 0x005FFE20
+SetProperty TS_PROP_CORE_LAST_SSL_DISCONNECT_REASON failed	mstscax_dll A 0x006FA2B0
+SetProperty TS_PROP_CORE_LAST_SSL_DISCONNECT_REASON failed!	mstscax_dll A 0x006B9DF8
+SetProperty TS_PROP_CORE_LAST_SSL_ERROR_CODE failed	mstscax_dll A 0x006FA2F0
+SetProperty TS_PROP_CORE_LAST_SSL_ERROR_CODE failed!	mstscax_dll A 0x005E4320
+SetProperty TS_PROP_CORE_SERVERNAME failed	mstscax_dll A 0x005F8010
+SetProperty TS_PROP_CORE_SSL_RECONNECT_ATTEMPTED failed!	mstscax_dll A 0x006FA3B0
+SetProperty TS_PROP_CORE_USE_SSL_SECURITY_LAYER failed	mstscax_dll A 0x006FA278
+SetProperty TS_PROP_CORE_USE_SSL_SECURITY_LAYER failed!	mstscax_dll A 0x006FB1D8
+SetProperty TS_PROP_PERSIST_WORKSPACE_CRED failed	mstscax_dll A 0x006FEDD8
+SetProperty TS_PROP_TRANSPORT_PROXYDOMAIN failed!	mstscax_dll A 0x00600340
+SetProperty TS_PROP_TRANSPORT_PROXYPASSWORD failed!	mstscax_dll A 0x00600408
+SetProperty TS_PROP_TRANSPORT_PROXYUSERNAME failed!	mstscax_dll A 0x00600308
+SetProperty for TS_PROP_TRANSPORT_PROXYCREDSSOURCE failed	mstscax_dll A 0x006DE870
+SetProperty for TS_PROP_TRANSPORT_PROXYHOSTNAME failed	mstscax_dll A 0x006DE7A0
+SetProperty for TS_PROP_TRANSPORT_PROXYUSAGEMETHOD failed	mstscax_dll A 0x006DE800
+SetProperty for TS_PROP_TRANSPORT_PROXYUSERSELECTEDCREDSSOURCE failed	mstscax_dll A 0x006002C0
+SetProperty for TS_PROP_WIN32CORE_IH_MINUTES_TO_IDLE_TIMEOUT failed	mstscax_dll A 0x0071E970
+SetProperty(TS_PROP_CORE_DYNAMIC_TIME_ZONE_SUPPORTED) failed!	mstscax_dll A 0x006AF650
+SetProperty(TS_PROP_CORE_EDGE_ACTIONS_V1_SUPPORTED) failed!	mstscax_dll A 0x006AF5D0
+SetProperty(TS_PROP_CORE_EDGE_ACTIONS_V2_SUPPORTED) failed!	mstscax_dll A 0x006AF610
+SetProperty(TS_PROP_CORE_MAX_RDP_COMPRESS) failed!	mstscax_dll A 0x0071E4F8
+SetProperty(TS_PROP_CORE_USE_URCP) failed!	mstscax_dll A 0x006AF5A0
+SetProperty(TS_PROP_DESKTOP_ORIENTATION) failed!	mstscax_dll A 0x006C8BD0
+SetProperty(TS_PROP_DESKTOP_SCALE_FACTOR) failed!	mstscax_dll A 0x006C8B28
+SetProperty(TS_PROP_DEVICE_SCALE_FACTOR) failed!	mstscax_dll A 0x006C8B60
+SetProperty(TS_PROP_LEGACY_RDP_VERSION) failed!	mstscax_dll A 0x005E3338
+SetProperty(TS_PROP_PHYSICAL_DESKTOP_HEIGHT) failed!	mstscax_dll A 0x006C8B98
+SetProperty(TS_PROP_PHYSICAL_DESKTOP_WIDTH) failed!	mstscax_dll A 0x006C8A98
+SetProperty(TS_PROP_WIN32CORE_ZOOM_LEVEL) failed!	mstscax_dll A 0x006F8AF0
+SetProperty: RDPAPI_PROP_NUMBER_SCHEDULER_THREADS failed. Ignoring the error	mstsc_exe A 0x0014B690 | mstscax_dll A 0x006D9B40
+SetRdpFileContents failed	mstscax_dll A 0x006E1690
+SetSecureStringProperty (TS_PROP_CORE_PASSWORD) failed!	mstscax_dll A 0x005FFBD8
+SetSessionChannelVolume Failed GetChannelCount	mstscax_dll A 0x0071B588
+SetSessionChannelVolume Failed SetChannelVolume	mstscax_dll A 0x0071B520
+SetStaticChannelConfig failed	mstscax_dll A 0x006B1BD0
+SetStringProperty (TS_PROP_CORE_CONNECTION_CORRELATION_ID) failed!	mstscax_dll A 0x00603D60
+SetStringProperty (TS_PROP_CORE_CORRELATION_ID) failed!	mstscax_dll A 0x006F90A8
+SetStringProperty (TS_PROP_CORE_DIAGNOSTICS_INFO) failed!	mstscax_dll A 0x0071E9E0
+SetStringProperty (TS_PROP_CORE_DOMAIN) failed!	mstscax_dll A 0x005FFBA8
+SetStringProperty (TS_PROP_CORE_SERVERNAME_USED_FOR_AUTHENTICATION) failed!	mstscax_dll A 0x006FF120
+SetStringProperty (TS_PROP_CORE_USERNAME) failed!	mstscax_dll A 0x005FFD00
+SetStringProperty (TS_PROP_RDMI_USERNAME) failed.	mstscax_dll A 0x005FB608
+SetStringProperty TS_PROP_SMARTCARD_READER_NAME failed	mstscax_dll A 0x006FF2F0
+SetStringProperty(TS_PROP_CORE_APPCONTAINER_ID) failed!	mstscax_dll A 0x005F90A0
+SetStringProperty(TS_PROP_CORE_HIDEF_REMOTEAPP_CONTAINER_GUID) failed!	mstscax_dll A 0x005F9D80
+SetStringProperty(TS_PROP_CORE_KDCPROXY_NAME) failed!	mstscax_dll A 0x005F84C8
+SetStringProperty(TS_PROP_TRANSPORT_CERTLOGONAUTHORITY) failed!	mstscax_dll A 0x005F9E90
+SetStringProperty(TS_PROP_WIN32CORE_AUDIO_CAPTURE_DEVICE) failed	mstscax_dll A 0x006E89E0
+SetStringProperty(TS_PROP_WIN32CORE_AUDIO_CAPTURE_DEVICE) failed!	mstscax_dll A 0x005F8130
+SetStringProperty(TS_PROP_WIN32CORE_AUDIO_PLAYBACK_DEVICE) failed!	mstscax_dll A 0x005F80C0
+SetStringProperty(TS_PROP_WIN32CORE_DETECTED_NETWORK_BANDWIDTH) failed!	mstscax_dll A 0x00604820
+SetStringProperty(TS_PROP_WIN32CORE_DETECTED_NETWORK_RTT) failed!	mstscax_dll A 0x00604780
+SetULONGPropertyInternal(TS_PROP_PRINTING_PROGRESS_MODE) failed!	mstscax_dll A 0x005FA1B0
+SetULONGPropertyInternal(TS_PROP_WIN32CORE_DISPLAY_VIEW_ORIENTATION) failed!	mstscax_dll A 0x005F9020
+SetULONGPropertyInternal(TS_PROP_WIN32CORE_MAXIMUM_TOUCH_CONTACTS) failed!	mstscax_dll A 0x005F8E00
+SetULONGPropertyInternal(TS_PROP_WIN32CORE_MONITOR_GAP_WIDTH) failed!	mstscax_dll A 0x005F9190
+SetVBOOLProperty (TS_PROP_CORE_CONNECT_TO_ADMINISTER_SERVER) failed!	mstscax_dll A 0x006DE380
+SetVBOOLProperty (TS_PROP_CORE_ENABLE_CREDSSP_SUPPORT) failed!	mstscax_dll A 0x006DE1E8
+SetVBOOLProperty (TS_PROP_CORE_USE_RDP_SECURITY_LAYER) failed!	mstscax_dll A 0x006DE9F0
+SetVBOOLProperty(TS_PROP_CORE_DISABLE_CREDENTIALS_DELEGATION) failed!	mstscax_dll A 0x006DE230
+SetVBOOLProperty(TS_PROP_CORE_NEG_SEC_LAYER) failed!	mstscax_dll A 0x006DD690
+SetVBOOLProperty(TS_PROP_CORE_REDIRECTED_AUTHENTICATION) failed!	mstscax_dll A 0x006DE280
+SetVBOOLProperty(TS_PROP_CORE_RESTRICTED_LOGON) failed!	mstscax_dll A 0x006DE2C8
+SetVBOOLProperty(TS_PROP_CORE_SUPPRESS_ORDERS) failed!	mstscax_dll A 0x006DDF50
+SetVBOOLProperty(TS_PROP_CORE_USE_RDP_SECURITY_LAYER) failed!	mstscax_dll A 0x006DD780
+SetVBOOLProperty(TS_PROP_CORE_USE_RDSTLS) failed!	mstscax_dll A 0x006DD658
+SetVBOOLProperty(TS_PROP_CORE_WORKSPACE_SSO_ENABLED) failed	mstscax_dll A 0x005FBE30
+SetVBOOLPropertyInternal(TS_PROP_CONNECT_TO_CHILD_SESSION) failed!	mstscax_dll A 0x005F86D0
+SetVBOOLPropertyInternal(TS_PROP_CORE_DISABLE_CREDENTIALS_DELEGATION) failed!	mstscax_dll A 0x005F8990
+SetVBOOLPropertyInternal(TS_PROP_CORE_DISABLE_FULLSCREEN_HOTKEY) failed!	mstscax_dll A 0x005F8BD0
+SetVBOOLPropertyInternal(TS_PROP_CORE_ENABLE_HARDWARE_MODE) failed!	mstscax_dll A 0x005F9460
+SetVBOOLPropertyInternal(TS_PROP_CORE_ENABLE_TEST_RECORDING) failed!	mstscax_dll A 0x005F91F0
+SetVBOOLPropertyInternal(TS_PROP_CORE_IGNORE_CURSORS) failed!	mstscax_dll A 0x005F9250
+SetVBOOLPropertyInternal(TS_PROP_CORE_RDG_IS_KDCPROXY) failed!	mstscax_dll A 0x005F8520
+SetVBOOLPropertyInternal(TS_PROP_CORE_REDIRECTED_AUTHENTICATION) failed!	mstscax_dll A 0x005F9E40
+SetVBOOLPropertyInternal(TS_PROP_CORE_REMOTEAPP_HIDEF_MODE) failed!	mstscax_dll A 0x005F9F50
+SetVBOOLPropertyInternal(TS_PROP_CORE_REQUEST_SESSION_ID) failed!	mstscax_dll A 0x005F8230
+SetVBOOLPropertyInternal(TS_PROP_CORE_RESTRICTED_LOGON) failed!	mstscax_dll A 0x005F9CF0
+SetVBOOLPropertyInternal(TS_PROP_CORE_SUSPEND_HEARTBEAT_CHECK) failed!	mstscax_dll A 0x005FA280
+SetVBOOLPropertyInternal(TS_PROP_CORE_USE_URCP) failed!	mstscax_dll A 0x005F9E00
+SetVBOOLPropertyInternal(TS_PROP_DESKTOP_ORIENTATION) failed!	mstscax_dll A 0x005F8730
+SetVBOOLPropertyInternal(TS_PROP_DESKTOP_SCALE_FACTOR) failed!	mstscax_dll A 0x005F8880
+SetVBOOLPropertyInternal(TS_PROP_DEVICE_SCALE_FACTOR) failed!	mstscax_dll A 0x005F8818
+SetVBOOLPropertyInternal(TS_PROP_DISABLE_AVC_HARDWARE_DECODE) failed!	mstscax_dll A 0x005F9590
+SetVBOOLPropertyInternal(TS_PROP_PHYSICAL_DESKTOP_HEIGHT) failed!	mstscax_dll A 0x005F87A0
+SetVBOOLPropertyInternal(TS_PROP_PHYSICAL_DESKTOP_WIDTH) failed!	mstscax_dll A 0x005F8650
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_ALLOW_SAS_SEQUENCE_TRANSMISSION) failed!	mstscax_dll A 0x005F9FA0
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_BBAR_SHOW_QUALITY_BTN) failed!	mstscax_dll A 0x005F83C0
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_COUNTER_ROTATE_TOP_LANDSCAPE_DISPLAY) failed!	mstscax_dll A 0x005F90E0
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_DISABLE_SEAMLESS_LANGUAGE_BAR) failed!	mstscax_dll A 0x005F8E80
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_DISABLE_TOUCH_REMOTING) failed!	mstscax_dll A 0x005F8CD0
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_ENABLE_FRAME_BUFFER_REDIRECTION) failed!	mstscax_dll A 0x005F88F0
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_ENABLE_LOCATION_REDIRECTION) failed!	mstscax_dll A 0x005FA100
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_ENABLE_MANUAL_CLIP_SYNC) failed!	mstscax_dll A 0x005FA3C0
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_ENABLE_MEDIA_OPTIMIZATIONS) failed!	mstscax_dll A 0x005F8370
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_ENABLE_REMOTEEDGEBAR) failed!	mstscax_dll A 0x005F8B30
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_ENABLE_REMOTE_TOUCH_VISUALS) failed!	mstscax_dll A 0x005F8D50
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_ENABLE_ZOOM) failed!	mstscax_dll A 0x005F94D0
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_FRAME_BUFFER_REDIRECTION_PRESENTER) failed!	mstscax_dll A 0x005F8A50
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_IGNORE_CLIENTSIDE_MOUSE_INPUT) failed!	mstscax_dll A 0x005F8470
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_IGNORE_SERVER_MOUSE_MOVES) failed!	mstscax_dll A 0x005F82E0
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_IS_COLLAB_SCENARIO) failed!	mstscax_dll A 0x005F93B0
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_MULTIPEN_REMOTING_SUPPORTED) failed!	mstscax_dll A 0x005FA040
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_SHOWGATEWAYINFORMATION) failed!	mstscax_dll A 0x005F8F90
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_SHOWSESSIONDIAGNOSTICS) failed!	mstscax_dll A 0x005F85B0
+SetVBOOLPropertyInternal(TS_PROP_WIN32CORE_TOUCH_DEVICE_PRESENT) failed!	mstscax_dll A 0x005F8F10
+SetVBOOLWin32Property(TS_PROP_CORE_DISABLE_FULLSCREEN_HOTKEY) failed!	mstscax_dll A 0x006DF770
+SetVBOOLWin32Property(TS_PROP_WIN32CORE_BBAR_LOADBBAR) failed!	mstscax_dll A 0x006DF600
+SetVBOOLWin32Property(TS_PROP_WIN32CORE_DISABLE_FILE_CLIPBOARD) failed!	mstscax_dll A 0x006DF640
+SetVBoolProperty TS_PROP_IS_WORKSPACE_RDMI_SUBSCRIPTION failed!	mstscax_dll A 0x005FB3A0
+Setting TS_PROP_CORE_USING_HARDWARE_RESOURCES failed	mstscax_dll A 0x005ED868
+ShowRedirectionWarningDialog	mstscax_dll A 0x006DE580 | mstscax_dll A 0x0078D95C
+SizeTAdd error (INTSAFE_E_ARITHMETIC_OVERFLOW?)	mstsc_exe A 0x0014D168 | mstscax_dll A 0x006A3238
+SkipNextServerCertValidation failed!	mstscax_dll A 0x005E29A0
+SspiPrepareForCredRead failed	mstsc_exe A 0x0014FAB8 | mstscax_dll A 0x006F77B0
+SspiPrepareForCredWrite failed	mstsc_exe A 0x0014FA60 | mstscax_dll A 0x006F7678
+StartConnect (Gateway) failed	mstscax_dll A 0x006057E8
+StartPacking(TS_UPDATETYPE_SURFACE_COMMANDS) failed!	mstscax_dll A 0x006DA510
+StringCbCopy certLogonToken failed	mstscax_dll A 0x00725D70
+StringCbLength certLogonToken failed	mstscax_dll A 0x00725D48
+StringCbLength(pszRedirectionGuid) failed!	mstscax_dll A 0x006BA148
+StringCchLength TS_PROP_CORE_REMOTE_APPLICATION_ARGS failed!	mstscax_dll A 0x006FF488
+StringCchLength(LogonCertAuthority) failed	mstscax_dll A 0x005FC358
+StringCchLength(pCreds->password) failed	mstscax_dll A 0x006BAC40
+StringToGUID(TS_PROP_CORE_CONNECTION_CORRELATION_ID) failed!	mstscax_dll A 0x006056D8
+SyncChannelCreate failed	mstscax_dll A 0x006B23B8
+TSCreateDTLSFilter failed!	mstscax_dll A 0x006A8770
+TSCreatePlatform failed	mstsc_exe A 0x0014B728 | mstscax_dll A 0x006B3630
+TSCreatePropertySet failed!	mstscax_dll A 0x006F3260
+TSCreateSSLFilter failed!	mstscax_dll A 0x006A8750
+TSLoadString failed	mstsc_exe A 0x0013FDB8 | mstscax_dll A 0x00700690
+TSMM_RegisterAndCreateWindowEx() failed	mstscax_dll A 0x006C4310
+TSMM_VIDEO_RegReadBOOL( REG_VALUE_TSMMV_CLIENT_DEBUG ) failed	mstscax_dll A 0x006C54A8
+TSMM_VIDEO_RegReadBOOL( REG_VALUE_TSMMV_CLIENT_ENABLE_FRAME_FEEDBACK ) failed	mstscax_dll A 0x006C64C0
+TSMM_VIDEO_RegReadBOOL( REG_VALUE_TSMMV_CLIENT_ENAGLE_FRAMERATE_RAMPUP ) failed	mstscax_dll A 0x006C54F0
+TSMM_VIDEO_RegReadBOOL( REG_VALUE_TSMMV_CLIENT_PREFER_COMPOSITION ) failed	mstscax_dll A 0x006C34A0
+TSMM_VIDEO_RegReadDWORD() failed	mstscax_dll A 0x006C4DC0
+TSPRINT: Failed to bind SinkMap	mstscax_dll A 0x006E7268
+TS_MFGetService MF_RATE_CONTROL_SERVICE for IID_IMFRateControl failed	mstscax_dll A 0x0071ADA0
+TS_MFGetService MF_RATE_CONTROL_SERVICE for IMFRateSupport failed	mstscax_dll A 0x0071ACD0
+TS_PROP_CORE_DOMAIN property failed	mstscax_dll A 0x006FE008
+TS_PROP_CORE_USERNAME property failed	mstscax_dll A 0x006FDE28
+TS_PROP_WIN32CORE_DEVICE_COLLECTION property failed	mstscax_dll A 0x006FE320
+TS_PROP_WIN32CORE_DRIVE_COLLECTION property failed	mstscax_dll A 0x006FE2E8
+TS_PROP_WIN32CORE_ENABLE_CLIP_REDIRECTION property failed	mstscax_dll A 0x006FE208
+TS_PROP_WIN32CORE_ENABLE_DYNAMIC_DEVICE_REDIRECTION property failed	mstscax_dll A 0x006FE1C0
+TS_PROP_WIN32CORE_ENABLE_DYNAMIC_DRIVE_REDIRECTION property failed	mstscax_dll A 0x006FE2A0
+TS_PROP_WIN32CORE_ENABLE_PORT_REDIRECTION property failed	mstscax_dll A 0x006FDEE8
+TS_PROP_WIN32CORE_ENABLE_PRINTER_REDIRECTION property failed	mstscax_dll A 0x006FE078
+TS_PROP_WIN32CORE_ENABLE_SCARD_REDIRECTION property failed	mstscax_dll A 0x006FDF78
+TS_PROP_WIN32CORE_FORCE_DISABLE_CLIP_REDIRECTION property failed	mstscax_dll A 0x006FDFC0
+TS_PROP_WIN32CORE_FORCE_DISABLE_DRIVE_REDIRECTION property failed	mstscax_dll A 0x006FE250
+TS_PROP_WIN32CORE_FORCE_DISABLE_PNP_DEVICE_REDIRECTION property failed	mstscax_dll A 0x006FE170
+TS_PROP_WIN32CORE_FORCE_DISABLE_PORT_REDIRECTION property failed	mstscax_dll A 0x006FE0C0
+TS_PROP_WIN32CORE_FORCE_DISABLE_PRINTER_REDIRECTION property failed	mstscax_dll A 0x006FE030
+TS_PROP_WIN32CORE_FORCE_DISABLE_SCARD_REDIRECTION property failed	mstscax_dll A 0x006FDF30
+TelemetryChannel::CreateInstance failed!	mstscax_dll A 0x006C8CC8
+TelemetryChannel::Initialize failed!	mstscax_dll A 0x006C8D20
+TouchPointer injection to IRdpInputSink->SendInputMessage failed	mstscax_dll A 0x005FC160
+TouchPointer injection to IRdpInputSink::SendInputMessage failed	mstscax_dll A 0x006E2B20
+TsAddRectsToRegion failed!	mstscax_dll A 0x0071D978
+TsAddRegionToRegion failed	mstscax_dll A 0x006D0B30
+TsCertUnSerializeCertificate failed!	mstscax_dll A 0x006BA278
+TsCreateFileStream failed	mstscax_dll A 0x006F7A10
+TsCreateSettingsStore failed	mstscax_dll A 0x006E15D8
+TsCreateSettingsStore failed!	mstsc_exe A 0x00144A78
+TsCryptBinaryToString failed!	mstsc_exe A 0x0014E490 | mstscax_dll A 0x006F5840
+TsCryptDecodeAndDecryptString failed!	mstsc_exe A 0x00146CC0 | mstscax_dll A 0x006E63C0
+TsCryptDecryptString failed!	mstsc_exe A 0x0014E4D0 | mstscax_dll A 0x006F5860
+TsCryptEncryptAndEncodeString failed!	mstscax_dll A 0x006E1E30
+TsCryptEncryptAndEncodeString failed.	mstsc_exe A 0x00144A00 | mstscax_dll A 0x006E5D48
+TsCryptEncryptString failed!	mstsc_exe A 0x0014E470 | mstscax_dll A 0x006F5820
+TsCryptGetCertContext failed!	mstscax_dll A 0x006FF0F8
+TsCryptGetCertSubjectName failed	mstscax_dll A 0x006A71B0
+TsCryptGetCertSubjectName failed!	mstscax_dll A 0x006FEBA8
+TsCryptGetCertSubjectNameCNFirst failed	mstscax_dll A 0x00700028
+TsCryptStringToBinary failed!	mstsc_exe A 0x0014E4B0 | mstscax_dll A 0x006BA2A0
+TsGetRegionRectCount failed!	mstscax_dll A 0x0071D930
+TsGetRegionRects failed	mstscax_dll A 0x006D0D90
+TsGetRegionRects failed!	mstscax_dll A 0x0071D910
+TsIntersectRegionWithRegion failed	mstscax_dll A 0x006D0C00
+TsScardStopInsertionMonitor failed!	mstscax_dll A 0x00700238
+TsSetRegionFromRects failed!	mstscax_dll A 0x0071D950
+TsSubtractRegionFromRegion failed	mstscax_dll A 0x006D0BD8
+TsmfSourceStream::SetMediaType. Invalid TS_AM_MEDIA_TYPE blob received	mstscax_dll A 0x00603730
+Unable to CTSCoreObject::Initialize	mstscax_dll A 0x006A7F10
+Unable to QI IID_ITSDriveCollection	mstscax_dll A 0x006FE108
+Unable to QI for IID_ITSInstance	mstscax_dll A 0x006A3850
+Unable to QI for IID_ITSQueuedCallback	mstsc_exe A 0x001592A8 | mstscax_dll A 0x006DB858
+Unable to connect QI for IRdpMultiTransportQuery	mstscax_dll A 0x006A8878
+Unable to construct cert chain for signing	mstsc_exe A 0x0014F268 | mstscax_dll A 0x006B0498
+Unable to create MTStack lock!	mstscax_dll A 0x006A8630
+Unable to create RDPXString for AppID.	mstscax_dll A 0x005EB100
+Unable to create RDPXString for process image name.	mstscax_dll A 0x006BF8C0
+Unable to create the RDP surface presenter.	mstscax_dll A 0x006E0200
+Unable to force use of fresh credentials for web control	mstscax_dll A 0x006DE5A0
+Unable to get BOOL property TS_PROP_CORE_PUBLIC_MODE.	mstscax_dll A 0x00603F68
+Unable to get BOOL property: TS_PROP_WIN32CORE_DISABLE_REMOTEAPPS_CAPSCHECK.	mstscax_dll A 0x0070A450
+Unable to get Channel object	mstscax_dll A 0x006ADBC8
+Unable to get ITSGraphics	mstscax_dll A 0x006F89D8
+Unable to get ITSInput	mstscax_dll A 0x006AD128
+Unable to get MTStackMgr	mstscax_dll A 0x006AC378
+Unable to get RdpTapConnectionNotification	mstscax_dll A 0x0071EAB0
+Unable to get TS_PROP_CORE_USE_MULTITRANSPORT	mstscax_dll A 0x006AC348
+Unable to get Value of TS_PROP_WIN32CORE_DISABLE_SEAMLESS_LANGUAGE_BAR	mstscax_dll A 0x006BE7B0
+Unable to get a TSMsg from pool!	mstsc_exe A 0x00158E78 | mstscax_dll A 0x006DB470
+Unable to get credssp.	mstscax_dll A 0x006E4500
+Unable to get property (TS_PROP_CORE_CONNECTION_IS_RAIL)	mstsc_exe A 0x001402F0
+Unable to get property (TS_PROP_CORE_EDGE_ACTIONS_V1_SUPPORTED)	mstsc_exe A 0x00140370
+Unable to get property (TS_PROP_TRANSPORT_TSG_IS_USED)	mstsc_exe A 0x001403D8
+Unable to get property TS_PROP_CORE_CONNECTION_IS_RAIL!	mstsc_exe A 0x00140808
+Unable to get_PromptForCredentials.	mstscax_dll A 0x006E46D8
+Unable to get_PromptForCredsOnClient.	mstscax_dll A 0x006E4700
+Unable to get_UseRedirectionServerName.	mstscax_dll A 0x006E4760
+Unable to init the RDP connection stack	mstscax_dll A 0x006AA5A0
+Unable to read bool property[TS_PROP_WIN32CORE_USE_SURFACE_PRESENTER]	mstscax_dll A 0x006F8CF0
+Unable to retrieve IID_ITSAsyncResult from ITSWindowInformation.	mstscax_dll A 0x0070A7C0
+Unable to retrieve value of [TS_PROP_WIN32CORE_ENABLE_ZOOM].	mstscax_dll A 0x006F9B28
+Unable to retrieve value of [TS_PROP_WIN32CORE_USE_SURFACE_PRESENTER].	mstscax_dll A 0x006DDC60
+Unable to search for surface.  Channel Surface Factory was NULL.	mstscax_dll A 0x006C6B40
+Unable to set credssp.	mstscax_dll A 0x006E3D70
+UpdateCredentialsControl failed	mstscax_dll A 0x00600450
+UpdateWorkspaceCredentials failed	mstscax_dll A 0x006E1BB0
+ValidateCertificate failed	mstsc_exe A 0x0014F550 | mstscax_dll A 0x006B0780
+WFailed base class CTSPropertySet::Initialize()	mstscax_dll A 0x006058AF
+WUnable to retrieve ITSWin32CoreApi.	mstscax_dll A 0x006E2F97
+WriteRdpFileContentsToDisk failed	mstscax_dll A 0x006E1870
+WriteToCredMan failed	mstsc_exe A 0x001500A0
+XObjectId_RdpXVisualizer RdpX_CreateObject failed	mstscax_dll A 0x006C71F0
+XTSendCR failed!	mstscax_dll A 0x006AD518
+YATsmfSourceStream Initialize failed	mstscax_dll A 0x0071BB36
+_"GetBoolProperty (TS_PROP_CORE_CONNECTION_IS_RAIL) failed!	mstscax_dll A 0x006C81CE
+_EntryPoints.pVirtualChannelInitEx failed	mstscax_dll A 0x006B1720
+_lockChannelList.Initialize failed	mstscax_dll A 0x006B1698
+_pCameraConfigCollection->get_ByIndex failed	mstsc_exe A 0x00146558
+_pCameraConfigCollection->get_Count failed	mstsc_exe A 0x00146528
+_pCameraConfigCollection->get_RedirectByDefault failed	mstsc_exe A 0x00146600
+_pCameraConfigCollection->put_RedirectByDefault failed	mstsc_exe A 0x00146638
+_pClx->pClxGatewayCredentials failed.	mstscax_dll A 0x006FD2F0
+_spCoreProperties->GetProperty(TS_PROP_CORE_LAST_SSL_ERROR_CODE) failed!	mstscax_dll A 0x00600000
+_spCoreProps->GetBoolProperty(TS_PROP_CORE_AUTORECONNECT_ENABLED) failed!	mstscax_dll A 0x006B9E40
+_spCoreProps->GetBoolProperty(TS_PROP_USE_LOGON_CERTIFICATE) failed!	mstscax_dll A 0x006B9F10
+_spCoreProps->GetProperty(TS_PROP_CORE_CONNECTION_IS_RAIL) failed!	mstscax_dll A 0x005FAD40
+_spCoreProps->GetProperty(TS_PROP_CORE_DISABLE_CREDENTIALS_DELEGATION) failed!	mstscax_dll A 0x005FA970
+_spCoreProps->GetProperty(TS_PROP_CORE_EDGE_ACTIONS_V1_SUPPORTED) failed!	mstscax_dll A 0x005FA800
+_spCoreProps->GetProperty(TS_PROP_CORE_EDGE_ACTIONS_V2_SUPPORTED) failed!	mstscax_dll A 0x005FA9C0
+_spCoreProps->GetProperty(TS_PROP_CORE_REMOTE_SESSION_ID) failed!	mstscax_dll A 0x005FA470
+_spCoreProps->GetStringProperty TS_PROP_CORE_CONNECTION_CORRELATION_ID failed	mstscax_dll A 0x005FB290
+_spCoreProps->GetStringProperty TS_PROP_CORE_CORRELATION_ID failed	mstscax_dll A 0x005FAF40
+_spCoreProps->GetStringProperty TS_PROP_CORE_REMOTE_APPLICATION_PROGRAM failed	mstscax_dll A 0x005FB9A0
+_spCoreProps->GetStringProperty TS_PROP_RDMI_USERNAME failed	mstscax_dll A 0x005FB8D0
+_spCoreProps->GetStringProperty(TS_PROP_CORE_FEDAUTH_TOKEN) failed!	mstscax_dll A 0x006B9EC0
+_spRdpStack->GetAutoReconnectCookie failed!	mstscax_dll A 0x006BA0F0
+attempt to sign with invalid signer certificate	mstsc_exe A 0x0014F238 | mstscax_dll A 0x006B0468
+bsLogonCertAuthority.Append failed	mstscax_dll A 0x005FC388
+bstrAttributeName.Append(TS_DISCOVERY_TENANTFEEDURL_ATTRIBUTE_CONSENTSTATUS) failed	mstsc_exe A 0x00158360
+bstrAttributeName.Append(TS_DISCOVERY_TENANTFEEDURL_ATTRIBUTE_CONTACTEMAIL) failed	mstsc_exe A 0x001588D0
+bstrAttributeName.Append(TS_DISCOVERY_TENANTFEEDURL_ATTRIBUTE_DEMO) failed	mstsc_exe A 0x00158490
+bstrAttributeName.Append(TS_DISCOVERY_TENANTFEEDURL_ATTRIBUTE_FEEDURL) failed	mstsc_exe A 0x00158590
+bstrAttributeName.Append(TS_DISCOVERY_TENANTFEEDURL_ATTRIBUTE_TENANTDEFAULTDOMAIN) failed	mstsc_exe A 0x001585E0
+bstrAttributeName.Append(TS_DISCOVERY_TENANTFEEDURL_ATTRIBUTE_TENANTDISPLAYNAME) failed	mstsc_exe A 0x00158730
+bstrAttributeName.Append(TS_DISCOVERY_TENANTFEEDURL_ATTRIBUTE_TENANTID) failed	mstsc_exe A 0x001582F0
+bstrAttributeName.Append(TS_DISCOVERY_TENANTFEEDURL_ATTRIBUTE_WORKSPACENAME) failed	mstsc_exe A 0x00158790
+bstrAttributeName.Append(TS_WORKSPACE_RESOURCE_ATTRIBUTE_ALIAS) failed	mstsc_exe A 0x00156FE0
+bstrAttributeName.Append(TS_WORKSPACE_RESOURCE_ATTRIBUTE_ID) failed	mstsc_exe A 0x00156EF0
+bstrAttributeName.Append(TS_WORKSPACE_RESOURCE_ATTRIBUTE_TITLE) failed	mstsc_exe A 0x00156F60
+exDiscReasonRdpEncInvalidCredentials	mstscax_dll A 0x0078C888
+failed CreateAsyncIRPRedirectionStub	mstscax_dll A 0x00726020
+failed GetRDPStack!	mstscax_dll A 0x007290D8
+failed to get pProxyOutputCredsInfo	mstscax_dll A 0x00600298
+g_spCameraRedirConfigCollection->QueryInterface(IMsRdpCameraRedirConfigCollection) failed	mstscax_dll A 0x006C1FC0
+get_AdvancedSettings2 failed!	mstsc_exe A 0x001407B8
+get_AdvancedSettings8 failed!	mstscax_dll A 0x006E5E70
+get_AdvancedSettings9 failed!	mstsc_exe A 0x00143060 | mstscax_dll A 0x006E4AD0
+get_BySymbolicLink failed	mstscax_dll A 0x006C2178
+get_Clipboard failed!	mstsc_exe A 0x00140958
+get_ConnectToAdministerServer failed	mstscax_dll A 0x006E6450
+get_Connected failed	mstsc_exe A 0x001405E0
+get_Current failed.	mstscax_dll A 0x006E2C60
+get_DeviceInstanceId failed	mstscax_dll A 0x007092C0
+get_Dispatcher failed for ICoreWindow	mstscax_dll A 0x006F22E0
+get_ErrorCode failed	mstscax_dll A 0x006DC298
+get_GatewayCredsSource failed!	mstscax_dll A 0x005FB5C8
+get_HoldingState failed	mstscax_dll A 0x006E25E0
+get_MaxSize failed	mstscax_dll A 0x006F2118
+get_Position failed	mstscax_dll A 0x006E25C8
+get_Property (UTREG_UI_SELECTED_MONITORS) failed	mstsc_exe A 0x00140D18
+get_Property(UTREG_UI_ZOOM_LEVEL) failed!	mstsc_exe A 0x001407D8
+get_ProxyIsSupported failed!	mstsc_exe A 0x001432B8 | mstscax_dll A 0x006E5510
+get_PublisherCertificateChain failed	mstscax_dll A 0x006DEAC0
+get_RemoteMonitorCount failed!	mstsc_exe A 0x00140840
+get_RemoteMonitorLayoutMatchesLocal failed!	mstsc_exe A 0x00140C98
+get_RemoteProgram3 failed	mstsc_exe A 0x001412A8
+get_RemoteProgram3 failed!	mstsc_exe A 0x001430B8
+get_ResponseError failed	mstscax_dll A 0x006DC1D0
+get_ResponseStatus failed	mstscax_dll A 0x006DC050
+get_SecuredSettings3 failed	mstscax_dll A 0x006DFA98
+get_SecuredSettings3 failed!	mstsc_exe A 0x00143008 | mstscax_dll A 0x006E4AB0
+get_SecuredSettingsEnabled failed!	mstscax_dll A 0x006DE518
+get_SecuredSettingsEnabled failed, can not launch process	mstscax_dll A 0x006E1898
+get_Size failed	mstscax_dll A 0x006F23F8
+get_Storage failed!	mstscax_dll A 0x005FCB78
+get_TransportSettings failed!	mstsc_exe A 0x001430D8 | mstscax_dll A 0x006E46B8
+get_TransportSettings4 failed!	mstscax_dll A 0x005FB5E8
+get_UserName failed!	mstscax_dll A 0x005FB4A8
+m_pParent->GetBSTRProperty (TS_PROP_CORE_APPCONTAINER_ID) failed!	mstscax_dll A 0x006E1D10
+m_pParent->GetBSTRProperty (TS_PROP_CORE_USER_SPECIFIED_SERVERNAME) failed!	mstscax_dll A 0x006E1C70
+m_spChannel->Write failed	mstscax_dll A 0x005EBE48
+m_spChannelSurfaceFactory->GetCompositePrimarySurface() failed	mstscax_dll A 0x006C6B00
+m_spControlChannel->Write() failed	mstscax_dll A 0x006C61A0
+m_spMFWrapper->TS_MFCreateDXGIDeviceManager() failed	mstscax_dll A 0x0070D090
+m_spMFWrapper->TS_MFCreateEventQueue() failed	mstscax_dll A 0x0070D8D0
+m_spMFWrapper->TS_MFCreateMediaSession() failed	mstscax_dll A 0x0070C7A8
+m_spMFWrapper->TS_MFCreateMediaType failed	mstscax_dll A 0x006E9980
+m_spMFWrapper->TS_MFCreateMediaType(&spInputType) failed	mstscax_dll A 0x006E91D8
+m_spMFWrapper->TS_MFCreateMediaType(&spOutputType) failed	mstscax_dll A 0x006E8E28
+m_spMFWrapper->TS_MFCreateMediaType() failed	mstscax_dll A 0x006C59E0
+m_spMFWrapper->TS_MFCreateMemoryBuffer() failed	mstscax_dll A 0x006C6368
+m_spMFWrapper->TS_MFCreatePresentationDescriptor() failed	mstscax_dll A 0x0070D870
+m_spMFWrapper->TS_MFCreateSample() failed	mstscax_dll A 0x006C62D8
+m_spMFWrapper->TS_MFCreateSampleGrabberSinkActivate() failed	mstscax_dll A 0x0070CF68
+m_spMFWrapper->TS_MFCreateStreamDescriptor() failed	mstscax_dll A 0x0070E040
+m_spMFWrapper->TS_MFCreateTopology() failed	mstscax_dll A 0x0070C828
+m_spMFWrapper->TS_MFCreateTopologyNode( MF_TOPOLOGY_OUTPUT_NODE ) failed	mstscax_dll A 0x0070DD70
+m_spMFWrapper->TS_MFCreateTopologyNode( MF_TOPOLOGY_SOURCESTREAM_NODE ) failed	mstscax_dll A 0x0070DBB0
+m_spMFWrapper->TS_MFCreateTopologyNode( MF_TOPOLOGY_TRANSFORM_NODE ) failed	mstscax_dll A 0x0070DED0
+m_spMFWrapper->TS_MFStartup() failed	mstscax_dll A 0x006C5418
+m_spNetStream->QueryInterface IID_IRdpUdpStreamNetworkCallback failed!	mstscax_dll A 0x006EC3A0
+m_spNetStream->QueryInterface for IID_IRdpUdpStream failed!	mstscax_dll A 0x006EC478
+m_spRDmiDiagnosticsCore->InitializeCredentialProvider failed	mstscax_dll A 0x005FE4B0
+m_spRdpWinTapClientShellCallback->ConnectToTestController failed	mstsc_exe A 0x00150A80
+m_spRdpWinTapClientShellCallback->InitializeInstance failed	mstsc_exe A 0x00150A00
+m_spRdpWinTapClientShellCallback->SetRdClient failed	mstsc_exe A 0x00150BC0
+m_spRdpWinTapConnectionCallback->GetRdpTapConnectionNotification failed.	mstscax_dll A 0x005FF700
+m_spRdpWinTapConnectionCallback->InitializeInstance failed.	mstscax_dll A 0x005FF6B8
+m_spRdpWinTapPublishCallback->InitializeInstance failed	mstsc_exe A 0x00150AD0
+m_spRdpWinTapPublishCallback->SetRdClient failed	mstsc_exe A 0x00150B88
+m_spRendererActivate->SetUnknown( TSMMV_MF_SAMPLEGRABBERSINK_DXMANAGER ) failed.  Non-Fatal	mstscax_dll A 0x0070D1B0
+m_spSurfaceCallbacks->QueryInterface( IID_IRdpGfxProtocolClientStateCallbacks ) failed	mstscax_dll A 0x006F3440
+m_spTSPlatform->CreateThread() failed	mstscax_dll A 0x006CB460
+m_spViewer->put_SmartSizing failed	mstsc_exe A 0x0014FE98
+m_spVirtualChannelManager->QueryInterface(IID_IWTSPluginServiceProvider) failed	mstscax_dll A 0x006C56A0
+nCTSMfWrapper::Initialize failed	mstscax_dll A 0x006E9E57
+new CRDPStream() failed	mstscax_dll A 0x006EBB58
+new CRdpDTLSFilter failed!	mstscax_dll A 0x006AF7E8
+pCertificateErrorList	mstscax_dll A 0x006A76B8
+pChannel->Write failed	mstscax_dll A 0x006C2880
+pChannelManager->CreateListener() failed	mstscax_dll A 0x006C68D0
+pChannelMgr->CreateListener failed	mstscax_dll A 0x006C1770
+pDebug->put_CLXCmdLine failed	mstsc_exe A 0x0014FF28
+pDevice->get_DeviceText  failed	mstscax_dll A 0x00709240
+pDevice->get_LocalDeviceFlags failed	mstscax_dll A 0x00709308
+pDevice->get_ProtocolFlags  failed	mstscax_dll A 0x007092E0
+pDocument->get_documentElement failed	mstsc_exe A 0x00156040
+pEntryPoints->pVirtualChannelOpenExEx failed	mstscax_dll A 0x006B1808
+pMsTscAx->Disconnect failed	mstscax_dll A 0x005FBB18
+pParams->GetCredAssistant failed!	mstscax_dll A 0x006FEEE8
+pSample->SetUINT64( TSMM_VIDEO_SampleAttribute_PresentationStartTimeHNS ) failed	mstscax_dll A 0x0070CAD0
+pStaticChannelMgr->CreateListener failed	mstscax_dll A 0x006B1DC0
+pTopology->SetUINT32( TSMF_TOPOLOGY_HARDWARE_MODE, MFTOPOLOGY_HWMODE_USE_HARDWARE ) failed	mstscax_dll A 0x0071B060
+populating creds failed	mstscax_dll A 0x006F73E8
+ptrDeviceRedirectionConfig GetWin32CoreApi failed	mstscax_dll A 0x006C3550
+put_AllowCredentialSaving failed!	mstsc_exe A 0x00144218
+put_AllowPromptingForCredentials failed!	mstscax_dll A 0x005F9780
+put_AudioCaptureRedirectionMode failed - audio capture redirection left as-is.	mstscax_dll A 0x006DFCE0
+put_AudioCaptureRedirectionMode failed!	mstsc_exe A 0x00143748 | mstscax_dll A 0x006E5FC8
+put_AudioQualityMode failed!	mstsc_exe A 0x00143790
+put_AudioRedirectionMode failed!	mstsc_exe A 0x00143720 | mstscax_dll A 0x006E5F70
+put_AuthenticationLevel failed	mstscax_dll A 0x006DFDF8
+put_AuthenticationLevel failed!	mstsc_exe A 0x00144120 | mstscax_dll A 0x006E6228
+put_Balance failed	mstscax_dll A 0x006EB558
+put_BandwidthDetection failed!	mstsc_exe A 0x00143BC8 | mstscax_dll A 0x006E60A8
+put_BitmapCacheSize failed!	mstsc_exe A 0x00144100
+put_BitmapPersistence failed	mstscax_dll A 0x006DFD78
+put_BitmapPersistence failed!	mstsc_exe A 0x00143F60
+put_BitmapVirtualCache16BppSize failed!	mstsc_exe A 0x00143EE8
+put_BitmapVirtualCache24BppSize failed!	mstsc_exe A 0x00143F10
+put_BitmapVirtualCache32BppSize failed!	mstsc_exe A 0x00143F38
+put_BitmapVirtualCacheSize failed!	mstsc_exe A 0x00143EC0
+put_ClearTextPassword failed!	mstsc_exe A 0x00143DD0 | mstscax_dll A 0x005FB518
+put_ClientProtocolSpec failed	mstscax_dll A 0x006DFD98
+put_ClientProtocolSpec failed!	mstsc_exe A 0x00143F80
+put_ColorDepth failed!	mstsc_exe A 0x001431F8
+put_ColorDepth(32) failed!	mstscax_dll A 0x006DFF98
+put_Completed failed	mstscax_dll A 0x006DBFD0
+put_Compress failed!	mstsc_exe A 0x00143FD8
+put_ConnectToAdministerServer failed	mstsc_exe A 0x00144800
+put_ConnectToAdministerServer failed!	mstsc_exe A 0x00144028 | mstscax_dll A 0x006E4378
+put_DesktopHeight failed!	mstsc_exe A 0x001431C0 | mstscax_dll A 0x006E54D8
+put_DesktopWidth failed!	mstsc_exe A 0x001431A0 | mstscax_dll A 0x006E55A8
+put_DisableCtrlAltDel failed!	mstsc_exe A 0x00143FF0
+put_DisableRemoteAppCapsCheck failed!	mstsc_exe A 0x001441A0
+put_DisplayConnectionBar failed!	mstsc_exe A 0x00144050
+put_Domain failed!	mstsc_exe A 0x00143DB8 | mstscax_dll A 0x005FB538
+put_EnableAutoReconnect failed!	mstsc_exe A 0x00144098
+put_EnableCredSspSupport failed!	mstsc_exe A 0x001441C8 | mstscax_dll A 0x006E4CB8
+put_EnableMouse failed!	mstsc_exe A 0x00143FA0
+put_EnableSuperPan failed!	mstsc_exe A 0x00144158
+put_FullScreen failed!	mstsc_exe A 0x001409F0 | mstscax_dll A 0x006E54F8
+put_FullScreen(TRUE) failed!	mstsc_exe A 0x00140E80
+put_FullScreen(VARIANT_TRUE) failed!	mstsc_exe A 0x00140B78
+put_GatewayAuthCookieServerAddr failed!	mstsc_exe A 0x00143478 | mstscax_dll A 0x006E59A0
+put_GatewayAuthLoginPage failed!	mstsc_exe A 0x001434F8 | mstscax_dll A 0x006E5BE8
+put_GatewayBrokeringType failed!	mstsc_exe A 0x001435D8
+put_GatewayCredSharing failed!	mstscax_dll A 0x006E5A20
+put_GatewayCredSourceCookie failed!	mstsc_exe A 0x00143450
+put_GatewayCredentialSharing failed!	mstsc_exe A 0x00143428
+put_GatewayCredsSource failed!	mstsc_exe A 0x00143340 | mstscax_dll A 0x006E5648
+put_GatewayEncryptedAuthCookie failed!	mstsc_exe A 0x001434A0 | mstscax_dll A 0x006E5D70
+put_GatewayEncryptedAuthCookieSize failed!	mstsc_exe A 0x001434C8 | mstscax_dll A 0x006E5D98
+put_GatewayEncryptedOtpCookie failed!	mstsc_exe A 0x001433D0
+put_GatewayEncryptedOtpCookieSize failed!	mstsc_exe A 0x001433F8
+put_GatewayHostname failed!	mstsc_exe A 0x001432D8 | mstscax_dll A 0x006E5690
+put_GatewayPassword failed!	mstsc_exe A 0x001435B8 | mstscax_dll A 0x005FB588
+put_GatewayPreAuthRequirement failed!	mstsc_exe A 0x00143360 | mstscax_dll A 0x006E5770
+put_GatewayPreAuthServerAddr failed!	mstsc_exe A 0x00143388 | mstscax_dll A 0x006E5AC0
+put_GatewayProfileUsageMethod failed!	mstsc_exe A 0x00143318 | mstscax_dll A 0x006E58A0
+put_GatewaySupportUrl failed!	mstsc_exe A 0x001433B0 | mstscax_dll A 0x006E5AE8
+put_GatewayUsageMethod failed!	mstsc_exe A 0x001432F8 | mstscax_dll A 0x006E5720
+put_GatewayUsername failed!	mstsc_exe A 0x00143578 | mstscax_dll A 0x005FB5A8
+put_GestureSettings failed	mstscax_dll A 0x006E2258
+put_GestureSettings failed for Tap	mstscax_dll A 0x006E27B8
+put_Id failed for IUICommand	mstscax_dll A 0x006F2A18
+put_Invoked failed for IUICommand	mstscax_dll A 0x006F2A38
+put_KeyBoardLayoutStr failed!	mstsc_exe A 0x001440E0
+put_KeyboardHookMode failed	mstscax_dll A 0x006DFB30
+put_KeyboardHookMode failed!	mstsc_exe A 0x00143700
+put_LaunchedViaClientShellInterface failed!	mstsc_exe A 0x00142F90 | mstscax_dll A 0x006DFE58
+put_LoadBalanceInfo failed!	mstsc_exe A 0x00143D80 | mstscax_dll A 0x006E5230
+put_MarkRdpSettingsSecure failed!	mstsc_exe A 0x00142F40 | mstscax_dll A 0x006E5138
+put_MaxReconnectAttempts failed!	mstsc_exe A 0x001440B8
+put_MinSendInterval failed!	mstsc_exe A 0x00143FB8 | mstscax_dll A 0x006E4FF0
+put_NegotiateSecurityLayer failed!	mstsc_exe A 0x00144268
+put_NetworkConnectionType failed!	mstsc_exe A 0x00143BA0 | mstscax_dll A 0x006E61A0
+put_PCB failed!	mstsc_exe A 0x00143E98 | mstscax_dll A 0x006E4BD0
+put_PerformanceFlags failed!	mstsc_exe A 0x00144410 | mstscax_dll A 0x006E51B0
+put_PinConnectionBar failed!	mstsc_exe A 0x00144078
+put_PluginDlls failed!	mstsc_exe A 0x00144010 | mstscax_dll A 0x006E4C78
+put_PromptForCredentials failed!	mstsc_exe A 0x001441F0 | mstscax_dll A 0x006E4EC8
+put_PromptForCredsOnClient failed!	mstsc_exe A 0x00144240 | mstscax_dll A 0x006E4F20
+put_Property (UTREG_UI_SELECTED_MONITORS) failed	mstsc_exe A 0x001447A0
+put_Property(TSCSETTING_TRANSPORT_PROXYCERTLOGONAUTHORITY) failed!	mstsc_exe A 0x00143530
+put_Property(TS_PROP_CORE_CORRELATION_ID) failed!	mstsc_exe A 0x001446D8
+put_Property(TS_PROP_CORE_DIAGNOSTICS_URL) failed!	mstsc_exe A 0x00144768
+put_Property(UTREG_APPCONTAINER_ID) failed!	mstsc_exe A 0x00143118
+put_Property(UTREG_DIAGNOSTICS_INFO) failed!	mstsc_exe A 0x00144710
+put_Property(UTREG_EVENTLOG_UPLOAD_ADDRESS) failed!	mstsc_exe A 0x00144680
+put_Property(UTREG_GP_ENABLE_HARDWARE_MODE_GRAPHICS) failed	mstsc_exe A 0x001439A8 | mstscax_dll A 0x006DFE88
+put_Property(UTREG_UI_AUDIO_PROPERTY_CAPTURE_DEVICE) failed!	mstsc_exe A 0x001437F0
+put_Property(UTREG_UI_AUDIO_PROPERTY_PLAYBACK_DEVICE) failed!	mstsc_exe A 0x001437B0
+put_Property(UTREG_UI_DISABLE_CREDENTIALS_DELEGATION) failed!	mstsc_exe A 0x001443D0
+put_Property(UTREG_UI_DISABLE_SEAMLESS_LANGUAGE_BAR) failed!	mstsc_exe A 0x001445C8
+put_Property(UTREG_UI_DISABLE_TOUCH_REMOTING) failed!	mstsc_exe A 0x00144608
+put_Property(UTREG_UI_ENABLE_FRAME_BUFFER_REDIRECTION) failed!	mstsc_exe A 0x001438B8
+put_Property(UTREG_UI_ENABLE_REMOTEEDGEBAR) failed!	mstsc_exe A 0x00144590
+put_Property(UTREG_UI_FEDAUTH_TOKEN) failed!	mstsc_exe A 0x00143DF0 | mstscax_dll A 0x006E4D30
+put_Property(UTREG_UI_HIDEF_REMOTEAPP_CONTAINER_GUID) failed!	mstsc_exe A 0x00143A68
+put_Property(UTREG_UI_KDCPROXY_NAME) failed!	mstsc_exe A 0x001442C0 | mstscax_dll A 0x006E4D90
+put_Property(UTREG_UI_MANUAL_CLIP_SYNC_ENABLED) failed!	mstsc_exe A 0x00143680
+put_Property(UTREG_UI_MULTIPEN_REMOTING_SUPPORTED) failed!	mstsc_exe A 0x00144640
+put_Property(UTREG_UI_RDG_IS_KDCPROXY) failed!	mstsc_exe A 0x00144290 | mstscax_dll A 0x006E4E70
+put_Property(UTREG_UI_REDIRECTED_AUTHENTICATION) failed!	mstsc_exe A 0x00144340
+put_Property(UTREG_UI_RESTRICTED_LOGON) failed!	mstsc_exe A 0x001443A0
+put_Property(UTREG_UI_SHOWGATEWAYINFORMATION) failed!	mstsc_exe A 0x00140B40
+put_Property(UTREG_UI_SHOWSESSIONDIAGNOSTICS) failed!	mstsc_exe A 0x00140AD8
+put_Property(UTREG_UI_URCP_MODE_SUPPORT) failed!	mstsc_exe A 0x001439F8
+put_PublicMode failed!	mstsc_exe A 0x00144140
+put_PublisherCertificateChain failed	mstsc_exe A 0x00142F68 | mstscax_dll A 0x006DEB70
+put_RDPPort failed	mstscax_dll A 0x006E4C50
+put_RDPPort failed!	mstsc_exe A 0x00143E68 | mstscax_dll A 0x006E4248
+put_RedirectClipboard failed - clipboard redirection left as-is.	mstscax_dll A 0x006DFD30
+put_RedirectClipboard failed!	mstsc_exe A 0x00143660 | mstscax_dll A 0x006E6060
+put_RedirectDynamicDevices failed!	mstsc_exe A 0x001436B8
+put_RedirectPOSDevice failed!	mstsc_exe A 0x001436E0
+put_RedirectPorts failed!	mstsc_exe A 0x00143620
+put_RedirectPrinters failed - printer redirection disabled.	mstscax_dll A 0x006DFE18
+put_RedirectPrinters failed!	mstsc_exe A 0x00143600 | mstscax_dll A 0x006E6018
+put_RedirectSmartCards failed - smartcard redirection left as-is.	mstscax_dll A 0x006DFC90
+put_RedirectSmartCards failed!	mstsc_exe A 0x00143640 | mstscax_dll A 0x006E62F8
+put_RedirectionWarningType failed!	mstsc_exe A 0x00142F18 | mstscax_dll A 0x006E5110
+put_RemoteApplicationName failed!	mstsc_exe A 0x00143268
+put_RemoteApplicationPath failed!	mstsc_exe A 0x00143290
+put_RemoteProgramMode failed!	mstsc_exe A 0x00143248
+put_Server failed!	mstsc_exe A 0x00143E80 | mstscax_dll A 0x006E6110
+put_ShowGestureFeedback failed	mstscax_dll A 0x006E2798
+put_ShowRedirectionWarningDialog failed!	mstsc_exe A 0x00142EE8 | mstscax_dll A 0x006E50E0
+put_SmartSizing failed	mstsc_exe A 0x001500B8
+put_SmartSizing failed!	mstsc_exe A 0x00143EA8
+put_StartProgram failed!	mstsc_exe A 0x00143210
+put_SuperPanAccelerationFactor failed!	mstsc_exe A 0x00144178
+put_TrustedZoneSite failed!	mstsc_exe A 0x00142FC0 | mstscax_dll A 0x006DE4F8
+put_UseMultimon failed!	mstsc_exe A 0x001431E0
+put_UseRedirectionServerName failed!	mstsc_exe A 0x00144500 | mstscax_dll A 0x006E50B8
+put_UserName failed!	mstsc_exe A 0x00143DA0 | mstscax_dll A 0x005FB650
+put_VideoPlaybackMode failed!	mstsc_exe A 0x00143770
+put_Volume failed	mstscax_dll A 0x006EB4A8
+put_WarnAboutClipboardRedirection failed!	mstsc_exe A 0x00144458 | mstscax_dll A 0x006DFFE0
+put_WarnAboutDirectXRedirection failed!	mstsc_exe A 0x001444B0
+put_WarnAboutPrinterRedirection failed!	mstsc_exe A 0x00144488
+put_WarnAboutSendingCredentials failed!	mstsc_exe A 0x001444D8 | mstscax_dll A 0x006DFFB8
+put_WorkDir failed!	mstsc_exe A 0x00143230
+put_enablecredsspsupport failed - credssp disabled by default.	mstscax_dll A 0x006DFDB8
+s_DeleteCredHelper failed	mstsc_exe A 0x00150808
+spApplicationView->get_IsFullScreen failed	mstscax_dll A 0x006DFB50
+spBaseCoreProps->GetBoolProperty( TS_PROP_WIN32CORE_SHOW_APPCONTCLIENT_DIALOGS ) failed	mstscax_dll A 0x006B4130
+spCameraConfig->get_DeviceExists failed	mstsc_exe A 0x00146588
+spCameraConfig->get_FriendlyName failed	mstsc_exe A 0x001465B0
+spCameraConfig->get_Redirected failed	mstsc_exe A 0x001465D8
+spCameraConfig->put_Redirected failed	mstsc_exe A 0x00146670
+spChannel->Write failed	mstscax_dll A 0x006C7988
+spChannelCallback->QueryInterface( IID_IRdpSurfaceFactory ) failed.  Non-Fatal.	mstscax_dll A 0x005ED440
+spConfig->QueryInterface(IMsRdpCameraRedirConfig) failed	mstscax_dll A 0x006C21B8
+spConfig->get_Redirected failed	mstsc_exe A 0x00145278 | mstscax_dll A 0x006C2250
+spConfig->get_SymbolicLink failed	mstsc_exe A 0x001452F8
+spConfig->put_Redirected failed	mstscax_dll A 0x006C2198
+spConfigCollection->get_ByIndex failed	mstsc_exe A 0x00145250
+spConfigCollection->get_Count failed	mstsc_exe A 0x00145228
+spConfigCollection->get_EncodeVideo failed	mstscax_dll A 0x006C3110
+spConfigCollection->get_EncodingQuality failed	mstscax_dll A 0x006C3090
+spConfigCollection->get_RedirectByDefault failed	mstsc_exe A 0x001451F0
+spConfigCollection->put_EncodeVideo failed	mstsc_exe A 0x00145108
+spConfigCollection->put_EncodingQuality failed	mstsc_exe A 0x00145138
+spConfigCollection->put_RedirectByDefault failed	mstsc_exe A 0x001450A8
+spConnectionNotification->AddConnectionProperty RDPTAP_PROPERTY_GATEWAY_CREDENTIALS_DOMAIN failed.	mstscax_dll A 0x005FF8F0
+spConnectionNotification->AddConnectionProperty RDPTAP_PROPERTY_GATEWAY_CREDENTIALS_PASSWORD failed.	mstscax_dll A 0x005FF880
+spConnectionNotification->AddConnectionProperty RDPTAP_PROPERTY_GATEWAY_CREDENTIALS_USERNAME failed.	mstscax_dll A 0x005FF810
+spConnectionNotification->GetGatewayCredentials failed.	mstscax_dll A 0x006FD318
+spConnectionNotification->OnCertCheckResult failed.	mstscax_dll A 0x006FCEB0
+spConnectionNotification->OnDialogRedirectionWarning failed.	mstscax_dll A 0x006FCE38
+spConnectionNotification->OnGatewayInfo failed.	mstscax_dll A 0x006FCB88
+spConnectionNotification->OnServerRedirection failed.	mstscax_dll A 0x006FCB18
+spConnectionNotification->OnTapVcChannelClosed failed.	mstscax_dll A 0x006FD288
+spConnectionNotification->OnTapVcChannelOpened failed.	mstscax_dll A 0x006FD250
+spControlChannel->Write() failed	mstscax_dll A 0x006C6338
+spCoreApi->GetCoreProperties()->GetStringProperty TS_PROP_CORE_CONNECTION_CORRELATION_ID failed	mstscax_dll A 0x00605840
+spCoreApi->QueryInterface( IID_ITSCoreApiInternal ) failed	mstscax_dll A 0x006C6288
+spCoreProperties->GetBoolProperty( TS_PROP_CORE_CONNECTION_IS_RAIL ) failed	mstscax_dll A 0x006C4410
+spCoreProps->GetIUnknownProperty( TS_PROP_CORE_SURFACE_FACTORY ) failed	mstscax_dll A 0x006C3E00
+spCoreProps->SetIUnknownProperty( TS_PROP_CORE_SURFACE_FACTORY ) failed	mstscax_dll A 0x006C69B0
+spCoreProps->SetIUnknownProperty(TS_PROP_CORE_PRESENTATION_TIME_INTERFACE) failed	mstscax_dll A 0x006B4270
+spDeviceChannel->BindDVC failed	mstscax_dll A 0x006C1CD8
+spGatewayHelper->GetClaimsToken failed	mstscax_dll A 0x005FBCF8
+spInputType->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE) failed	mstscax_dll A 0x006E90E8
+spMFWrapper->TS_MFCreateMediaType() failed	mstscax_dll A 0x006C5778
+spMSTSWebProxy->GetProcessId failed!	mstscax_dll A 0x006E17D0
+spMSTSWebProxy->StartRemoteApplication failed!	mstscax_dll A 0x006E1928
+spMSTSWebProxy->StartRemoteDesktop failed!	mstscax_dll A 0x006E18F8
+spMappedRenderer->QueryInterface( IID_IWTSBitmapRenderer ) failed	mstscax_dll A 0x006C3980
+spNew->QueryInterface( IID_IRdpMappedRenderer ) failed	mstscax_dll A 0x006C3F70
+spNew->QueryInterface( IID_IRdpVideoFramerateTracker ) failed	mstscax_dll A 0x006C6410
+spNew->QueryInterface( IID_IRdpVideoRenderer ) failed	mstscax_dll A 0x0070CED0
+spOutputType->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE) failed	mstscax_dll A 0x006E9078
+spPropertyBag->QueryInterface(IID_IRdpDeviceRedirectionConfig) failed	mstscax_dll A 0x006C5250
+spRailPlugin->QueryInterface( ITSWindowMapper ) failed	mstscax_dll A 0x006C4500
+spRdpNonScript->get_CameraRedirConfigCollection failed	mstsc_exe A 0x00145050
+spRdpNonScript->get_CameraRedirConfigCollection failed!	mstsc_exe A 0x001456B0
+spRdpStack->DropLinkImmediate() failed	mstscax_dll A 0x006C6238
+spSample->SetUINT64( TSMM_VIDEO_SampleAttribute_SPT ) failed	mstscax_dll A 0x006C5E80
+spSecLayerNegCompleteResult->SetCredPromptResult failed	mstscax_dll A 0x006FAA78
+spTsUnknownMainTransport->QueryInterface failed !	mstscax_dll A 0x006EBCB0
+spTscSet->InitSettingsFromSerializedSettingsStore failed!	mstsc_exe A 0x0013FC78
+spTscSet->Initialize failed	mstsc_exe A 0x0013FCB8
+spTscSet->LoadAllSettings failed	mstsc_exe A 0x0013FCD8
+spUnk->QueryInterface( IID_IRdpSurfaceFactory ) failed	mstscax_dll A 0x006C3E48
+spVideoRenderer->QueryInterface( IID_IRdpVideoRendererDiagnostics ) failed.  Non-Fatal	mstscax_dll A 0x006C5CB0
+spVideoWindow->put_Owner(NULL) failed.  Non-Fatal.	mstscax_dll A 0x006EB310
+spWin32CoreProps->GetBoolProperty( TS_PROP_WIN32CORE_SHOW_APPCONTCLIENT_DIALOGS ) failed	mstscax_dll A 0x006BD890
+spWin32CoreProps->GetStringProperty(TS_PROP_WIN32CORE_AUDIO_PLAYBACK_DEVICE) failed. using default audio device	mstscax_dll A 0x006EAC90
+spWireDecoder->QueryInterface( IID_IRdpCompositionThreadAffinity ) failed	mstscax_dll A 0x006C6DE0
+spWireDecoder->QueryInterface( IID_IRdpSurfaceFactory ) failed	mstscax_dll A 0x006C6D98
+spunkSessionPresentationTime->QueryInterface(IID_IRDPAVClockProvider failed	mstscax_dll A 0x006C8430
+this->GetRDSTLSAutoReconnectCookieCredential failed!	mstscax_dll A 0x006B9F98
+this->GetRDSTLSLogonCert failed!	mstscax_dll A 0x006B9FF8
+this->GetWorkspaceCredentials failed	mstscax_dll A 0x006E1D80
+viz RdpXByteArrayTexture2D_CreateInstance failed	mstscax_dll A 0x006B3790
+z`RegisterNotificationSource TSC_EVENT_WND_ZORDER failed	mstscax_dll A 0x0070A9C6
+~GetTSRemoteApplication failed	mstsc_exe A 0x0014112F
+ᷞ娪৺죗TsProxyCloseChannel failed. RpcExceptionCode is %d	mstscax_dll U16 0x00703878

@@ -1,0 +1,19 @@
+[package]
+name = "rusttsc-common"
+description = "RustTSC common types: errors, geometry, pixel formats, frame pool"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+thiserror = "2"
+
+[features]
+default = []
+alloc-count = []
+
+[lints]
+workspace = true

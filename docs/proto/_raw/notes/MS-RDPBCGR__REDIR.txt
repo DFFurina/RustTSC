@@ -1,0 +1,346 @@
+2.2.13 Server Redirection
+2.2.13.1 Server Redirection Packet (RDP_SERVER_REDIRECTION_PACKET)
+The RDP_SERVER_REDIRECTION_PACKET structure contains information to enable a client to
+reconnect to a session on a specified server. This data is sent to a client in a Redirection PDU to
+enable load-balancing of Remote Desktop sessions across a collection of machines. For more
+information about the load balancing of Remote Desktop sessions, see [MSFT-SDLBTS] "Load-
+Balanced Configurations" and "Revectoring Clients".
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+Flags Length
+SessionID
+RedirFlags
+TargetNetAddressLength (optional)
+TargetNetAddress (variable)
+...
+LoadBalanceInfoLength (optional)
+LoadBalanceInfo (variable)
+...
+UserNameLength (optional)
+UserName (variable)
+...
+DomainLength (optional)
+Domain (variable)
+...
+PasswordLength (optional)
+Password (variable)
+...
+TargetFQDNLength (optional)
+TargetFQDN (variable)
+...
+TargetNetBiosNameLength (optional)
+TargetNetBiosName (variable)
+...
+TsvUrlLength (optional)
+TsvUrl (variable)
+...
+RedirectionGuidLength (optional)
+RedirectionGuid (variable)
+...
+TargetCertificateLength (optional)
+TargetCertificate (variable)
+...
+TargetNetAddressesLength (optional)
+TargetNetAddresses (variable)
+...
+Pad (optional)
+...
+Flags (2 bytes): A 16-bit unsigned integer. The server redirection identifier. This field MUST be set to
+SEC_REDIRECTION_PKT (0x0400).
+Length (2 bytes): A 16-bit unsigned integer. The overall length, in bytes, of the Server Redirection
+Packet structure.
+SessionID (4 bytes): A 32-bit unsigned integer. The session identifier to which the client MUST
+reconnect. This identifier MUST be specified in the RedirectedSessionID field of the Client
+Cluster Data (section 2.2.1.3.5) if a reconnect attempt takes place. The Client Cluster Data is
+transmitted as part of the MCS Connect Initial PDU (section 2.2.1.3).
+RedirFlags (4 bytes): A 32-bit unsigned integer. A bit field that contains redirection information
+flags, some of which indicate the presence of additional data at the end of the packet.
+Flag Meaning
+LB_TARGET_NET_ADDRESS
+0x00000001
+Indicates that the TargetNetAddressLength and
+TargetNetAddress fields are present.
+LB_LOAD_BALANCE_INFO
+0x00000002
+Indicates that the LoadBalanceInfoLength and LoadBalanceInfo
+fields are present.
+LB_USERNAME
+0x00000004
+Indicates that the UserNameLength and UserName fields are
+present.
+LB_DOMAIN
+0x00000008
+Indicates that the DomainLength and Domain fields are present.
+LB_PASSWORD
+0x00000010
+Indicates that the PasswordLength and Password fields are
+present.
+LB_DONTSTOREUSERNAME
+0x00000020
+Indicates that when reconnecting, the client MUST send the
+username specified in the UserName field to the server in the Client
+Info PDU (section 2.2.1.11.1.1).
+LB_SMARTCARD_LOGON
+0x00000040
+Indicates that the user can use a smart card for authentication.
+LB_NOREDIRECT
+0x00000080
+Indicates that the contents of the PDU are for informational purposes
+only. No actual redirection is required.
+LB_TARGET_FQDN
+0x00000100
+Indicates that the TargetFQDNLength and TargetFQDN fields are
+present.
+LB_TARGET_NETBIOS_NAME
+0x00000200
+Indicates that the TargetNetBiosNameLength and
+TargetNetBiosName fields are present.
+LB_TARGET_NET_ADDRESSES
+0x00000800
+Indicates that the TargetNetAddressesLength and
+TargetNetAddresses fields are present.
+LB_CLIENT_TSV_URL
+0x00001000
+Indicates that the TsvUrlLength and TsvUrl fields are present.<39>
+LB_SERVER_TSV_CAPABLE Indicates that the server supports redirection based on the TsvUrl
+Flag Meaning
+0x00002000 present in the LoadBalanceInfo sent by the client.<40>
+LB_PASSWORD_IS_PK_ENCRYPTED
+0x00004000
+Indicates that the data in the Password field is encrypted and
+contains data that SHOULD be used in the RDSTLS Authentication
+Request PDU with Password Credentials (section 2.2.17.2).
+LB_REDIRECTION_GUID
+0x00008000
+Indicates that the RedirectionGuidLength and RedirectionGuid
+fields are present.
+LB_TARGET_CERTIFICATE
+0x00010000
+Indicates that the TargetCertificateLength and TargetCertificate
+fields are present.
+TargetNetAddressLength (4 bytes): A 32-bit unsigned integer. The length, in bytes, of the
+TargetNetAddress field.
+TargetNetAddress (variable): A variable-length array of bytes containing the IP address of the
+server (for example, "192.168.0.1" using dotted decimal notation) in Unicode format, including a
+null-terminator.
+LoadBalanceInfoLength (4 bytes): A 32-bit unsigned integer. The length, in bytes, of the
+LoadBalanceInfo field.
+LoadBalanceInfo (variable): A variable-length array of bytes containing load balancing information
+that MUST be treated as opaque data by the client and passed to the server if the
+LB_TARGET_NET_ADDRESS (0x00000001) flag is not present in the RedirFlags field and a
+reconnection takes place. See section 3.2.5.3.1 for details on populating the routingToken field
+of the X.224 Connection Request PDU (section 2.2.1.1).
+UserNameLength (4 bytes): A 32-bit unsigned integer. The length, in bytes, of the UserName
+field.
+UserName (variable): A variable-length array of bytes containing the username of the user in
+Unicode format, including a null-terminator.
+DomainLength (4 bytes): A 32-bit unsigned integer. The length, in bytes, of the Domain field.
+Domain (variable): A variable-length array of bytes containing the domain to which the user
+connected in Unicode format, including a null-terminator.
+PasswordLength (4 bytes): A 32-bit unsigned integer. The length, in bytes, of the Password field.
+Password (variable): A variable-length array of bytes containing a password to be used when
+connecting to the redirected server. If the LB_PASSWORD_IS_PK_ENCRYPTED (0x00004000) flag
+is specified in the RedirFlags field, then the password MUST be treated as an opaque encrypted
+blob and sent to the target server using the RDSTLS protocol (section 5.4.5.3). If the
+LB_PASSWORD_IS_PK_ENCRYPTED flag is not set, then the Password field contains a cleartext
+password (in Unicode format), including a null-terminator, that MUST be passed to the target
+server on successful connection.
+TargetFQDNLength (4 bytes): A 32-bit unsigned integer. The length, in bytes, of the TargetFQDN
+field.
+TargetFQDN (variable): A variable-length array of bytes containing the fully qualified domain name
+(FQDN) of the target machine, including a null-terminator.
+TargetNetBiosNameLength (4 bytes): A 32-bit unsigned integer. The length, in bytes, of the
+TargetNetBiosName field.
+TargetNetBiosName (variable): A variable-length array of bytes containing the NETBIOS name of
+the target machine, including a null-terminator.
+TsvUrlLength (4 bytes): The length, in bytes, of the TsvUrl field.<41>
+TsvUrl (variable): A variable-length array of bytes.<42> If the client has previously sent a TsvUrl
+field in the LoadBalanceInfo to the server in the expected format, then the server will return the
+same TsvUrl to the client in this field. The client verifies that it is the same as the one that it
+previously passed to the server and if they don't match, the client immediately disconnects the
+connection.
+RedirectionGuidLength (4 bytes): A 32-bit unsigned integer. The length, in bytes, of the
+RedirectionGuid field.
+RedirectionGuid (variable): A variable-length array of bytes containing a Base64-encoded
+([RFC4648] section 4) GUID ([MS-DTYP] section 2.3.4) in Unicode format that functions as a
+unique identifier for the redirected connection.
+TargetCertificateLength (4 bytes): A 32-bit unsigned integer. The length, in bytes, of the
+TargetCertificate field.
+TargetCertificate (variable): A variable-length array of bytes containing a Base64-encoded Target
+Certificate Container (section 2.2.13.1.2) structure in Unicode format that encapsulates the
+X.509 certificate of the target server.
+TargetNetAddressesLength (4 bytes): A 32-bit unsigned integer. The length, in bytes, of the
+TargetNetAddresses field.
+TargetNetAddresses (variable): A variable-length array of bytes containing the target IP addresses
+of the server to connect against, stored in a Target Net Addresses (section 2.2.13.1.1)
+structure.
+Pad (8 bytes): An optional 8-element array of 8-bit unsigned integers. Padding. Values in this field
+MUST be ignored.
+2.2.13.1.1 Target Net Addresses (TARGET_NET_ADDRESSES)
+The TARGET_NET_ADDRESSES structure is used to hold a collection of IP addresses in Unicode
+format.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+addressCount
+addresses (variable)
+...
+addressCount (4 bytes): A 32-bit, unsigned integer. The number of IP addresses present in the
+address field.
+addresses (variable): An array of Target Net Address (section 2.2.13.1.1.1) structures, each
+containing an IP address.
+2.2.13.1.1.1 Target Net Address (TARGET_NET_ADDRESS)
+The TARGET_NET_ADDRESS structure holds a Unicode text representation of an IP address.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+addressLength
+address (variable)
+...
+addressLength (4 bytes): A 32-bit, unsigned integer. The length in bytes of the address field.
+address (variable): A variable-length array of bytes containing an IP address in Unicode format,
+including a null-terminator.
+2.2.13.1.2 Target Certificate Container (TARGET_CERTIFICATE_CONTAINER)
+The TARGET_CERTIFICATE_CONTAINER structure is used to wrap an X.509 certificate. It contains
+an array of Certificate Meta Element (section 2.2.13.1.2.1) structures. The element of type
+ELEMENT_TYPE_CERTIFICATE (32) and encoding ENCODING_TYPE_ASN1_DER (1) contains the X.509
+certificate.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+elements (variable)
+...
+...
+...
+elements (variable): An array of Certificate Meta Element structures. All elements in this array
+SHOULD be ignored, except for the element of type ELEMENT_TYPE_CERTIFICATE (32) and
+encoding ENCODING_TYPE_ASN1_DER (1).
+2.2.13.1.2.1 Certificate Meta Element (CERTIFICATE_META_ELEMENT)
+The CERTIFICATE_META_ELEMENT structure specifies an element contained within a Target
+Certificate Container (section 2.2.13.1.2) structure.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+type
+encoding
+elementSize
+elementData (variable)
+...
+...
+...
+type (4 bytes): A 32-bit, unsigned integer specifying the type of the data in the elementData field.
+All values SHOULD be ignored except for ELEMENT_TYPE_CERTIFICATE (32), which indicates that
+the element is an X.509 certificate.
+encoding (4 bytes): A 32-bit, unsigned integer specifying the encoding used to serialize the data in
+the elementData field. All values SHOULD be ignored except for ENCODING_TYPE_ASN1_DER
+(1), which indicates that the element is encoded using the ASN.1 DER scheme.
+elementSize (4 bytes): A 32-bit, unsigned integer specifying the size, in bytes, of the elementData
+field.
+elementData (variable): A variable-length array of bytes containing the certificate meta element
+data.
+2.2.13.2 Standard RDP Security
+2.2.13.2.1 Standard Security Server Redirection PDU
+(TS_STANDARD_SECURITY_SERVER_REDIRECTION)
+The Standard Security Server Redirection PDU is sent by the server to the client to instruct it to
+reconnect to an existing session on another server. The information required to perform the
+reconnection is contained in an embedded Server Redirection Packet (section 2.2.13.1). This PDU
+MUST NOT be sent if the Encryption Level selected by the server is ENCRYPTION_LEVEL_NONE (0);
+the Enhanced Security Server Redirection PDU (section 2.2.13.3.1) MUST be used instead. Because
+the Standard Security Server Redirection PDU can contain confidential information, it MUST always be
+encrypted using Standard RDP Security mechanisms (section 5.3).
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+tpktHeader
+x224Data mcsSDin (variable)
+...
+securityHeader (variable)
+...
+serverRedirectionPDU (variable)
+...
+tpktHeader (4 bytes): A TPKT Header, as specified in [T123] section 8.
+x224Data (3 bytes): An X.224 Class 0 Data TPDU, as specified in [X224] section 13.7.
+mcsSDin (variable): Variable-length PER-encoded MCS Domain PDU (DomainMCSPDU) which
+encapsulates an MCS Send Data Indication structure (SDin, choice 26 from DomainMCSPDU), as
+specified in [T125] section 11.33 (the ASN.1 structure definitions are specified in [T125] section 7,
+parts 7 and 10). The userData field of the MCS Send Data Indication contains a Security Header
+and the Server Redirection PDU data.
+securityHeader (variable): Security header. The format of the security header depends on the
+Encryption Level and Encryption Method selected by the server (sections 5.3.2 and 2.2.1.4.3).
+This field MUST contain one of the following headers:
+ Non-FIPS Security Header (section 2.2.8.1.1.2.2) if the Encryption Method selected by the
+server is ENCRYPTION_METHOD_40BIT (0x00000001), ENCRYPTION_METHOD_56BIT
+(0x00000008), or ENCRYPTION_METHOD_128BIT (0x00000002).
+ FIPS Security Header (section 2.2.8.1.1.2.3) if the Encryption Method selected by the server is
+ENCRYPTION_METHOD_FIPS (0x00000010).
+The flags field of the security header MUST contain the SEC_REDIRECTION_PKT (0x0400) flag
+(section 2.2.8.1.1.2.1).
+serverRedirectionPDU (variable): Information required by the client to initiate a reconnection to a
+given session on a target server encapsulated in a Server Redirection Packet (section 2.2.13.1)
+structure.
+2.2.13.3 Enhanced RDP Security
+2.2.13.3.1 Enhanced Security Server Redirection PDU
+(TS_ENHANCED_SECURITY_SERVER_REDIRECTION)
+The Enhanced Security Server Redirection PDU is sent by the server to the client to instruct it to
+reconnect to an existing session on another server. The information required to perform the
+reconnection is contained in an embedded Server Redirection Packet (section 2.2.13.1). This PDU
+MUST NOT be sent if Standard RDP Security (section 5.3) is in effect. The Standard Security Server
+Redirection PDU (section 2.2.13.2.1) MUST be used instead. Because this PDU can contain confidential
+information, it MUST always be encrypted by the External Security Protocol layer (section 5.4).
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+tpktHeader
+x224Data mcsSDin (variable)
+...
+shareControlHeader
+... pad2Octets
+serverRedirectionPDU (variable)
+...
+pad1Octet (optional)
+tpktHeader (4 bytes): A TPKT Header, as specified in [T123] section 8.
+x224Data (3 bytes): An X.224 Class 0 Data TPDU, as specified in [X224] section 13.7.
+mcsSDin (variable): Variable-length PER-encoded MCS Domain PDU (DomainMCSPDU) which
+encapsulates an MCS Send Data Indication structure (SDin, choice 26 from DomainMCSPDU), as
+specified in [T125] section 11.33 (the ASN.1 structure definitions are specified in [T125] section 7,
+parts 7 and 10). The userData field of the MCS Send Data Indication contains a Share Control
+Header and the Server Redirection PDU data.
+shareControlHeader (6 bytes): A Share Control Header (as specified in section 2.2.8.1.1.1.1)
+containing information on the packet. The type subfield of the pduType field of the Share Control
+Header MUST be set to PDUTYPE_SERVER_REDIR_PKT (10), and the PDUVersion subfield MUST
+be set to zero.
+pad2Octets (2 bytes): A 16-bit, unsigned integer. Padding. Values in this field MUST be ignored.
+serverRedirectionPDU (variable): Information required by the client to initiate a reconnection to a
+given session on a target server encapsulated in a Server Redirection Packet (section 2.2.13.1)
+structure.
+pad1Octet (1 byte): An optional 8-bit, unsigned integer. Padding. Values in this field MUST be
+ignored.

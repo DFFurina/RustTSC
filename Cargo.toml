@@ -1,0 +1,66 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/rusttsc-common",
+    "crates/rusttsc-pdu",
+    "crates/rusttsc-crypto",
+    "crates/rusttsc-graphics",
+    "crates/rusttsc-core",
+    "crates/rusttsc-client",
+    "crates/rusttsc-net",
+    "crates/rusttsc-cfg",
+    "crates/rusttsc-cli",
+    "crates/rusttsc-gui",
+    "crates/rusttsc-platform",
+    "crates/rusttsc-security",
+    "crates/rusttsc-server",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+authors = ["DFFurina <dffurina@users.noreply.github.com>"]
+license = "MIT"
+repository = "https://github.com/DFFurina/RustTSC"
+homepage = "https://github.com/DFFurina/RustTSC"
+description = "RustTSC - cross-platform RDP remote desktop client and server"
+keywords = ["rdp", "remote-desktop", "mstsc", "client", "server"]
+categories = ["network-programming", "gui"]
+
+# 速度优先：fat LTO + 单 codegen unit，目标是启动快、运行流畅。
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+incremental = false
+overflow-checks = false
+debug-assertions = false
+
+# 体积优先：用于 Android / 分发版。
+[profile.release-min]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+
+# 开发档也开一点优化，否则解码/渲染卡得没法调。
+[profile.dev]
+opt-level = 1
+debug = 1
+incremental = true
+
+[profile.dev.package."*"]
+opt-level = 3
+
+# 像素/编解码循环里索引多个缓冲是常态，needless_range_loop 在这里全是噪声。
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+needless_range_loop = "allow"
+too_many_arguments = "allow"

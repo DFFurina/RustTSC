@@ -1,0 +1,11 @@
+# 资源目录原始条目 (4)
+MUI	1	None	off=0x798030	size=320
+TYPELIB	1	None	off=0x784D98	size=78484
+16	1	None	off=0x7849B0	size=996
+24	2	None	off=0x784550	size=1117
+
+# STRINGTABLE (0)
+
+# DIALOG (0 条文本)
+
+# MENU (0)

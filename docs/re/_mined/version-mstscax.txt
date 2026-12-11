@@ -1,0 +1,28 @@
+VS_VERSION_INFO
+StringFileInfo
+040904B0
+CompanyName
+Microsoft Corporation
+v'
+FileDescription
+Remote Desktop Services ActiveX Client
+n'
+FileVersion
+10.0.18362.1556 (WinBuild.160101.0800)
+InternalName
+mstscax.dll
+LegalCopyright
+ Microsoft Corporation. All rights reserved.
+OriginalFilename
+mstscax.dll
+j%
+ProductName
+Microsoft
+ Windows
+ Operating System
+ProductVersion
+10.0.18362.1556
+OleSelfRegister
+VarFileInfo
+Translation
+G?

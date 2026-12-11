@@ -1,0 +1,51 @@
+# ETW Provider 相关字符串
+,CreateProviderInstanceHelper failed.	mstsc_exe A 0x00158AB7
+?GetUIAElementProvider@Element@DirectUI@@UEAAJAEBU_GUID@@PEAPEAX@Z	mstscax_dll A 0x00740612
+AwaitOperationResult: FindAccountProviderAsync	mstscax_dll A 0x005F75D0
+AwaitOperationResult: FindAccountProviderWithAuthorityAsync	mstscax_dll A 0x005F72B0
+BCryptCloseAlgorithmProvider	mstscax_dll A 0x00748976
+BCryptOpenAlgorithmProvider	mstscax_dll A 0x00748926
+CCaGfxProviderGdi	mstscax_dll A 0x0070E7F0
+CCaGfxProviderGgi::Initialize failed	mstscax_dll A 0x0070E828
+CEtwEventProv::SetUploadAddress failed!	mstscax_dll A 0x005F9530
+CEtwEventProvHelper	mstsc_exe A 0x00158B08 | mstscax_dll A 0x006B0288
+CaGfxProviderGdi::CreateInstance failed	mstscax_dll A 0x0070E480
+ClearClockProvider() failed.  Non-Fatal.	mstscax_dll A 0x006B4198
+CoCreateInstance (CLSID_UIAutomationProviderApi) failed	mstscax_dll A 0x006BFB08
+CreateProviderInstanceHelper failed.	mstscax_dll A 0x006B0260
+Failed to Enable spMgxProvider	mstscax_dll A 0x005E62C8
+Failed to QI ITscAuthInfo for ITscServerCertProvider	mstscax_dll A 0x006AABA8
+Failed to QI for IRDPMGXProvider	mstscax_dll A 0x006B2FF8
+Failed to QI the transport filter for ITscServerCertProvider	mstscax_dll A 0x006AAC08
+FindAccountProviderAsync	mstscax_dll A 0x005F74E8
+FindAccountProviderWithAuthorityAsync	mstscax_dll A 0x005F72F0
+GetProviderError failed	mstscax_dll A 0x006DC110
+GetProviderInstanceHelper failed	mstsc_exe A 0x00158B60 | mstscax_dll A 0x005E5DD0
+IWTSPluginServiceProvider	mstscax_dll A 0x007016B8
+InitSPTClockProvider failed. Non-Fatal	mstscax_dll A 0x0070DFF8
+OpenPTPProvider	mstscax_dll A 0x006E84A0
+PTCloseProvider	mstscax_dll A 0x006E8538
+PTOpenProvider	mstscax_dll A 0x006E8468
+Provider	mstscax_dll A 0x006A1D53
+Query UserPlugin for IWTSPluginServiceProvider	mstscax_dll A 0x006B1D70
+RDPRailTraceLogging::RegisterProvider failed	mstscax_dll A 0x005F7D58
+RDWin32ClientAxTelemetryProvider	mstscax_dll A 0x006A2702
+RDWin32ClientTelemetryProvider	mstsc_exe A 0x0015C5C9
+TicketProvider->StartListn	mstscax_dll A 0x006E6F90
+UnregisterContentProvider failed!	mstscax_dll A 0x005ED9D8
+_spContentProvider	mstscax_dll A 0x00602EC0
+credProvider	mstsc_exe A 0x001545D0
+m_pChannelDetailsProvider	mstscax_dll A 0x00718758
+m_pEventProvider	mstscax_dll A 0x006DC380
+m_spRDmiDiagnosticsCore->InitializeCredentialProvider failed	mstscax_dll A 0x005FE4B0
+m_spServiceProvider->GetService( RDCLIENT_BITMAP_PRESENT_SERVICE ) failed	mstscax_dll A 0x0070D2D0
+m_spServiceProvider->GetService( RDCLIENT_BITMAP_RENDER_SERVICE ) failed	mstscax_dll A 0x0070D410
+m_spVirtualChannelManager->QueryInterface(IID_IWTSPluginServiceProvider) failed	mstscax_dll A 0x006C56A0
+pContentProvider	mstscax_dll A 0x0070E8D0
+pCredentialProvider	mstscax_dll A 0x005FE2C0
+pEventProvider	mstscax_dll A 0x006DC350
+pProvider	mstscax_dll A 0x0070EA38
+pServiceProvider	mstscax_dll A 0x0070CD38
+ppServerCertProvider	mstscax_dll A 0x006AAB68
+spunkSessionPresentationTime->QueryInterface(IID_IRDPAVClockProvider failed	mstscax_dll A 0x006C8430
+this->_ptrTransport->CreateListener(TicketProvider) failed	mstscax_dll A 0x006E7068

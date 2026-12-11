@@ -1,0 +1,42 @@
+# 虚拟通道相关字符串（原样保留）
+5RDPDR	mstscax_dll A 0x00707547
+CLIPRDR	mstscax_dll A 0x0049CE48 | mstscax_dll A 0x0070B608
+Can't create a control channel	mstscax_dll A 0x006C5298
+Can't create a data channel	mstscax_dll A 0x006C52B8
+Channel->Write failed	mstscax_dll A 0x00729990
+Channel::StartWrite failed	mstscax_dll A 0x006B1978
+Control channel connection type	mstscax_dll A 0x005E2750
+DRDYNVC	mstscax_dll A 0x006B1BC8
+DisableRDPDR	mstscax_dll A 0x006E0D60
+DisableRDPSNDSVC	mstscax_dll A 0x005F9C58
+Failed to create listener for URBDR channel	mstscax_dll A 0x0071A1A8
+Failed to get MCS message channel ID from core properties! Setting it to -1	mstscax_dll A 0x005E3380
+Failed to initialize channel	mstscax_dll A 0x006C67A0
+Failed to load Internal RDPDR	mstscax_dll A 0x00727D70
+Failed to load Internal RDPSND	mstscax_dll A 0x00727D20
+Failed to load RDPDR plugin	mstscax_dll A 0x00727C18
+Failed to load RDPSND plugin	mstscax_dll A 0x00727D90
+Failed to load channel plugins	mstscax_dll A 0x006A9078
+Failed to set TS_PROP_WIN32CORE_DISABLE_RDPSND_SVC	mstscax_dll A 0x005F9C20
+Invalid channel count	mstscax_dll A 0x0071C370
+Invalid channel index	mstscax_dll A 0x0071C300
+Invalid channel value	mstscax_dll A 0x0071C318
+Microsoft::Windows::RDS::AuthRedirection	mstscax_dll A 0x006B2880
+Microsoft::Windows::RDS::DisplayControl	mstscax_dll A 0x006B2978
+Microsoft::Windows::RDS::Graphics	mstscax_dll A 0x006B1380
+Microsoft::Windows::RDS::Input	mstscax_dll A 0x006B1300
+Microsoft::Windows::RDS::Location	mstscax_dll A 0x006B1508
+Microsoft::Windows::RDS::RemoteAppGraphicsRedirection	mstscax_dll A 0x006B28F0
+Microsoft::Windows::RDS::Telemetry	mstscax_dll A 0x006B29E0
+RDPLOCATION_HEADER::Writing pdu length failed!	mstscax_dll A 0x006C8978
+RDPLOCATION_HEADER::Writing pdu type failed!	mstscax_dll A 0x006C89F8
+RDPSND	mstscax_dll A 0x00702174
+SetConfiguration(RDPLOCATION_CHANNEL_NAME) failed!	mstscax_dll A 0x006B1530
+Side channel authentication cookie	mstscax_dll A 0x006EBF78
+Side channel authentication cookie size	mstscax_dll A 0x006EBDE8
+Side channel port	mstscax_dll A 0x006EC150
+Trying to add a camera device for which we already have a channel	mstscax_dll A 0x006C1E90
+Trying to remove a device for which we don't have a channel	mstscax_dll A 0x006C1B28
+Unable to get Channel object	mstscax_dll A 0x006ADBC8
+Unable to search for surface.  Channel Surface Factory was NULL.	mstscax_dll A 0x006C6B40
+drdynvc	mstscax_dll A 0x006A90E8

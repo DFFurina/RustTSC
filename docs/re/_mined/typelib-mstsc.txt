@@ -1,0 +1,21 @@
+# mstsc.exe TYPELIB 资源 (文件偏移 0x1709F8, 2092 字节) 内字符串
+MSFT
+lew
+{-F
+rDE
+stdole2.tlbWWW
+MsRdpSessionManagerWd
+NIMsRdpSessionManagerd
+StartRemoteApplicationWW
+5psaCreds
+tspsaParamsWWW
+lFlagsWWd
+GetProcessId
+pulProcessId
+MsRdpSessionManagerSingleUse$
+MsRdpSessionManager 1.0 Type LibraryWW
+MsRdpSessionManager ClassW
+IMsRdpSessionManager Interface
+method StartRemoteApplicationW
+method GetProcessIdWWW"
+MsRdpSessionManagerSingleUse Class

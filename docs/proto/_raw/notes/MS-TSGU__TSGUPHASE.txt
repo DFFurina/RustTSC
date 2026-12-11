@@ -1,0 +1,137 @@
+1.3.2 HTTP Transport
+The RDGHTTP Protocol uses the HTTP transport by creating two HTTP 1.1 connections for use as
+communication channels to and from the RDG server. Each channel is protected by SSL (HTTPS).<4>
+1.3.2.1 RDGHTTP Protocol Phases Using HTTP Transport
+The RDGHTTP Protocol uses HTTP transport by operating in four phases: connection setup and
+authentication, tunnel and channel creation, data and server message transfer, and connection close.
+The following sections provide an overview of these phases. For specific details about each phase, see
+section 3.
+1.3.2.1.1 Connection Setup and Authentication Phase
+The connection setup and authentication phase only involves the exchange of HTTP header
+information and consists of three operations:
+ Create OUT channel: An HTTP 1.1 connection is established. If the RDG server and client both
+support the WebSocket protocol ([RFC6455]), then this connection is used for duplex
+communication between the RDG client and server; otherwise, this connection is used only for
+outbound communication from the RDG server.<5> WebSocket support is negotiated using the
+Opening Handshake as specified in [RFC6455] section 1.3.
+ Create IN channel: A second HTTP 1.1 connection is established for inbound communication to
+the RDG server if the RDG server and client don't support the WebSocket protocol. In this case,
+the OUT channel is used only for outbound communication.
+ Authenticate user.
+Figure 5: Message sequence between RDG client and RDG server during connection setup
+and authentication phase
+1.3.2.1.2 Tunnel and Channel Creation Phase
+In the tunnel (2) and channel creation phase, the RDG client and RDG server exchange protocol
+messages as HTTP request and response entity bodies. The exchange of messages is in a strict
+predefined order. At the end of this phase, the RDG client and RDG server are ready to start
+exchanging data. The phase consists of four operations:
+Terminal Services Gateway Server Protocol
+ Exchange version and capability negotiation information.
+ Create tunnel.
+ Authorize tunnel.
+ Create channel.
+Figure 6: Message sequence between RDG client and RDG server during tunnel and channel
+creation phase
+When the client and server have negotiated extended authentication, there is an additional
+required "Extended authentication" phase that occurs after the "Exchange version and capability
+negotiation information" phase.
+RDG clients are permitted to close and create channels on an existing tunnel. However, only one
+channel can be associated with a tunnel at any given time. Due to server-side race conditions, channel
+creation can fail on a tunnel that was previously associated with a channel. In the case of such a
+failure, the RDG client closes the connection and reconnects to the RDG server using the steps
+outlined in sections 1.3.2.1.1 and 1.3.2.1.2.
+1.3.2.1.3 Data and Server Message Exchange Phase
+Terminal Services Gateway Server Protocol
+In the data and server message exchange phase, the RDG client and RDG server send data using the
+IN channel and OUT channels as necessary, and keep-alive messages flow between the RDG server
+and RDG client. The RDG server sends periodic service messages or reauthentication requests as
+required.
+Figure 7: Message sequence between the RDG client and RDG server during the data and
+server message exchange phase
+1.3.2.1.4 Connection Close Phase
+In the connection close phase, the RDG client, the RDG server, or both parties can close the
+connection. In the following figure, the RDG client is the initiator of the connection close request. This
+phase involves two operations:
+ Close channel.
+ Close tunnel.
+Figure 8: Message sequence between RDG client and RDG server during connection close
+phase
+Terminal Services Gateway Server Protocol
+1.3.3 UDP Transport
+The RDGUDP Protocol is designed for tunneling graphics and the audio and video data for remote
+connections from RDG clients originating on the Internet to target servers behind a firewall.<6>
+The protocol creates a tunnel (2) object on the RDG client and then uses the tunnel to establish a
+channel between the RDG client and the target server with the RDG server acting as a proxy. Data
+transfer between the RDG client and the target server occurs by using the channel. The tunnel and
+channel maintain active connections.
+Communication from the RDG client to the RDG server and from the RDG server to the RDG client is
+accomplished using UDP. The RDG client performs the DTLS handshake with the RDG server to
+establish a secure channel. To ensure that the RDG server is reachable from the RDG client, the first
+packet during the DTLS handshake is sent in a reliable manner from the RDG client to the RDG server.
+After the DTLS handshake is complete, the RDG client sends a CONNECT_PKT
+Structure (section 2.2.11.3) packet to the RDG server in a reliable manner until it receives a
+CONNECT_PKT_RESP Structure (section 2.2.11.4) packet in response. After the connect response is
+received with a success result code, the UDP channel is ready to transfer Remote Desktop Protocol
+(RDP) packets.
+Before creating the UDP channel (side channel), the RDG client establishes a main channel to the
+target server through the RDG server.
+1.3.3.1 RDGUDP Protocol Phases Using UDP Transport
+The RDGUDP Protocol uses the UDP transport by operating in four phases: DTLS handshake,
+connection setup, data transfer, and shutdown. The following sections provide an overview of these
+phases. For specific details about each phase, see section 3.
+1.3.3.1.1 DTLS Handshake Phase
+The DTLS handshake phase involves the establishment of a secure connection between the RDG
+client and the RDG server. After all the data packets have been transmitted during the handshake,
+the RDG client and RDG server transition into the connection setup phase (section 1.3.3.1.2).
+Implementation details about the DTLS handshake and retransmission of packets during the
+handshake are specified in [RFC4347] section 3.2.
+The DTLS handshake phase consists of two operations:
+ The RDG client sends the first packet in a reliable manner: the first packet is retransmitted for a
+pre-determined number of times until the packet is received from the RDG server. If the first
+packet is not received from the RDG server after the pre-determined number of attempts, the
+result of the connection establishment to the UDP channel is marked as a failure.
+ The remainder of the DTLS handshake is performed in a non-reliable manner: any packet lost on
+the network is considered to be lost and no attempt is made to retransmit the lost packet. In this
+case, the RDG client and the RDG server are required to handle packets lost during the handshake
+and retransmit as necessary.
+Terminal Services Gateway Server Protocol
+Figure 9: Message sequence between RDG client and RDG server during DTLS handshake
+phase
+An optional UDP_CORRELATION_INFO structure (section 2.2.11.9) can be appended to the ClientHello
+request and included in the initial client-to-RDG packet. This structure contains a correlation identifier
+GUID, containing the same GUID value as described in the custom HTTP header RDG-Correlation-Id
+(section 2.2.3.2.2.)  This structure extends the initial RFC4347 packet's size, but is not included in the
+DTLS verify_data calculations.
+1.3.3.1.2 Connection Setup Phase
+The connection setup phase consists of three operations:
+ The RDG client sends the CONNECT_PKT Structure (section 2.2.11.3) packet to the RDG server for
+a predetermined number of times until the client receives the CONNECT_PKT_RESP
+Structure (section 2.2.11.4) packet from the RDG server.
+ The RDG server authenticates the RDG client using the cookie sent in the CONNECT_PKT Structure
+packet. If the cookie validation is successful, the RDG client establishes the UDP connection to the
+target server using the IP address specified in the cookie.
+ The RDG server stores the result of the connection establishment in the CONNECT_PKT_RESP
+Structure packet and sends the packet back to the RDG client.
+Terminal Services Gateway Server Protocol
+Figure 10: Message sequence between RDG client and RDG server during connection setup
+phase
+1.3.3.1.3 Data Transfer Phase
+The data transfer phase enables the transmission of data packets between the RDG client and the
+target server by using the RDG server as a proxy. In contrast to the use of RPC over HTTP as the
+transport, when using UDP, the tunnel (2) is a logical entity and the channel is the end-to-end
+connection between the RDG client and the target server. In addition, a tunnel can consist of only one
+channel.
+Figure 11: Message sequence between RDG client and RDG server during data transfer
+phase
+1.3.3.1.4 Shutdown Phase
+The shutdown phase is used to terminate the UDP channel and end the connection between the RDG
+client and the RDG server. To tear down the channel and terminate the connection, either the RDG
+client or the RDG server sends the DISC_PKT Structure (section 2.2.11.6) packet to the other party.
+Terminal Services Gateway Server Protocol
+Figure 12: Message sequence between the RDG client and RDG server during shutdown
+phase
+1.4 Relationship to Other Protocols
+This protocol is dependent upon the Remote Procedure Call over HTTP Protocol [MS-RPCH] for the use
+of RPC as a transport.
+This protocol is dependent upon the Hypertext Transfer Protocol -- HTTP/1.1 [RFC7230] for the use of
+HTTP as a transport.

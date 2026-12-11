@@ -1,0 +1,15 @@
+[package]
+name = "rusttsc-graphics"
+description = "Graphics codecs and composition: interleaved RLE, RFX, NSCodec, progressive, scaling"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+thiserror = "2"
+
+[lints]
+workspace = true

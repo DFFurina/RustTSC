@@ -1,0 +1,78 @@
+# DLL 名候选
+ADALILBridge.dll	mstscax_dll A 0x005F7828 (in: LoadLibrary (ADALILBridge.dll) failed!)
+ADVAPI32.dll	mstsc_exe A 0x00163888 | mstscax_dll A 0x00746156
+AVRT.dll	mstscax_dll A 0x005E11A0
+Advapi32.dll	mstscax_dll A 0x005E18F0
+CFGMGR32.dll	mstsc_exe A 0x00164DCA | mstscax_dll A 0x0074624A
+COMCTL32.dll	mstsc_exe A 0x00164B08
+COMDLG32.dll	mstsc_exe A 0x00164B4E
+CRYPT32.dll	mstsc_exe A 0x00164C0E | mstscax_dll A 0x005E1020
+CRYPTUI.dll	mstsc_exe A 0x00164D1C | mstscax_dll A 0x005E1030
+Comctl32.dll	mstscax_dll U16 0x005EAC40 (in: 一魾㐬䄆龡❏Comctl32.dll)
+DUI70.dll	mstscax_dll A 0x005E0FD0
+DUser.dll	mstscax_dll A 0x005E14E0
+DWrite.dll	mstscax_dll A 0x007461B2
+FAdvapi32.dll	mstsc_exe A 0x0013F85F
+Failed to LoadLibrary dcomp.dll	mstscax_dll A 0x005EB860
+Failed to LoadLibrary dwmapi.dll	mstsc_exe A 0x0014F0F0 | mstscax_dll A 0x005EAD68
+Failed to LoadLibrary ieframe.dll	mstscax_dll A 0x006DEF28
+Failed to LoadLibrary user32.dll	mstscax_dll A 0x005EADA8
+Failed to load RdpWinStlHelper.dll	mstsc_exe A 0x00157748 | mstscax_dll A 0x005EEE08
+GDI32.dll	mstsc_exe A 0x00163F3C | mstscax_dll A 0x00745346
+IMM32.dll	mstscax_dll A 0x00747F88
+IPHLPAPI.DLL	mstsc_exe A 0x00165F02 | mstscax_dll A 0x00747D04
+KERNEL32.DLL	mstscax_dll A 0x006B0C88
+KERNEL32.dll	mstsc_exe A 0x00163D6E | mstscax_dll A 0x00744FF8
+MSACM32.dll	mstscax_dll A 0x007467AA
+MSIMG32.dll	mstscax_dll A 0x005E1510
+NETAPI32.dll	mstsc_exe A 0x00165DB2 | mstscax_dll A 0x00747FF2
+NTDLL.DLL	mstscax_dll A 0x006B0C60
+OLE32.dll	mstscax_dll A 0x005E0FE0
+OLEAUT32.dll	mstsc_exe A 0x001649D2 | mstscax_dll A 0x005E0FC0
+RPCRT4.dll	mstsc_exe A 0x00165CC4 | mstscax_dll A 0x00747F36
+SECUR32.dll	mstscax_dll A 0x00747CA6
+SETUPAPI.dll	mstscax_dll A 0x0074816C
+SHELL32.dll	mstsc_exe A 0x00164A72 | mstscax_dll A 0x005E14F0
+SHLWAPI.dll	mstsc_exe A 0x00164BC8 | mstscax_dll A 0x005E1000
+Secur32.dll	mstsc_exe A 0x00164CF2
+Shell32.dll	mstscax_dll A 0x006A5068 (in: Shell32.dll could not be loaded)
+USER32.dll	mstsc_exe A 0x001646A6 | mstscax_dll A 0x00746164
+UXTHEME.dll	mstscax_dll A 0x00747CBE
+UxTheme.dll	mstscax_dll A 0x00748016
+VERSION.dll	mstscax_dll A 0x00747CB2
+WINHTTP.dll	mstsc_exe A 0x00164C92 | mstscax_dll A 0x005E1550
+WININET.dll	mstsc_exe A 0x00164DEC | mstscax_dll A 0x005E1560
+WINMM.dll	mstsc_exe A 0x00165E16 | mstscax_dll A 0x005E1010
+WS2_32.dll	mstsc_exe A 0x00165972 | mstscax_dll A 0x005E1570
+WTSAPI32.dll	mstscax_dll A 0x005E0FF0
+advapi32.dll	mstsc_exe A 0x00158B30 | mstscax_dll A 0x006B02B8
+api-ms-win-core-path-l1-1-0.dll	mstscax_dll A 0x00748BA8
+api-ms-win-core-winrt-error-l1-1-1.dll	mstscax_dll A 0x005E1520
+api-ms-win-core-winrt-l1-1-0.dll	mstsc_exe A 0x0013F130 | mstscax_dll A 0x005E1070
+api-ms-win-core-winrt-string-l1-1-0.dll	mstsc_exe A 0x0013F160 | mstscax_dll A 0x005E1040
+atlthunk.dll	mstscax_dll A 0x006E6DE8
+bcrypt.dll	mstscax_dll A 0x00748A1A
+credui.dll	mstsc_exe A 0x00164CB6 | mstscax_dll A 0x005E1640
+cryptui.dll	mstscax_dll A 0x006FE9F0
+d2d1.dll	mstscax_dll A 0x00746192
+d3d11.dll	mstscax_dll A 0x00748036
+dwmapi.dll	mstscax_dll A 0x00747426
+dxgi.dll	mstscax_dll A 0x00747F58
+hhctrl.ocx	mstsc_exe A 0x00147780
+kernel32.dll	mstscax_dll A 0x007074E0
+ktmw32.dll	mstsc_exe A 0x00165ECA
+lp00mstscax.dll	mstscax_dll A 0x00729DA8 (in: .text$lp00mstscax.dll!20_pri7)
+mstscax.dll	mstscax_dll A 0x006DF4F0 | mstscax_dll A 0x00742F6C
+msvcrt.dll	mstsc_exe A 0x00164870 | mstscax_dll A 0x00744EC6
+ncrypt.dll	mstscax_dll A 0x00747FBA
+ntdll.dll	mstsc_exe A 0x00164D6A | mstscax_dll A 0x006DAEE0 | mstscax_dll A 0x00744F14
+ole32.dll	mstsc_exe A 0x001649C8
+pdh.dll	mstscax_dll A 0x00747C9E
+pgdiplus.dll	mstscax_dll A 0x005E15AF
+rdclientax.dll	mstscax_dll A 0x006DF4E0
+rpcrt4.dll	mstscax_dll A 0x00707518
+setupapi.dll	mstscax_dll A 0x00747CCA
+winscard.dll	mstscax_dll A 0x00707070
+zapi-ms-win-core-winrt-error-l1-1-0.dll	mstscax_dll A 0x005E14AF
+ⳝadvapi32.dll	mstscax_dll U16 0x005F1B46
+瓜羪棲㩫酳㪎㱪廤Advapi32.dll	mstsc_exe U16 0x0014CFB0

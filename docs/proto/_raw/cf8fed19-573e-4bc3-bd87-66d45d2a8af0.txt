@@ -1,0 +1,149 @@
+﻿
+
+Table of contents 
+
+Exit editor mode
+
+Ask Learn
+
+Ask Learn
+
+Reading mode
+
+Table of contents
+
+Read in English
+
+Add
+
+Add to Plans
+
+Edit
+
+Copy Markdown
+
+Print
+
+Note
+
+Access to this page requires authorization. You can try signing in or changing directories.
+
+Access to this page requires authorization. You can try changing directories.
+
+2.2.9.1.1.3.1.2 Bitmap Update (TS_UPDATE_BITMAP)
+
+Feedback
+
+Summarize this article for me
+
+The TS_UPDATE_BITMAP structure contains one or more
+rectangular clippings taken from the server-side screen frame buffer ([T128]
+section 8.17).
+
+0
+ | 
+ 1
+ | 
+ 2
+ | 
+ 3
+ | 
+ 4
+ | 
+ 5
+ | 
+ 6
+ | 
+ 7
+ | 
+ 8
+ | 
+ 9
+ | 
+ 10
+ | 
+ 1
+ | 
+ 2
+ | 
+ 3
+ | 
+ 4
+ | 
+ 5
+ | 
+ 6
+ | 
+ 7
+ | 
+ 8
+ | 
+ 9
+ | 
+ 20
+ | 
+ 1
+ | 
+ 2
+ | 
+ 3
+ | 
+ 4
+ | 
+ 5
+ | 
+ 6
+ | 
+ 7
+ | 
+ 8
+ | 
+ 9
+ | 
+ 30
+ | 
+ 1
+ | 
+
+shareDataHeader
+ (18 bytes)
+
+ | 
+
+...
+
+ | 
+
+...
+
+ | 
+
+...
+
+ | 
+ 
+ bitmapData
+ (variable)
+
+ | 
+
+...
+
+ | 
+
+shareDataHeader (18 bytes): Share
+Data Header (section 2.2.8.1.1.1.2) containing information about the
+packet. The type subfield of the pduType field of the Share
+Control Header (section 2.2.8.1.1.1.1) MUST be set to
+PDUTYPE_DATAPDU (7). The pduType2 field of the Share Data Header MUST be
+set to PDUTYPE2_UPDATE (2). 
+
+bitmapData (variable): The actual bitmap
+update data, as specified in section 2.2.9.1.1.3.1.2.1.
+
+Additional resources
+
+Last updated on 
+ 2025-04-07
+
+

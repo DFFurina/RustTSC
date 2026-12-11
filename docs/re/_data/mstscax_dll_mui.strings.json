@@ -1,0 +1,12 @@
+{
+ "file": "samples\\mstscax.dll.mui",
+ "size": 64512,
+ "ascii": 1096,
+ "utf16": 818,
+ "ascii_uniq": 389,
+ "utf16_uniq": 746,
+ "resource_items": 85,
+ "stringtable": 573,
+ "dialog_texts": 34,
+ "menu_texts": 1
+}

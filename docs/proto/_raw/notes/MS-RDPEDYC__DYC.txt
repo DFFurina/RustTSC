@@ -1,0 +1,522 @@
+optionalFields (variable): The data following the message header depends on the type of the
+message and is addressed in the following sections.
+2.2.1 Initializing DVCs
+Capabilities PDUs are exchanged to negotiate the version level of the Remote Desktop Protocol:
+Dynamic Channel Virtual Channel Extension that is supported. Three different Capabilities PDUs are
+used to negotiate version-level support.
+ DYNVC_CAPS_VERSION1 (section 2.2.1.1.1) PDU is sent by a DVC server manager to indicate it
+supports version 1 of the protocol.
+ DYNVC_CAPS_VERSION2 (section 2.2.1.1.2) PDU is sent by a DVC server manager to indicate it
+supports version 2 of the protocol.
+ DYNVC_CAPS_VERSION3 (section 2.2.1.1.3) PDU is sent by a DVC server manager to indicate it
+supports version 3 of the protocol.
+ DYNVC_CAPS_RSP (section 2.2.1.2) PDU is sent by a DVC client manager to acknowledge the
+version level it supports.
+A DVC server manager initializes a DVC environment by sending a
+DYNVC_CAPS_VERSION1 (section 2.2.1.1.1), a DYNVC_CAPS_VERSION2 (section 2.2.1.1.2), or a
+DYNVC_CAPS_VERSION3 (section 2.2.1.1.3) PDU to the DVC client manager to indicate the highest
+version level supported by the server. The client MUST respond with a
+DYNVC_CAPS_RSP (section 2.2.1.2) PDU that indicates the highest version level supported by the
+client.
+The DVC server manager MUST send a Capabilities message prior to creating a DVC and wait for a
+response from the client. This happens just once; if capability exchange has already been completed,
+the channel creation continues. The DVC client manager MUST reply with a
+DYNVC_CAPS_RSP (section 2.2.1.2) PDU as soon as it receives the server request.
+2.2.1.1 DVC Capabilities Request PDU
+2.2.1.1.1 Version 1 (DYNVC_CAPS_VERSION1)
+The DYNVC_CAPS_VERSION1 PDU is sent by the DVC server manager to indicate that it supports
+version 1 of the Remote Desktop Protocol: Dynamic Channel Virtual Channel Extension.<1>
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+cbId Sp Cmd Pad Version
+cbId (2 bits): Unused. MUST be set to 0x00.
+Sp (2 bits): Unused. SHOULD be initialized to 0x00.<2>
+Cmd (4 bits): MUST be set to 0x05 (Capabilities).
+Pad (1 byte): An 8-bit unsigned integer. Unused. MUST be set to 0x00.
+Version (2 bytes): A 16-bit unsigned integer. MUST be set to 0x0001.
+2.2.1.1.2 Version 2 (DYNVC_CAPS_VERSION2)
+The DYNVC_CAPS_VERSION2 PDU is sent by the DVC server manager to indicate that it supports
+version 2 of the Remote Desktop Protocol: Dynamic Virtual Channel Extension.<3>
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+cbId Sp Cmd Pad Version
+PriorityCharge0 PriorityCharge1
+PriorityCharge2 PriorityCharge3
+cbId (2 bits): Unused. MUST be set to 0x00.
+Sp (2 bits): Unused. SHOULD be set to 0x00.<4>
+Cmd (4 bits): MUST be set to 0x05 (Capabilities).
+Pad (1 byte): An 8-bit unsigned integer. Unused. MUST be set to 0x00.
+Version (2 bytes): A 16-bit unsigned integer. MUST be set to 0x0002.
+PriorityCharge0 (2 bytes): A 16-bit unsigned integer. Specifies the amount of bandwidth that is
+allotted for each priority class, in accordance with the following algorithm.
+PriorityCharge1 (2 bytes): A 16-bit unsigned integer. Specifies the amount of bandwidth that is
+allotted for each priority class, in accordance with the following algorithm.
+PriorityCharge2 (2 bytes): A 16-bit unsigned integer. Specifies the amount of bandwidth that is
+allotted for each priority class, in accordance with the following algorithm.
+PriorityCharge3 (2 bytes): A 16-bit unsigned integer. Specifies the amount of bandwidth that is
+allotted for each priority class, in accordance with the following algorithm.
+The PriorityCharge fields determine how much bandwidth is allocated for each priority class. The
+percentage is calculated using the following formula.
+Base = PriorityCharge0 * PriorityCharge1 *
+PriorityCharge2 * PriorityCharge3 /
+(PriorityCharge1 * PriorityCharge2 *
+PriorityCharge3 + PriorityCharge0 *
+PriorityCharge2 * PriorityCharge3 +
+PriorityCharge0 * PriorityCharge1 * PriorityCharge3 +
+PriorityCharge0 * PriorityCharge1 *
+PriorityCharge2)
+BandwidthPriority0 = Base / PriorityCharge0
+BandwidthPriority1 = Base / PriorityCharge1
+BandwidthPriority2 = Base / PriorityCharge2
+BandwidthPriority3 = Base / PriorityCharge3
+Where BandwidthPriorityX is a number between 0 and 1, and the total sum of all BandwidthPriorityX
+values is equal to 1. If PriorityChargeX is set to 0, the priority formula is not used and the data is sent
+immediately; remaining bandwidth is shared among channels with non-zero PriorityChargeX values, as
+described in the formula.
+To calculate priority charges from given priorities the formula is as follows.
+PriorityCharge0 = 65536 / (BandwidthPriority0 * 100)
+PriorityCharge1 = 65536 / (BandwidthPriority1 * 100)
+PriorityCharge2 = 65536 / (BandwidthPriority2 * 100)
+PriorityCharge3 = 65536 / (BandwidthPriority3 * 100)
+Where BandwidthPriorityX is a number between 0 and 1, and the total sum of all BandwidthPriorityX
+values is equal to 1.
+For example, to have distribution for priority 0 to 3 be 70%, 20%, 7%, and 3%, the priority charges
+numbers are as follows.
+PriorityCharge0 = 65536 / (0.70*100) = 936
+PriorityCharge1 = 65536 / (0.20*100) = 3276
+PriorityCharge2 = 65536 / (0.07*100) = 9362
+PriorityCharge3 = 65536 / (0.03*100) = 21845
+Calculating the priority from priority charges, as follows.
+Base = 936 * 3276 * 9362 * 21845 /
+(3276 * 9362 * 21845 + 936 * 9362 *
+21845 + 936 * 3276 * 21845 + 936 *
+3276 * 9362) = 655
+BandwidthPriority0 = 655/936 = 70%
+BandwidthPriority1 = 655/3276 = 20%
+BandwidthPriority2 = 655/9362 = 7%
+BandwidthPriority3 = 655/21845 = 3%
+2.2.1.1.3 Version 3 (DYNVC_CAPS_VERSION3)
+The DYNVC_CAPS_VERSION3 PDU is sent by the DVC server manager to indicate that it supports
+version 3 of the Remote Desktop Protocol: Dynamic Virtual Channel Extension.<5>
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+cbId Sp Cmd Pad Version
+PriorityCharge0 PriorityCharge1
+PriorityCharge2 PriorityCharge3
+cbId (2 bits): Unused. MUST be set to 0x00.
+Sp (2 bits): Unused. SHOULD be set to 0x00.<6>
+Cmd (4 bits): MUST be set to 0x05 (Capabilities).
+Pad (1 byte): An 8-bit unsigned integer. Unused. MUST be set to 0x00.
+Version (2 bytes): A 16-bit unsigned integer. MUST be set to 0x0003.
+PriorityCharge0 (2 bytes): A 16-bit unsigned integer. Specifies the amount of bandwidth that is
+allotted for each priority class, in accordance with the algorithm specified in section 2.2.1.1.2.
+PriorityCharge1 (2 bytes): A 16-bit unsigned integer. Specifies the amount of bandwidth that is
+allotted for each priority class, in accordance with the algorithm specified in section 2.2.1.1.2.
+PriorityCharge2 (2 bytes): A 16-bit unsigned integer. Specifies the amount of bandwidth that is
+allotted for each priority class, in accordance with the algorithm specified in section 2.2.1.1.2.
+PriorityCharge3 (2 bytes): A 16-bit unsigned integer. Specifies the amount of bandwidth that is
+allotted for each priority class, in accordance with the algorithm specified in section 2.2.1.1.2.
+2.2.1.2 DVC Capabilities Response PDU (DYNVC_CAPS_RSP)
+The DYNVC_CAPS_RSP (section 2.2.1.2) PDU is sent by the DVC client manager to the DVC server
+manager acknowledging the version level capabilities supported.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+cbId Sp Cmd Pad Version
+cbId (2 bits): Unused. MUST be set to 0x00.
+Sp (2 bits): Unused. SHOULD be set to 0x00.<7>
+Cmd (4 bits): MUST be set to 0x05 (Capabilities).
+Pad (1 byte): An 8-bit unsigned integer. Unused. MUST be set to 0x00.
+Version (2 bytes): A 16-bit unsigned integer that indicates the protocol version level supported;
+MUST be set to the version level supported.
+Value Meaning
+0x0001 Version level one is supported.
+0x0002 Version level two is supported.
+0x0003 Version level three is supported.
+2.2.2 Opening a DVC
+The DVC server manager initiates opening a DVC by exchanging Create PDUs with a DVC client
+manager. The server sends a DYNVC_CREATE_REQ (section 2.2.2.1) PDU to the client, and the client
+responds with a DYNVC_CREATE_RSP (section 2.2.2.2) PDU that indicates the status of the client
+endpoint creation.
+2.2.2.1 DVC Create Request PDU (DYNVC_CREATE_REQ)
+The DYNVC_CREATE_REQ (section 2.2.2.1) PDU is sent by the DVC server manager to the DVC
+client manager to request that a channel be opened.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+cbId Pri Cmd ChannelId (variable)
+...
+ChannelName (variable)
+...
+cbId (2 bits): Indicates the length of the ChannelId field.
+Value Meaning
+0x00 The ChannelId field length is 1 byte.
+0x01 The ChannelId field length is 2 bytes.
+0x02 The ChannelId field length is 4 bytes.
+0x03 Invalid value.
+Pri (2 bits): Version 1 of the Remote Desktop Protocol: Dynamic Virtual Channel Extension (as
+specified in section 2.2.1.1.1) does not support priority classes. The client SHOULD ignore this
+field.
+In version 2 of the Remote Desktop Protocol: Dynamic Virtual Channel Extension, this field
+specifies the priority class for the channel that is being created, with the Pri field values 0, 1, 2,
+and 3 corresponding to PriorityCharge0, PriorityCharge1, PriorityCharge2, and PriorityCharge3, as
+specified in section 2.2.1.1.2. The method of determining priority class is the same for both client
+to server data and server to client data.
+Cmd (4 bits): MUST be set to 0x01 (Create).
+ChannelId (variable): A variable-length 8-bit, 16-bit, or 32-bit unsigned integer. This is a server-
+generated identifier for the channel being created. The DVC server manager MUST ensure that this
+number is unique within a static virtual channel connection.
+ChannelName (variable): A null-terminated ANSI encoded character string. The name of the
+listener on the TS client with which the TS server application is requesting that a channel be
+opened.
+2.2.2.2 DVC Create Response PDU (DYNVC_CREATE_RSP)
+The DYNVC_CREATE_RSP (section 2.2.2.2) PDU is sent by the DVC client manager to indicate the
+status of the client DVC create operation.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+cbId Sp Cmd ChannelId (variable)
+...
+CreationStatus
+cbId (2 bits): Indicates the length of the ChannelId field.
+Value Meaning
+0x00 The ChannelId field length is 1 byte.
+0x01 The ChannelId field length is 2 bytes.
+0x02 The ChannelId field length is 4 bytes.
+0x03 Invalid value.
+Sp (2 bits): Unused. SHOULD be initialized to 0x00.
+Cmd (4 bits): MUST be set to 0x01 (Create).
+ChannelId (variable): A variable length 8-bit, 16-bit, or 32-bit unsigned integer. Set to the value of
+the ChannelId in the DYNVC_CREATE_REQ (section 2.2.2.1) PDU.
+CreationStatus (4 bytes): A 32-bit, signed integer that specifies the HRESULT code that indicates
+success or failure of the client DVC creation. HRESULT codes are specified in [MS-ERREF] section
+2.1. A zero or positive value indicates success; a negative value indicates failure.
+2.2.3 Sending and Receiving Data
+The maximum size of a message that a sender can pass to a DVC manager is 2^32-1 bytes. The
+bytes. A data PDU consists of a header and message data. When a message that has a data size
+exceeding 1590 bytes is required to be sent by a DVC manager, the message MUST be sent using a
+DYNVC_DATA_FIRST (section 2.2.3.1) structure, followed by an optional sequence of
+DYNVC_DATA (section 2.2.3.2) structures.
+Version 3 of the Remote Desktop Protocol: Dynamic Virtual Channel Extension adds support for
+compressed data PDUs. It is possible for a single message to contain both compressed and
+uncompressed data blocks. A DVC manager that supports version 3 of this protocol MUST be able to
+handle a sequence beginning with either a DYNVC_DATA_FIRST (section 2.2.3.1) structure or a
+DYNVC_DATA_FIRST_COMPRESSED (section 2.2.3.3) structure, followed by an arbitrary sequence of
+DYNVC_DATA (section 2.2.3.2) structures and DYNVC_DATA_COMPRESSED (section 2.2.3.4)
+structures.
+For an overview of sending and receiving data, see section 1.3.3.2.
+2.2.3.1 DVC Data First PDU (DYNVC_DATA_FIRST)
+The DYNVC_DATA_FIRST PDU is used to send the first block of data of a fragmented message when
+compression is not being used for the data block. It MUST be the first PDU sent when a message has
+been fragmented and the data block is not compressed. The total length, in bytes, of the message to
+be sent is indicated in the Length field, and the data field contains the first block of the fragmented
+data.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+cbId Len Cmd ChannelId (variable)
+... Length (variable)
+... Data (variable)
+...
+cbId (2 bits): Indicates the length of the ChannelId field.
+Value Meaning
+0x0 ChannelId field length is 1 byte.
+0x1 ChannelId field length is 2 bytes.
+0x2 ChannelId field length is 4 bytes.
+0x3 Invalid value.
+Len (2 bits): Indicates the length of the Length field.
+Value Meaning
+0x0 Length field length is 1 byte.
+0x1 Length field length is 2 bytes.
+0x2 Length field length is 4 bytes.
+0x3 Invalid value; MUST NOT be used.
+Cmd (4 bits): This field MUST be set to 0x02 (Data First).
+ChannelId (variable): A variable-length 8-bit, 16-bit, or 32-bit unsigned integer. Set to the value of
+the ChannelId associated with the DVC on which the PDU is being sent.
+Length (variable): A variable length 8-bit, 16-bit, or 32-bit unsigned integer. Set to total length of
+the message to be sent.
+Data (variable): An array of bytes. The first block of data of a fragmented message. Message data is
+sent as 8-bit unsigned integers. The DVC header size is defined as the sum of the sizes of the
+Cmd, Len, cbId, ChannelId and Length fields. The length of the data in the Data field is
+determined as follows:
+ If the sum of the DVC header size and the value specified by the Length field is less than
+1,600 bytes, then the actual data length equals the value specified by the Length field.
+ If the sum of the DVC header size and the value specified by the Length field is equal to or
+larger than 1,600 bytes, then the actual data length equals 1,600 bytes minus the DVC header
+size.
+2.2.3.2 DVC Data PDU (DYNVC_DATA)
+The DYNVC_DATA PDU is used to send both single messages and blocks of fragmented messages
+when compression is not being used for the data block.
+A single DYNVC_DATA PDU is used to send a message when the total length of the message data is
+less than or equal to 1,590 bytes.
+Multiple DYNVC_DATA PDUs are used to send messages that have been fragmented and that are sent
+subsequent to a DYNVC_DATA_FIRST (section 2.2.3.1) PDU. DYNVC_DATA PDUs are sent until the
+entire fragmented message has been sent.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+cbId Sp Cmd ChannelId (variable)
+...
+Data (variable)
+...
+cbId (2 bits): Indicates the length of the ChannelId field.
+Value Meaning
+0x00 ChannelId field length is 1 byte.
+0x01 ChannelId field length is 2 bytes.
+0x02 ChannelId field length is 4 bytes.
+0x03 Invalid value.
+Sp (2 bits): Unused. SHOULD be initialized to 0x00.<8>
+Cmd (4 bits): MUST be set to 0x03 (Data).
+ChannelId (variable): A variable-length 8-bit, 16-bit, or 32-bit unsigned integer. Set to the value of
+the ChannelId associated with the DVC upon which the PDU is being sent.
+Data (variable): An array of bytes. Message data is sent as 8-bit unsigned integers.  The maximum
+size of the array is 1,600 minus the length of the DYNVC_DATA header in bytes. The actual size of
+this field is the length of the packet after reassembly, as described in [MS-RDPBCGR] section
+3.1.5.2.2.1, minus the space taken for Cmd, Sp, cbId, and ChannelId fields.
+2.2.3.3 DVC Data First Compressed PDU (DYNVC_DATA_FIRST_COMPRESSED)
+The DYNVC_DATA_FIRST_COMPRESSED PDU is used to send the first block of data of a fragmented
+message when the data block is compressed. It MUST be the first PDU sent when the message has
+been fragmented and the data block is compressed. The total uncompressed length, in bytes, of the
+message to be sent is indicated in the Length field, and the data field contains the first block of the
+fragmented, compressed data. This PDU MUST NOT be used unless both DVC managers support
+version 3 of the Remote Desktop Protocol: Dynamic Virtual Channel Extension, and a reliable transport
+is being used (UDP-R or TCP).
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+cbId Len Cmd ChannelId (variable)
+... Length (variable)
+... Data (variable)
+...
+cbId (2 bits): Indicates the length of the ChannelId field.
+Value Meaning
+0x0 ChannelId field length is 1 byte.
+0x1 ChannelId field length is 2 bytes.
+0x2 ChannelId field length is 4 bytes.
+0x3 Invalid value.
+Len (2 bits): Indicates the length of the Length field.
+Value Meaning
+0x0 Length field length is 1 byte.
+0x1 Length field length is 2 bytes.
+0x2 Length field length is 4 bytes.
+0x3 Invalid value; MUST NOT be used.
+Cmd (4 bits): This field MUST be set to 0x06 (Data First Compressed).
+ChannelId (variable): A variable-length 8-bit, 16-bit, or 32-bit unsigned integer. Set to the value of
+the ChannelId associated with the DVC on which the PDU is being sent.
+Length (variable): A variable length 8-bit, 16-bit, or 32-bit unsigned integer. Set to total length of
+the message to be sent.
+Data (variable): An RDP_SEGMENTED_DATA ([MS-RDPEGFX] section 2.2.5.1) structure containing a
+single RDP8_BULK_ENCODED_DATA ([MS-RDPEGFX] section 2.2.5.3) segment. The segment
+contains the first block of data in a fragmented message, where the data has been compressed
+with the RDP 8.0 Bulk Compression algorithm ([MS-RDPEGFX] section 3.1.9.1) with the following
+modifications:
+ Maximum number of uncompressed bytes in a single segment: 8,192 instead of 65,535.
+ Maximum match distance / minimum history size: 8,192 bytes instead of 2,500,000 bytes.
+ The compression type code is PACKET_COMPR_TYPE_RDP8_LITE (0x06) instead of
+PACKET_COMPR_TYPE_RDP8 (0x04).
+If the data block cannot be compressed, the length of the Data field will be exactly two bytes
+larger than the length of the uncompressed data block, in order to contain the
+RDP_SEGMENTED_DATA descriptor and RDP8_BULK_ENCODED_DATA header fields. Thus, the
+maximum length of the data block, before compression, is 1,598 bytes minus the space taken for
+the Cmd, Len, cbId, ChannelId, and Length fields.
+2.2.3.4 DVC Data Compressed PDU (DYNVC_DATA_COMPRESSED)
+The DYNVC_DATA_COMPRESSED PDU is used to send both single messages and blocks of fragmented
+messages when the data block is compressed.
+A single DYNVC_DATA_COMPRESSED PDU is used to send a message when the total length of the
+original message data, before compression, is less than or equal to 1,590 bytes.
+Multiple DYNVC_DATA_COMPRESSED PDUs are used to send messages that have been fragmented
+and are sent subsequent to a DYNVC_DATA_FIRST_COMPRESSED (section 2.2.3.3) PDU.
+DYNVC_DATA_COMPRESSED PDUs are sent until the entire fragmented message has been sent. This
+PDU MUST NOT be used unless both DVC managers support version 3 of the Remote Desktop
+Protocol: Dynamic Virtual Channel Extension, and a reliable transport is being used (UDP-R or TCP).
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+cbId Sp Cmd ChannelId (variable)
+...
+Data (variable)
+...
+cbId (2 bits): Indicates the length of the ChannelId field.
+Value Meaning
+0x00 ChannelId field length is 1 byte.
+0x01 ChannelId field length is 2 bytes.
+0x02 ChannelId field length is 4 bytes.
+0x03 Invalid value.
+Sp (2 bits): Unused. SHOULD be initialized to 0x00.<9>
+Cmd (4 bits): MUST be set to 0x07 (Data Compressed).
+ChannelId (variable): A variable-length 8-bit, 16-bit, or 32-bit unsigned integer. Set to the value of
+the ChannelId associated with the DVC upon which the PDU is being sent.
+Data (variable): An RDP_SEGMENTED_DATA ([MS-RDPEGFX] section 2.2.5.1) structure containing a
+single RDP8_BULK_ENCODED_DATA ([MS-RDPEGFX] section 2.2.5.3) segment. The segment
+contains the first and only block of data in an unfragmented message, or a block of data following
+the first block in a fragmented message, where the data has been compressed with the RDP 8.0
+Bulk Compression algorithm ([MS-RDPEGFX] section 3.1.9.1) with the following modifications:
+ Maximum number of uncompressed bytes in a single segment: 8,192 instead of 65,535.
+ Maximum match distance / minimum history size: 8,192 bytes instead of 2,500,000 bytes.
+ The compression type code is PACKET_COMPR_TYPE_RDP8_LITE (0x06) instead of
+PACKET_COMPR_TYPE_RDP8 (0x04).
+If the data block cannot be compressed, the length of the Data field will be exactly two bytes
+larger than the length of the uncompressed data block, in order to contain the
+RDP_SEGMENTED_DATA descriptor and RDP8_BULK_ENCODED_DATA header fields. Thus, the
+maximum length of the data block, before compression, is 1,598 bytes minus the space taken for
+Cmd, Sp, cbId, and ChannelId fields.
+2.2.4 Closing a DVC (DYNVC_CLOSE)
+A DYNVC_CLOSE (section 2.2.4) PDU is sent by either a DVC server manager or a DVC client
+manager to close a DVC. A DYNVC_CLOSE (section 2.2.4) PDU is used for both a close request and a
+close response.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+cbId Sp Cmd ChannelId (variable)
+...
+cbId (2 bits): Indicates the length of the ChannelId field.
+Value Meaning
+0x00 ChannelId field length is 1 byte.
+0x01 ChannelId field length is 2 bytes.
+0x02 ChannelId field length is 4 bytes.
+0x03 Invalid value.
+Sp (2 bits): Unused. SHOULD be initialized to 0x00.
+Cmd (4 bits): MUST be set to 0x04. (Close)
+ChannelId (variable): A variable length 8-bit, 16-bit, or 32-bit unsigned integer. Set to the value of
+the ChannelId associated with the DVC that is being closed.
+2.2.5 Soft-Sync
+Soft-Sync is an optional feature used to defer the use of the multitransport tunnels (reliable UDP and
+lossy UDP as described in [MS-RDPEMT] section 1.3) as a transport for dynamic virtual channels until
+after these tunnels have been successfully created. For an overview of Soft-Sync, see section 3.1.5.3.
+2.2.5.1 Soft-Sync Request PDU (DYNVC_SOFT_SYNC_REQUEST)
+A DYNVC_SOFT_SYNC_REQUEST PDU is sent by a DVC server manager over the DRDYNVC static
+virtual channel on the main RDP connection.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+cbId Sp Cmd Pad Length
+... Flags
+NumberOfTunnels SoftSyncChannelLists (variable)
+...
+cbId (2 bits): Unused. MUST be set to 0x00.
+Sp (2 bits): Unused. MUST be set to 0x00.
+Cmd (4 bits): MUST be set to 0x08. (Soft-Sync Request)
+Pad (1 byte): An 8-bit, unsigned integer. Unused. MUST be set to 0x00.
+Length (4 bytes): A 32-bit, unsigned integer indicating the total size, in bytes, of the Length,
+Flags, NumberOfTunnels, and SoftSyncChannelLists fields.
+Flags (2 bytes): A 16-bit, unsigned integer that specifies the contents of this PDU.
+Flags Meaning
+SOFT_SYNC_TCP_FLUSHED
+0x01
+Indicates that no more data will be sent over TCP for the specified
+DVCs. This flag MUST be set.
+SOFT_SYNC_CHANNEL_LIST_PRESENT
+0x02
+Indicates that one or more Soft-Sync Channel Lists (section 3.1.5.1.1)
+are present in this PDU.
+NumberOfTunnels (2 bytes): A 16-bit, unsigned integer that indicates the number of multitransport
+tunnels on which dynamic virtual channel data will be written by the server manager.
+SoftSyncChannelLists (variable): This field can contain one or more
+DYNVC_SOFT_SYNC_CHANNEL_LIST (section 3.1.5.1.1) structures as indicated by the
+NumberOfTunnels field and the SOFT_SYNC_CHANNEL_LIST_PRESENT flag.
+2.2.5.1.1 Soft-Sync Channel List (DYNVC_SOFT_SYNC_CHANNEL_LIST)
+One or more DYNVC_SOFT_SYNC_CHANNEL_LISTs are contained in a Soft-Sync Request PDU to
+indicate which dynamic virtual channels have data written by the server on the specified
+multitransport tunnel. The values specified in the TunnelType and ChannelId fields MUST NOT
+appear in more than one Soft-Sync Channel List.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+TunnelType
+NumberOfDVCs ListOfDVCIds (variable)
+...
+TunnelType (4 bytes): Indicates the target tunnel type for the transport switch.
+Value Meaning
+TUNNELTYPE_UDPFECR
+0x00000001
+RDP-UDP Forward Error Correction (FEC) multitransport tunnel ([MS-RDPEMT]
+section 1.3).
+TUNNELTYPE_UDPFECL
+0x00000003
+RDP-UDP FEC lossy multitransport tunnel ([MS-RDPEMT] section 1.3).
+NumberOfDVCs (2 bytes): A 16-bit, unsigned integer indicating the number of DVCs that will have
+data written by the server manager on this tunnel.
+ListOfDVCIds (variable): One or more 32-bit, unsigned integers, as indicated by the
+NumberOfDVCs field, containing the channel ID of each DVC that will have data written by the
+server manager on this tunnel.
+2.2.5.2 Soft-Sync Response PDU (DYNVC_SOFT_SYNC_RESPONSE)
+A DYNVC_SOFT_SYNC_RESPONSE PDU is sent by a DVC client manager over the DRDYNVC static
+virtual channel on the main RDP connection in response to a Soft-Sync Request PDU (section 2.2.5.1).
+This PDU MUST include all of the multitransport tunnels that will be used by the client manager for
+writing data to a DVC.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+cbId Sp Cmd Pad NumberOfTunnels
+... TunnelsToSwitch (variable)
+...
+cbId (2 bits): Unused. MUST be set to 0x00.
+Sp (2 bits): Unused. MUST be set to 0x00.
+Cmd (4 bits): MUST be set to 0x09. (Soft-Sync Response)
+Pad (1 byte): An 8-bit unsigned integer. Unused. MUST be set to 0x00.
+NumberOfTunnels (4 bytes): A 32-bit, unsigned integer indicating the number of multitransport
+tunnels on which DVC data will be written by the client manager.
+TunnelsToSwitch (variable): One or more 32-bit, unsigned integers, as indicated by the
+NumberOfTunnels field, containing the type of each tunnel on which DVC data will be written by
+the client manager.
+Value Meaning
+TUNNELTYPE_UDPFECR RDP-UDP Forward Error Correction (FEC) reliable multitransport tunnel ([MS-

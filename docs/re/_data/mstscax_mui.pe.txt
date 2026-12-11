@@ -1,0 +1,131 @@
+# PE 结构报告: mstscax.dll.mui
+
+文件大小: 64512 bytes (0xFC00)
+SHA-256: BBBB4CA43B178D31624601B009A8A4F07ED66E740DCC368859FCC322CA39A33E
+e_lfanew(PE 头偏移): 0xB8
+Machine: 0x14C (I386)
+NumberOfSections: 2
+TimeDateStamp: 0x00000000
+SizeOfOptionalHeader: 0xE0
+Characteristics: 0x2102
+Magic: 0x10B (PE32)
+LinkerVersion: 3854.15
+SizeOfCode=0x0(数据目录前) SizeOfInitializedData=0xFA00 SizeOfUninitializedData=0x0
+AddressOfEntryPoint(RVA)=0x0
+ImageBase=0x10000000  SectionAlignment=0x1000  FileAlignment=0x200
+Subsystem: 2 (WINDOWS_GUI)
+DllCharacteristics: 0x0540 [FORCE_INTEGRITY, NO_ISOLATION, NO_BIND]
+
+## 数据目录
+
+| idx | 名称 | RVA | Size | 文件偏移 |
+|---|---|---|---|---|
+| 2 | Resource | 0x2000 | 0xF7F8 | 0x400 |
+| 6 | Debug | 0x1000 | 0x38 | 0x200 |
+
+## 节表
+
+| # | Name | VirtAddr(RVA) | VirtSize | RawPtr | RawSize | 特征 |
+|---|---|---|---|---|---|---|
+| 0 | .rdata | 0x1000 | 0xB0 | 0x200 | 0x200 | 0x40000040 CNT_INITIALIZED_DATA |
+| 1 | .rsrc | 0x2000 | 0x10000 | 0x400 | 0xF800 | 0x40000040 CNT_INITIALIZED_DATA |
+
+## 导入表 (0 个 DLL, 共 0 个导入项)
+
+## 导出表
+
+（无导出目录）
+
+## 资源目录
+
+根 RVA=0x2000  Size=0xF7F8  条目数=85
+
+按类型统计: STRING=69, DIALOG=12, MUI=1, MENU=1, MESSAGETABLE=1, VERSION=1
+
+| Type | Name/ID | Lang | Size | FileOffset |
+|---|---|---|---|---|
+| MUI | ID_1 | 2052 | 200 | 0x1498 |
+| MENU | ID_13859 | 2052 | 84 | 0x1560 |
+| DIALOG | ID_13226 | 2052 | 340 | 0x15B4 |
+| DIALOG | ID_13234 | 2052 | 288 | 0x1708 |
+| DIALOG | ID_13420 | 2052 | 292 | 0x1828 |
+| DIALOG | ID_13425 | 2052 | 220 | 0x194C |
+| DIALOG | ID_13426 | 2052 | 244 | 0x1A28 |
+| DIALOG | ID_13427 | 2052 | 364 | 0x1B1C |
+| DIALOG | ID_13428 | 2052 | 308 | 0x1C88 |
+| DIALOG | ID_14000 | 2052 | 300 | 0x1DBC |
+| DIALOG | ID_14014 | 2052 | 1232 | 0x1EE8 |
+| DIALOG | ID_15016 | 2052 | 528 | 0x23B8 |
+| DIALOG | ID_16000 | 2052 | 1896 | 0x25C8 |
+| DIALOG | ID_18001 | 2052 | 188 | 0x2D30 |
+| STRING | ID_19 | 2052 | 72 | 0x2DEC |
+| STRING | ID_20 | 2052 | 538 | 0x2E34 |
+| STRING | ID_21 | 2052 | 320 | 0x3050 |
+| STRING | ID_847 | 2052 | 64 | 0x3190 |
+| STRING | ID_848 | 2052 | 1098 | 0x31D0 |
+| STRING | ID_849 | 2052 | 508 | 0x361C |
+| STRING | ID_850 | 2052 | 314 | 0x3818 |
+| STRING | ID_851 | 2052 | 1592 | 0x3954 |
+| STRING | ID_852 | 2052 | 1360 | 0x3F8C |
+| STRING | ID_853 | 2052 | 1388 | 0x44DC |
+| STRING | ID_854 | 2052 | 1582 | 0x4A48 |
+| STRING | ID_855 | 2052 | 1400 | 0x5078 |
+| STRING | ID_856 | 2052 | 446 | 0x55F0 |
+| STRING | ID_857 | 2052 | 776 | 0x57B0 |
+| STRING | ID_858 | 2052 | 1454 | 0x5AB8 |
+| STRING | ID_859 | 2052 | 1910 | 0x6068 |
+| STRING | ID_860 | 2052 | 730 | 0x67E0 |
+| STRING | ID_861 | 2052 | 96 | 0x6ABC |
+| STRING | ID_862 | 2052 | 224 | 0x6B1C |
+| STRING | ID_863 | 2052 | 1082 | 0x6BFC |
+| STRING | ID_864 | 2052 | 2050 | 0x7038 |
+| STRING | ID_865 | 2052 | 1204 | 0x783C |
+| STRING | ID_866 | 2052 | 286 | 0x7CF0 |
+| STRING | ID_869 | 2052 | 68 | 0x7E10 |
+| STRING | ID_876 | 2052 | 1414 | 0x7E54 |
+| STRING | ID_938 | 2052 | 618 | 0x83DC |
+| STRING | ID_939 | 2052 | 770 | 0x8648 |
+| STRING | ID_940 | 2052 | 966 | 0x894C |
+| STRING | ID_941 | 2052 | 1112 | 0x8D14 |
+| STRING | ID_942 | 2052 | 268 | 0x916C |
+| STRING | ID_1001 | 2052 | 558 | 0x9278 |
+| STRING | ID_1004 | 2052 | 76 | 0x94A8 |
+| STRING | ID_1007 | 2052 | 52 | 0x94F4 |
+| STRING | ID_1013 | 2052 | 684 | 0x9528 |
+| STRING | ID_1057 | 2052 | 120 | 0x97D4 |
+| STRING | ID_1063 | 2052 | 132 | 0x984C |
+| STRING | ID_1066 | 2052 | 160 | 0x98D0 |
+| STRING | ID_1069 | 2052 | 238 | 0x9970 |
+| STRING | ID_1070 | 2052 | 806 | 0x9A60 |
+| STRING | ID_1126 | 2052 | 136 | 0x9D88 |
+| STRING | ID_1127 | 2052 | 308 | 0x9E10 |
+| STRING | ID_1188 | 2052 | 132 | 0x9F44 |
+| STRING | ID_1194 | 2052 | 112 | 0x9FC8 |
+| STRING | ID_1195 | 2052 | 234 | 0xA038 |
+| STRING | ID_1196 | 2052 | 480 | 0xA124 |
+| STRING | ID_1197 | 2052 | 696 | 0xA304 |
+| STRING | ID_1198 | 2052 | 296 | 0xA5BC |
+| STRING | ID_1251 | 2052 | 1578 | 0xA6E4 |
+| STRING | ID_1252 | 2052 | 1208 | 0xAD10 |
+| STRING | ID_1253 | 2052 | 530 | 0xB1C8 |
+| STRING | ID_1254 | 2052 | 1322 | 0xB3DC |
+| STRING | ID_1255 | 2052 | 1636 | 0xB908 |
+| STRING | ID_1257 | 2052 | 146 | 0xBF6C |
+| STRING | ID_1258 | 2052 | 274 | 0xC000 |
+| STRING | ID_1259 | 2052 | 330 | 0xC114 |
+| STRING | ID_1260 | 2052 | 340 | 0xC260 |
+| STRING | ID_1263 | 2052 | 638 | 0xC3B4 |
+| STRING | ID_1264 | 2052 | 1594 | 0xC634 |
+| STRING | ID_1265 | 2052 | 172 | 0xCC70 |
+| STRING | ID_1314 | 2052 | 358 | 0xCD1C |
+| STRING | ID_1315 | 2052 | 636 | 0xCE84 |
+| STRING | ID_1564 | 2052 | 146 | 0xD100 |
+| STRING | ID_1566 | 2052 | 728 | 0xD194 |
+| STRING | ID_1567 | 2052 | 210 | 0xD46C |
+| STRING | ID_1682 | 2052 | 96 | 0xD540 |
+| STRING | ID_1688 | 2052 | 108 | 0xD5A0 |
+| STRING | ID_1691 | 2052 | 130 | 0xD60C |
+| STRING | ID_1694 | 2052 | 228 | 0xD690 |
+| STRING | ID_1695 | 2052 | 750 | 0xD774 |
+| MESSAGETABLE | ID_1 | 2052 | 7648 | 0xDA64 |
+| VERSION | ID_1 | 2052 | 948 | 0xF844 |

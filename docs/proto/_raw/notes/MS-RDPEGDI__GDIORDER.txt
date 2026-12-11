@@ -1,0 +1,327 @@
+2.2.2.2 Fast-Path Orders Update (TS_FP_UPDATE_ORDERS)
+The TS_FP_UPDATE_ORDERS structure contains primary, secondary, and alternate secondary drawing
+orders aligned on byte boundaries. This structure conforms to the layout of a Fast-Path Update (see
+[MS-RDPBCGR] section 2.2.9.1.2.1) and is encapsulated within a Fast-Path Update PDU (see [MS-
+RDPBCGR] section 2.2.9.1.2.1.1).
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+updateHeader compressionFlags
+(optional)
+size
+numberOrders orderData (variable)
+...
+updateHeader (1 byte): An 8-bit, unsigned integer. The format of this field is the same as the
+updateHeader byte field described in the Fast-Path Update structure (see [MS-RDPBCGR] section
+2.2.9.1.2.1). The updateCode bitfield (4 bits in size) MUST be set to
+FASTPATH_UPDATETYPE_ORDERS (0x0).
+compressionFlags (1 byte): An 8-bit, unsigned integer. The format of this optional field (as well as
+the possible values) is the same as the compressionFlags field described in the Fast-Path Update
+structure specified in [MS-RDPBCGR] section 2.2.9.1.2.1.
+size (2 bytes): A 16-bit, unsigned integer. The format of this field (as well as the possible values) is
+the same as the size field described in the Fast-Path Update structure specified in [MS-RDPBCGR]
+section 2.2.9.1.2.1.
+numberOrders (2 bytes): A 16-bit, unsigned integer. The number of Drawing Order (section
+2.2.2.1.1) structures contained in the orderData field.
+orderData (variable): A variable-sized array of Drawing Order (section 2.2.2.1.1) structures packed
+on byte boundaries. Each structure contains a primary, secondary, or alternate secondary drawing
+order. The controlFlags field of the Drawing Order identifies the type of drawing order.
+2.2.2.2.1 Drawing Order (DRAWING_ORDER)
+The DRAWING_ORDER structure is used to describe and encapsulate a single primary, secondary, or
+alternate secondary drawing order sent from server to client. All drawing orders conform to this basic
+structure (see sections 2.2.2.2.1.1.2, 2.2.2.2.1.2.1.1, and 2.2.2.2.1.3.1.1).
+0
+1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+controlFlags orderSpecificData (variable)
+...
+controlFlags (1 byte): An 8-bit, unsigned integer. A control byte that identifies the class of the
+drawing order.
+If the TS_STANDARD (0x01) flag is set, the order is a primary drawing order. If both the
+TS_STANDARD (0x01) and TS_SECONDARY (0x02) flags are set, the order is a secondary drawing
+order. Finally, if only the TS_SECONDARY (0x02) flag is set, the order is an alternate secondary
+drawing order.
+More flags MAY be present, depending on the drawing order class. The flags listed are common to
+all three classes of drawing orders.
+Name Value
+TS_STANDARD 0x01
+TS_SECONDARY 0x02
+orderSpecificData (variable): Variable-length data specific to the drawing order class and the
+drawing order itself.
+2.2.2.2.1.1 Primary Drawing Orders
+2.2.2.2.1.1.1 Common Data Types
+2.2.2.2.1.1.1.1 Coord Field (COORD_FIELD)
+The COORD_FIELD structure is used to describe a value in the range -32768 to 32767.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+signedValue (variable)
+signedValue (variable): A signed, 1-byte or 2-byte value that describes a coordinate in the range -
+32768 to 32767.
+When the controlFlags field (see section 2.2.2.2.1.1.2) of the primary drawing order that
+contains the COORD_FIELD structure has the TS_DELTA_COORDINATES flag (0x10) set, the
+signedValue field MUST contain a signed 1-byte value. If the TS_DELTA_COORDINATES flag is
+not set, the signedValue field MUST contain a 2-byte signed value.
+The 1-byte format contains a signed delta from the previous value of the Coord field. To obtain the
+new value of the field, the decoder MUST increment the previous value of the field by the signed
+delta to produce the current value. The 2-byte format is simply the full value of the field that
+MUST replace the previous value.
+2.2.2.2.1.1.1.2 One-Byte Header Variable Field (VARIABLE1_FIELD)
+TheVARIABLE1_FIELD structure is used to encode a variable-length byte-stream that will hold a
+maximum of 255 bytes. This structure is always situated at the end of an order.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+cbData rgbData (variable)
+...
+cbData (1 byte): An 8-bit, unsigned integer. The number of bytes present in the rgbData field.
+rgbData (variable): Variable-length, binary data. The size of this data, in bytes, is given by the
+cbData field.
+2.2.2.2.1.1.1.3 Two-Byte Header Variable Field (VARIABLE2_FIELD)
+The VARIABLE2_FIELD structure is used to encode a variable-length byte-stream that holds a
+maximum of 32,767 bytes. This structure is always situated at the end of an order.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+cbData rgbData (variable)
+...
+cbData (2 bytes): A 16-bit, unsigned integer. The number of bytes present in the rgbData field.
+rgbData (variable): Variable-length, binary data. The size of this data, in bytes, is given by the
+cbData field.
+2.2.2.2.1.1.1.4 Delta-Encoded Points (DELTA_PTS_FIELD)
+The DELTA_PTS_FIELD structure is used to encode a series of points. Each point is expressed as an X
+and Y delta from the previous point in the series (the first X and Y deltas are relative to a base point
+that MUST be included in the order that contains the DELTA_PTS_FIELD structure). The number of
+points is order-dependent and is not specified by any field within the DELTA_PTS_FIELD structure.
+Instead, a separate field within the order that contains the DELTA_PTS_FIELD structure MUST be used
+to specify the number of points (this field SHOULD<1> be placed immediately before the
+DELTA_PTS_FIELD structure in the order encoding).
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+zeroBits (variable)
+...
+deltaEncodedPoints (variable)
+...
+zeroBits (variable): A variable-length byte field. The zeroBits field is used to indicate the absence
+of an X or Y delta value for a specific point in the series. The size in bytes of the zeroBits field is
+given by ceil(NumPoints / 4) where NumPoints is the number of points being encoded. Each point
+in the series requires two zero-bits (four points per byte) to indicate whether an X or Y delta value
+is zero (and not present), starting with the most significant bits, so that for the first point the X-
+zero flag is set at (zeroBits[0] & 0x80), and the Y-zero flag is set at (zeroBits[0] & 0x40).
+deltaEncodedPoints (variable): A variable-length byte field. The deltaEncodedPoints field
+contains a series of (X, Y) pairs, each pair specifying the delta from the previous pair in the series
+(the first pair in the series contains a delta from a pre-established coordinate).
+The presence of the X and Y delta values for a given pair in the series is dictated by the individual
+bits of the zeroBits field. If the zero bit is set for a given X or Y component, its value is
+unchanged from the previous X or Y component in the series (a delta of zero), and no data is
+provided. If the zero bit is not set for a given X or Y component, the delta value it represents is
+encoded in a packed signed format:
+ If the high bit (0x80) is not set in the first encoding byte, the field is 1 byte long and is
+encoded as a signed delta in the lower 7 bits of the byte.
+ If the high bit of the first encoding byte is set, the lower 7 bits of the first byte and the 8 bits
+of the next byte are concatenated (the first byte containing the high-order bits) to create a
+15-bit signed delta value.
+2.2.2.2.1.1.1.5 Delta-Encoded Rectangles (DELTA_RECTS_FIELD)
+The DELTA_RECTS_FIELD structure is used to encode a series of rectangles. Each rectangle is encoded
+as a (left, top, width, height) quadruple with the left and top components of each quadruple containing
+the delta from the left and top components of the previous rectangle; the first rectangle in the series
+is implicitly assumed to be (0, 0, 0, 0). The number of rectangles is order-dependent and not specified
+by any field within the DELTA_RECTS_FIELD structure. Instead, a separate field within the order that
+contains the DELTA_RECTS_FIELD structure MUST be used to specify the number of rectangles (this
+field SHOULD be placed immediately before the DELTA_RECTS_FIELD structure in the order encoding).
+The maximum number of rectangles that can be encoded by this structure is 45.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+zeroBits (variable)
+...
+deltaEncodedRectangles (variable)
+...
+zeroBits (variable): A variable-length byte field. The zeroBits field is used to indicate the absence
+of a left, top, width, or height component. The size, in bytes, of the zeroBits field is given by
+ceil(NumRects / 2) where NumRects is the number of rectangles being encoded. Each rectangle in
+the series requires four zero-bits (two rectangles per byte) to indicate whether a left, top, width,
+or height component is zero (and not present), starting with the most significant bits, so that for
+the first rectangle the left-zero flag is set at (zeroBits[0] & 0x80), the top-zero flag is set at
+(zeroBits[0] & 0x40), the width-zero flag is set at (zeroBits[0] & 0x20), and the height-zero flag
+is set at (zeroBits[0] & 0x10).
+deltaEncodedRectangles (variable): A variable-length byte field. The deltaEncodedRectangles
+field contains a series of (left, top, width, height) quadruples with the left and top components in
+each quadruple specifying the delta from the left and top components of the previous rectangle in
+the series; the first rectangle in the series is implicitly assumed to be (0, 0, 0, 0).
+Assume there are two rectangles specified in (left, top, right, bottom) quadruples:
+1: (L1, T1, R1, B1)
+2: (L2, T2, R2, B2)
+Assuming Rectangle 1 is the first in the series, and by using the (left, top, width, height)
+quadruple encoding scheme, these two rectangles would be specified as:
+1: (L1, T1, R1 - L1, B1 - T1)
+2: (L2 - L1, T2 - T1, R2 - L2, B2 - T2)
+The presence of the left, top, width, or height component for a given quadruple is dictated by the
+individual bits of the zeroBits field. If the zero bit is set for a given left, top, width, or height
+component, its value is unchanged from the previous corresponding left, top, width, or height
+value in the series (a delta of zero), and no data is provided. If the zero bit is not set for a left,
+right, width, or height component, its value is encoded in a packed signed format:
+ If the high bit (0x80) is not set in the first encoding byte, the field is 1 byte long and is
+encoded as a signed delta in the lower 7 bits of the byte.
+ If the high bit of the first encoding byte is set, the lower 7 bits of the first byte and the 8 bits
+of the next byte are concatenated (the first byte containing the high order bits) to create a 15-
+bit signed delta value.
+2.2.2.2.1.1.1.6 Binary Raster Operation (ROP2_OPERATION)
+The ROP2_OPERATION structure is used to define how the bits in a destination bitmap and a selected
+brush or pen are combined by using Boolean operators.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+rop2Operation
+rop2Operation (1 byte): An 8-bit, unsigned integer. A raster-operation code that describes a
+Boolean operation, in Reverse Polish Notation, to perform on the bits in a destination bitmap
+(D) and selected brush or pen (P). This operation is a combination of the AND (a), OR (o), NOT
+(n), and XOR (x) Boolean operators.
+Value Meaning
+R2_BLACK
+0x01
+0
+R2_NOTMERGEPEN
+0x02
+DPon
+R2_MASKNOTPEN
+0x03
+DPna
+R2_NOTCOPYPEN Pn
+Value Meaning
+0x04
+R2_MASKPENNOT
+0x05
+PDna
+R2_NOT
+0x06
+Dn
+R2_XORPEN
+0x07
+DPx
+R2_NOTMASKPEN
+0x08
+DPan
+R2_MASKPEN
+0x09
+DPa
+R2_NOTXORPEN
+0x0A
+DPxn
+R2_NOP
+0x0B
+D
+R2_MERGENOTPEN
+0x0C
+DPno
+R2_COPYPEN
+0x0D
+P
+R2_MERGEPENNOT
+0x0E
+PDno
+R2_MERGEPEN
+0x0F
+PDo
+R2_WHITE
+0x10
+1
+For example, by using the previous table, it can be determined that the R2_MERGEPEN (0x0F)
+operation replaces the values of the pixels in the destination bitmap with a combination of pixel
+values of the destination and pen.
+For more information about binary raster operations, see the material on binary raster operations
+in [YUAN] section 8.1.
+2.2.2.2.1.1.1.7 Ternary Raster Operation Index (ROP3_OPERATION_INDEX)
+The ROP3_OPERATION_INDEX structure is used to define how the bits in a source bitmap, destination
+bitmap, and a selected brush or pen are combined by using Boolean operators.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+rop3Index
+rop3Index (1 byte): An 8-bit, unsigned integer. This field contains an index of a raster operation
+code that describes a Boolean operation, in Reverse Polish Notation, to perform on the bits in a
+source bitmap (S), destination bitmap (D), and selected brush or pen (P). This operation is a
+combination of the AND (a), OR (o), NOT (n), and XOR (x) Boolean operators.
+Value
+Raster-operation Code (ROP) / Boolean Function in Reverse Polish Notation
+(RPN)
+0x00 ROP: 0x00000042 (BLACKNESS)
+RPN: 0
+0x01 ROP: 0x00010289
+RPN: DPSoon
+0x02 ROP: 0x00020C89
+RPN: DPSona
+0x03 ROP: 0x000300AA
+RPN: PSon
+0x04 ROP: 0x00040C88
+RPN: SDPona
+0x05 ROP: 0x000500A9
+RPN: DPon
+0x06 ROP: 0x00060865
+RPN: PDSxnon
+0x07 ROP: 0x000702C5
+RPN: PDSaon
+0x08 ROP: 0x00080F08
+RPN: SDPnaa
+0x09 ROP: 0x00090245
+RPN: PDSxon
+0x0A ROP: 0x000A0329
+RPN: DPna
+0x0B ROP: 0x000B0B2A
+RPN: PSDnaon
+0x0C ROP: 0x000C0324
+RPN: SPna
+0x0D ROP: 0x000D0B25
+RPN: PDSnaon
+0x0E ROP: 0x000E08A5
+RPN: PDSonon
+0x0F ROP: 0x000F0001
+RPN: Pn
+0x10 ROP: 0x00100C85
+RPN: PDSona
+Value
+Raster-operation Code (ROP) / Boolean Function in Reverse Polish Notation
+(RPN)
+0x11 ROP: 0x001100A6 (NOTSRCERASE)
+RPN: DSon
+0x12 ROP: 0x00120868
+RPN: SDPxnon
+0x13 ROP: 0x001302C8

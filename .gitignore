@@ -1,0 +1,38 @@
+# Rust
+/target
+**/*.rs.bk
+*.pdb
+
+# 官方样本：体积大且受版权保护，不入库。用 samples/README.md 里的 SHA256 校验。
+/samples/*.exe
+/samples/*.dll
+/samples/*.mui
+/samples/*.sys
+
+# 逆向中间产物
+/docs/re/dumps/
+*.idb
+*.i64
+*.til
+
+# 构建产物
+/dist/
+/artifacts/
+*.apk
+*.aab
+*.msi
+*.dmg
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 本地试验
+/_probe/
+/_scratch/
+.env
+.env.*

@@ -1,0 +1,289 @@
+The following sections define the syntax for the various PDUs in each protocol sequence. The listing is
+not exclusive; some PDUs can appear in other sequences.
+2.2.1 SNDIN_PDU Header
+The SNDIN_PDU header MUST be included in all audio capture PDUs. It identifies the type of the PDU.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+MessageId
+MessageId (1 byte): An 8-bit unsigned integer that specifies the type of audio PDU.
+Value Meaning
+MSG_SNDIN_VERSION
+0x01
+Version PDU
+MSG_SNDIN_FORMATS
+0x02
+Sound Formats PDU
+MSG_SNDIN_OPEN
+0x03
+Open PDU
+MSG_SNDIN_OPEN_REPLY
+0x04
+Open Reply PDU
+MSG_SNDIN_DATA_INCOMING
+0x05
+Incoming Data PDU
+MSG_SNDIN_DATA
+0x06
+Data PDU
+MSG_SNDIN_FORMATCHANGE
+0x07
+Format Change PDU
+2.2.2 Initialization Messages
+The following sections contain the Remote Desktop Protocol: Audio Input Redirection Virtual Channel
+Extension message syntax for exchanging versions and capabilities, establishing a list of audio formats
+supported by both the client and the server, and starting audio data recording. For more information,
+see section 3.1.3.
+2.2.2.1 Version PDU (MSG_SNDIN_VERSION)
+The Version PDU is sent by the server and the client to negotiate which version of the protocol MUST
+be used.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+Header Version
+...
+Header (1 byte): A SNDIN_PDU header (section 2.2.1). The MessageId field of the SNDIN_PDU
+header MUST be set to MSG_SNDIN_VERSION (0x01).
+Version (4 bytes): A 32-bit unsigned integer. This field specifies the protocol version used by the
+client or server that sent this PDU.
+Value Meaning
+0x00000001 Version 1
+0x00000002 Version 2
+The advertised version affects the usage of the Format Change PDU (section 3.3.5.3.1).
+2.2.2.2 Sound Formats PDU (MSG_SNDIN_FORMATS)
+The Sound Formats PDU is sent by the server and the client to negotiate a common list of supported
+audio formats.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+Header NumFormats
+... cbSizeFormatsPacket
+... SoundFormats (16 bytes)
+...
+...
+... ExtraData (variable) (16 bytes)
+...
+...
+...
+Header (1 byte): An SNDIN_PDU header (section 2.2.1). The MessageId field of the SNDIN_PDU
+header MUST be set to MSG_SNDIN_FORMATS (0x02).
+NumFormats (4 bytes): A 32-bit unsigned integer. This field specifies the number of formats in the
+SoundFormats array.
+cbSizeFormatsPacket (4 bytes): A 32-bit unsigned integer. This field is reserved in the Sound
+Formats PDU that is sent from server to client. The value is arbitrary in the PDU sent from server
+to client, and MUST be ignored upon receipt on the client side. In the PDU sent from client to
+server, this field MUST be set to the size, in bytes, of the entire PDU minus the size, in bytes, of
+the ExtraData field.
+SoundFormats (16 bytes): A variable-sized array of audio formats supported by the client or
+server. The number of formats is NumFormats. Each element in the array conforms to the
+AUDIO_FORMAT, as specified in [MS-RDPEA] section 2.2.2.1.1. Any of the audio codecs defined in
+[RFC2361] are allowed by this protocol. Implementations MUST, at a minimum, support
+WAVE_FORMAT_PCM (0x0001). For more information about this codec, see [MS-RDPEA] section
+2.2.2.1.1.<1>
+ExtraData (variable): An optional field that contains additional data. This data MAY be appended to
+the end of a Sound Formats PDU. The data is arbitrary and MUST be ignored by the recipient. The
+recipient finds out where ExtraData starts by parsing the PDU. This will tell the total size of all the
+data fields in this PDU except ExtraData. The size of ExtraData can be calculated by subtracting
+the size of the useful data from the size of the PDU. The MSG_SNDIN_FORMATS structure is
+encapsulated in the Dynamic VC Data First PDU ([MS-RDPEDYC] section 2.2.3.1) and Dynamic VC
+Data PDU ([MS-RDPEDYC] section 2.2.3.2). The length of these PDUs is determined as described
+in [MS-RDPEDYC] sections 3.1.5.1 and 3.1.5.2.
+2.2.2.3 Open PDU (MSG_SNDIN_OPEN)
+The Open PDU is sent by the server and indicates that the server requests to start recording from the
+client device. The wFormatTag, nChannels, nSamplesPerSec, nAvgBytesPerSec, nBlockAlign,
+wBitsPerSample, cbSize, and ExtraFormatData fields specify the audio format that the client
+SHOULD use to record from the audio input device. The initialFormat field contains an index into the
+list of audio formats agreed to by the client and the server. The initialFormat field specifies the
+format in which audio data MUST be encoded.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+Header FramesPerPacket
+... initialFormat
+... wFormatTag nChannels
+... nSamplesPerSec
+... nAvgBytesPerSec
+... nBlockAlign wBitsPerSample
+... cbSize ExtraFormatData (variabl
+e) (16 bytes)
+...
+...
+...
+Header (1 byte): A SNDIN_PDU header (section 2.2.1). The MessageId field of the SNDIN_PDU
+header MUST be set to MSG_SNDIN_OPEN (0x03).
+FramesPerPacket (4 bytes): A 32-bit unsigned integer. This field specifies the number of audio
+frames that the client MUST send in each Data PDU. The product of nChannels, 2, and
+FramesPerPacket is the size of audio data that the client MUST put in a Data PDU. The audio data
+size is determined by the server application and is not determined by the Remote Desktop
+Protocol: Audio Input Redirection Virtual Channel Extension.
+initialFormat (4 bytes): A 32-bit unsigned integer. This field is an index into the list of audio
+formats agreed on by the client and server. This field specifies the initial audio format.
+wFormatTag (2 bytes): A 16-bit unsigned integer identifying the compression codec of the audio
+format. For more information on compression formats, see [RFC2361]. If this field is set to
+WAVE_FORMAT_EXTENSIBLE (0xFFFE), the cbSize field MUST be equal to 22.
+nChannels (2 bytes): A 16-bit unsigned integer. This field specifies the number of channels in the
+audio format identified by wFormatTag. It is part of the audio format and is not determined by
+the Remote Desktop Protocol: Audio Input Redirection Virtual Channel Extension.
+nSamplesPerSec (4 bytes): A 32-bit unsigned integer. This field specifies the sampling rate, in
+hertz, for recording audio.
+nAvgBytesPerSec (4 bytes): A 32-bit unsigned integer. This field specifies average data-transfer
+rate for the format, in bytes per second.
+nBlockAlign (2 bytes): A 16-bit unsigned integer. This field specifies the block alignment, in bytes.
+The block alignment is the minimum atomic unit of data for this audio format.
+wBitsPerSample (2 bytes): A 16-bit unsigned integer. This field specifies the size, in bits, for each
+audio sample.
+cbSize (2 bytes): A 16-bit unsigned integer specifying the size of the ExtraFormatData field.
+ExtraFormatData (variable): Extra data specific to the audio format. The size of
+ExtraFormatData, in bytes, is cbSize. If cbSize is 0, this field MUST NOT exist. If wFormatTag
+is set to WAVE_FORMAT_EXTENSIBLE (0xFFFE), this field MUST be a WAVEFORMAT_EXTENSIBLE
+structure.
+2.2.2.3.1 Extended Wave Format Structure (WAVEFORMAT_EXTENSIBLE)
+The Extended Wave Format Structure provides detailed audio format information. For more
+information, see [MSDN-WAVEFMTEXT].
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+wValidBitsPerSample/wSamplesPerBlock dwChannelMask
+... SubFormat (16 bytes)
+...
+...
+...
+wValidBitsPerSample/wSamplesPerBlock (2 bytes): Depending on the format used, the 16–bit
+field before dwChannelMask can be interpreted as either wValidBitsPerSample or
+wSamplesPerBlock. wValidBitsPerSample is a 16-bit unsigned integer specifying how many
+bits are valid for each sample. This value MUST be less than or equal to the value of the
+wBitsPerSample field of the containing Open PDU. wSamplesPerBlock is a 16-bit unsigned
+integer specifying the number of samples contained in one compressed block of audio data. This
+value is used with compressed formats that have a fixed number of samples within each block.
+This value can be set to 0 if a variable number of samples is contained in each block of
+compressed audio data.
+dwChannelMask (4 bytes): A 32-bit unsigned integer specifying from which audio channels to
+record. This field MUST be a bitwise OR of the following values.
+Speaker position   Flag bit
+SPEAKER_FRONT_LEFT 0x00000001
+SPEAKER_FRONT_RIGHT 0x00000002
+SPEAKER_FRONT_CENTER 0x00000004
+SPEAKER_LOW_FREQUENCY 0x00000008
+SPEAKER_BACK_LEFT 0x00000010
+SPEAKER_BACK_RIGHT 0x00000020
+SPEAKER_FRONT_LEFT_OF_CENTER 0x00000040
+SPEAKER_FRONT_RIGHT_OF_CENTER 0x00000080
+SPEAKER_BACK_CENTER 0x00000100
+SPEAKER_SIDE_LEFT 0x00000200
+SPEAKER_SIDE_RIGHT 0x00000400
+SPEAKER_TOP_CENTER 0x00000800
+SPEAKER_TOP_FRONT_LEFT 0x00001000
+SPEAKER_TOP_FRONT_CENTER 0x00002000
+SPEAKER_TOP_FRONT_RIGHT 0x00004000
+SPEAKER_TOP_BACK_LEFT 0x00008000
+SPEAKER_TOP_BACK_CENTER 0x00010000
+SPEAKER_TOP_BACK_RIGHT 0x00020000
+SubFormat (16 bytes): A GUID that specifies the audio format to use for recording data. This field
+MUST be set to KSDATAFORMAT_SUBTYPE_PCM ({00000001-0000-0010-8000-00aa00389b71}).
+2.2.2.4 Open Reply PDU (MSG_SNDIN_OPEN_REPLY)
+The Open Reply PDU is sent by the client to convey the result of an attempt to open the audio capture
+device.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+Header Result
+...
+Header (1 byte):  A SNDIN_PDU header (section 2.2.1). The MessageId field of the SNDIN_PDU
+header MUST be set to MSG_SNDIN_OPEN_REPLY (0x04).
+Result (4 bytes): An HRESULT containing the status of the attempt to open the client-side Wave
+Capture Device.
+2.2.3 Data Transfer Messages
+The following sections contain the Remote Desktop Protocol: Audio Input Redirection Virtual Channel
+Extension message syntax for transferring audio data from client to server. For more information, see
+section 3.2.5.2.
+2.2.3.1 Incoming Data PDU (MSG_SNDIN_DATA_INCOMING)
+The Incoming Data PDU is sent by the client to indicate that the next packet sent MUST either be a
+Data PDU or a Sound Formats PDU. This PDU is used for diagnostic purposes. The time used to
+transmit a Data PDU/Sound Formats PDU can be found out by comparing the time between receiving a
+Data PDU/Sound Formats PDU and receiving an Incoming Data PDU. The server MAY use this time and
+the data size of a Data PDU/Sound Formats PDU to calculate how fast the network is transmitting
+data. The result of this calculation MAY then be used to determine the audio format to use.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+Header
+Header (1 byte):  An SNDIN_PDU header (section 2.2.1). The MessageId field of the SNDIN_PDU
+header MUST be set to MSG_SNDIN_DATA_INCOMING (0x05).
+2.2.3.2 Data PDU (MSG_SNDIN_DATA)
+The Data PDU is sent by the client and contains a fragment of audio data.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+Header Data (variable) (16 bytes)
+...
+...
+...
+Header (1 byte): A SNDIN_PDU header (section 2.2.1). The MessageId field of the SNDIN_PDU
+header MUST be set to MSG_SNDIN_DATA (0x06).
+Data (variable): A variable-length field that contains audio data. The recipient can determine the
+length of the Data field by subtracting the length of the Header field from the length of the Data
+PDU. The MSG_SNDIN_DATA structure is encapsulated in the Dynamic VC Data First PDU ([MS-
+RDPEDYC] section 2.2.3.1) and Dynamic VC Data PDU ([MS-RDPEDYC] section 2.2.3.2). The
+length of these PDUs is determined as described in [MS-RDPEDYC] sections 3.1.5.1 and 3.1.5.2.
+2.2.4 Format Change Messages
+The following section specifies the Remote Desktop Protocol: Audio Input Redirection Virtual Channel
+Extension message syntax for changing audio data encoding format. For more information, see section
+3.2.5.1.7 and section 3.3.5.1.7.
+2.2.4.1 Format Change PDU (MSG_SNDIN_FORMATCHANGE)
+The Format Change PDU is sent by the server to request that the client change audio formats and by
+the client to confirm a format change.
+0 1 2 3 4 5 6 7 8 9
+1
+0 1 2 3 4 5 6 7 8 9
+2
+0 1 2 3 4 5 6 7 8 9
+3
+0 1
+Header NewFormat
+...
+Header (1 byte):  An SNDIN_PDU header (section 2.2.1). The MessageId field of the SNDIN_PDU
+header MUST be set to MSG_SNDIN_FORMATCHANGE (0x07).
+NewFormat (4 bytes): A 32-bit unsigned integer that represents an index into the list of audio
+formats exchanged between the client and server during the initialization phase, as specified in
+section 3.1.1. For more information about changing audio formats, see sections 3.2.5.3 and
+3.3.5.3.
+3 Protocol Details
+3.1 Common Details
+3.1.1 Abstract Data Model
+This section describes a conceptual model of possible data organization that an implementation
+maintains to participate in this protocol. The described organization is provided to facilitate the
+explanation of how the protocol behaves. This document does not mandate that implementations
+adhere to this model as long as their external behavior is consistent with that described in this
+document.

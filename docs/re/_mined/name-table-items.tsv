@@ -1,0 +1,3050 @@
+##	mstsc.exe	0x13F588	UnregServer
+##	mstsc.exe	0x13F620	SingleUse
+##	mstsc.exe	0x13F638	Embedding
+##	mstsc.exe	0x13F798	Mscoree.dll
+##	mstsc.exe	0x13F8B0	Module_Raw
+##	mstsc.exe	0x13F8C8	REGISTRY
+##	mstsc.exe	0x13F8E0	HKCR
+##	mstsc.exe	0x13F8F0	HKCU
+##	mstsc.exe	0x13F900	HKLM
+##	mstsc.exe	0x13F918	HKPD
+##	mstsc.exe	0x13F928	HKDD
+##	mstsc.exe	0x13F938	HKCC
+##	mstsc.exe	0x13F948	HKEY_CLASSES_ROOT
+##	mstsc.exe	0x13F970	HKEY_CURRENT_USER
+##	mstsc.exe	0x13F998	HKEY_LOCAL_MACHINE
+##	mstsc.exe	0x13F9C0	HKEY_USERS
+##	mstsc.exe	0x13F9D8	HKEY_PERFORMANCE_DATA
+##	mstsc.exe	0x13FA08	HKEY_DYN_DATA
+##	mstsc.exe	0x13FA28	HKEY_CURRENT_CONFIG
+##	mstsc.exe	0x13FA60	AppID
+##	mstsc.exe	0x13FA70	CLSID
+##	mstsc.exe	0x13FA80	Component Categories
+##	mstsc.exe	0x13FAB0	FileType
+##	mstsc.exe	0x13FAC8	Interface
+##	mstsc.exe	0x13FAE0	Hardware
+##	mstsc.exe	0x13FAF8	Mime
+##	mstsc.exe	0x13FB10	SECURITY
+##	mstsc.exe	0x13FB28	SYSTEM
+##	mstsc.exe	0x13FB38	Software
+##	mstsc.exe	0x13FB50	TypeLib
+##	mstsc.exe	0x13FB60	API-MS-Win-Core-LocalRegistry-L1-1-0.dll
+##	mstsc.exe	0x13FBF8	APPID
+##	mstsc.exe	0x140178	TscShellContainerClass
+##	mstsc.exe	0x1401D0	HandleContainerWndDisplayChange
+##	mstsc.exe	0x140210	EnterMoveSizeLoop
+##	mstsc.exe	0x140238	DynamicDeviceTestEnabled
+##	mstsc.exe	0x1402D8	RailMode
+##	mstsc.exe	0x140330	ServerSupportsEdgeActions
+##	mstsc.exe	0x140770	ZoomLevel
+##	mstsc.exe	0x1408A8	ManualClipboardSyncEnabled
+##	mstsc.exe	0x1409D0	TRUE
+##	mstsc.exe	0x1409E0	FALSE
+##	mstsc.exe	0x140AA8	ShowSessionDiagnostics
+##	mstsc.exe	0x140B10	ShowGatewayInformation
+##	mstsc.exe	0x140CF0	SelectedMonitors
+##	mstsc.exe	0x140D98	Fatal Error
+##	mstsc.exe	0x140DB0	ShowShutdownDialog
+##	mstsc.exe	0x140E40	LegacyRAILUI
+##	mstsc.exe	0x140E60	Default
+##	mstsc.exe	0x140EA0	NULL
+##	mstsc.exe	0x1414A8	TscShellAxHostClass
+##	mstsc.exe	0x1414D0	mstscax.dll
+##	mstsc.exe	0x141560	RemoteDesktopFolder
+##	mstsc.exe	0x1415D8	Addins
+##	mstsc.exe	0x1415F8	Name
+##	mstsc.exe	0x141980	Use Redirection Server Name
+##	mstsc.exe	0x1419B8	Server Port
+##	mstsc.exe	0x1419D0	Negotiate Security Layer
+##	mstsc.exe	0x141A08	EnableCredSspSupport
+##	mstsc.exe	0x141A38	DisableConnectionSharing
+##	mstsc.exe	0x141A70	AutoReconnection Enabled
+##	mstsc.exe	0x141AA8	GatewayHostname
+##	mstsc.exe	0x141AC8	GatewayUsageMethod
+##	mstsc.exe	0x141AF0	GatewayProfileUsageMethod
+##	mstsc.exe	0x141B28	GatewayCredentialsSource
+##	mstsc.exe	0x141B60	Support URL
+##	mstsc.exe	0x141B78	PromptCredentialOnce
+##	mstsc.exe	0x141BA8	Require pre-authentication
+##	mstsc.exe	0x141BE0	Pre-authentication server address
+##	mstsc.exe	0x141C28	Alternate Shell
+##	mstsc.exe	0x141C48	Shell Working Directory
+##	mstsc.exe	0x141C78	RemoteApplicationProgram
+##	mstsc.exe	0x141CB0	RemoteApplicationExpandWorkingdir
+##	mstsc.exe	0x141CF8	RemoteApplicationMode
+##	mstsc.exe	0x141D28	RemoteApplicationGuid
+##	mstsc.exe	0x141D58	RemoteApplicationName
+##	mstsc.exe	0x141D88	RemoteApplicationIcon
+##	mstsc.exe	0x141DB8	RemoteApplicationFile
+##	mstsc.exe	0x141DF0	RemoteApplicationFileExtensions
+##	mstsc.exe	0x141E30	RemoteApplicationCmdLine
+##	mstsc.exe	0x141E68	RemoteApplicationExpandCmdLine
+##	mstsc.exe	0x141EA8	Prompt For Credentials
+##	mstsc.exe	0x141ED8	Authentication Level
+##	mstsc.exe	0x141F08	AudioMode
+##	mstsc.exe	0x141F20	RedirectDrives
+##	mstsc.exe	0x141F40	RedirectPrinters
+##	mstsc.exe	0x141F68	RedirectCOMPorts
+##	mstsc.exe	0x141F90	RedirectSmartCards
+##	mstsc.exe	0x141FB8	RedirectPOSDevices
+##	mstsc.exe	0x141FE0	RedirectClipboard
+##	mstsc.exe	0x142008	DevicesToRedirect
+##	mstsc.exe	0x142030	DrivesToRedirect
+##	mstsc.exe	0x142058	LoadBalanceInfo
+##	mstsc.exe	0x142078	RDGIsKDCProxy
+##	mstsc.exe	0x142098	KDCProxyName
+##	mstsc.exe	0x1420B8	EventLogUploadAddress
+##	mstsc.exe	0x1420E8	MRU0
+##	mstsc.exe	0x1420F8	MRU1
+##	mstsc.exe	0x142108	MRU2
+##	mstsc.exe	0x142118	MRU3
+##	mstsc.exe	0x142128	MRU4
+##	mstsc.exe	0x142138	MRU5
+##	mstsc.exe	0x142148	MRU6
+##	mstsc.exe	0x142158	MRU7
+##	mstsc.exe	0x142168	MRU8
+##	mstsc.exe	0x142178	MRU9
+##	mstsc.exe	0x142188	PinConnectionBar
+##	mstsc.exe	0x1421B0	DisablePrinterRedirection
+##	mstsc.exe	0x1421E8	DisableClipboardRedirection
+##	mstsc.exe	0x142220	Public Mode
+##	mstsc.exe	0x142238	Screen Mode ID
+##	mstsc.exe	0x142258	Desktop Size ID
+##	mstsc.exe	0x142278	0,3,0,0,800,600
+##	mstsc.exe	0x142298	WinPosStr
+##	mstsc.exe	0x1422D8	DesktopWidth
+##	mstsc.exe	0x1422F8	DesktopHeight
+##	mstsc.exe	0x142318	Session Bpp
+##	mstsc.exe	0x142330	Smart Sizing
+##	mstsc.exe	0x142350	DeviceScaleFactor
+##	mstsc.exe	0x142378	DesktopScaleFactor
+##	mstsc.exe	0x1423A0	Disable Smart Sizing RemoteApp Details
+##	mstsc.exe	0x1423F0	Administrative Session
+##	mstsc.exe	0x142420	EndpointFedAuth
+##	mstsc.exe	0x142440	GatewayAccessToken
+##	mstsc.exe	0x142470	Prompt For Credentials On Client
+##	mstsc.exe	0x1424B8	Enable Mouse
+##	mstsc.exe	0x1424D8	High Resolution Mouse
+##	mstsc.exe	0x142508	DisableTouchRemoting
+##	mstsc.exe	0x142538	MultipenRemotingSupported
+##	mstsc.exe	0x1425A0	KeyboardHook
+##	mstsc.exe	0x1425C0	AudioCaptureMode
+##	mstsc.exe	0x1425E8	VideoPlaybackMode
+##	mstsc.exe	0x142610	AudioQualityMode
+##	mstsc.exe	0x142638	default
+##	mstsc.exe	0x142648	AudioPlaybackDevice
+##	mstsc.exe	0x142670	AudioCaptureDevice
+##	mstsc.exe	0x142698	connection type
+##	mstsc.exe	0x1426B8	NetworkAutodetect
+##	mstsc.exe	0x1426E0	BandwidthAutodetect
+##	mstsc.exe	0x142708	rdpinit.exe
+##	mstsc.exe	0x142720	Workspace Id
+##	mstsc.exe	0x142740	EnableWorkspaceReconnect
+##	mstsc.exe	0x142778	DisableRemoteAppCapsCheck
+##	mstsc.exe	0x1427B0	RemoteApplicationAppID
+##	mstsc.exe	0x1427E0	PrintingProgressMode
+##	mstsc.exe	0x142810	Compression
+##	mstsc.exe	0x142828	BitmapCacheSize
+##	mstsc.exe	0x142848	BitmapPersistCacheSize
+##	mstsc.exe	0x142878	BitmapPersistCache16Size
+##	mstsc.exe	0x1428B0	BitmapPersistCache24Size
+##	mstsc.exe	0x1428E8	BitmapPersistCache32Size
+##	mstsc.exe	0x142938	Keyboard Layout
+##	mstsc.exe	0x142958	ManualClipboardSync
+##	mstsc.exe	0x142980	SawVmConnect
+##	mstsc.exe	0x1429A0	CamerasToRedirect
+##	mstsc.exe	0x1429D0	Encode Redirected Video Capture
+##	mstsc.exe	0x142A10	Redirected Video Capture Encoding Quality
+##	mstsc.exe	0x142A68	UsbDevicesToRedirect
+##	mstsc.exe	0x142A98	DisplayConnectionBar
+##	mstsc.exe	0x142AC8	AutoReconnect Max Retries
+##	mstsc.exe	0x142B00	ClxCommandLine
+##	mstsc.exe	0x142B20	Cookie based authentication server address
+##	mstsc.exe	0x142B78	Login web page address
+##	mstsc.exe	0x142BA8	GatewayBrokeringType
+##	mstsc.exe	0x142BE0	GatewayCertificateLogonAuthority
+##	mstsc.exe	0x142C28	Span Monitors
+##	mstsc.exe	0x142C48	Use Multimon
+##	mstsc.exe	0x142C68	Show RemoteEdgeBar
+##	mstsc.exe	0x142C90	EnableSuperPan
+##	mstsc.exe	0x142CB0	DisableSeamlessLanguageBar
+##	mstsc.exe	0x142CE8	SuperPanAccelerationFactor
+##	mstsc.exe	0x142D40	ConnectToChildSession
+##	mstsc.exe	0x142D70	SetClientProtocolSpecMode
+##	mstsc.exe	0x142DA8	StaticCorrelationId
+##	mstsc.exe	0x142DD0	DiagnosticsInfo
+##	mstsc.exe	0x142DF0	diagnosticserviceurl
+##	mstsc.exe	0x142E20	Password 50
+##	mstsc.exe	0x142E38	Salt 50
+##	mstsc.exe	0x142E48	Password 51
+##	mstsc.exe	0x1430F8	AppContainerID
+##	mstsc.exe	0x143830	DebugEnableFrameBufferRedirection
+##	mstsc.exe	0x143878	EnableFrameBufferRedirection
+##	mstsc.exe	0x143980	EnableHardwareMode
+##	mstsc.exe	0x1439E8	UseURCP
+##	mstsc.exe	0x143A30	HiDefRemoteAppContainerGUID
+##	mstsc.exe	0x143BE8	DisableCredentialsDelegation
+##	mstsc.exe	0x144308	RedirectedAuthentication
+##	mstsc.exe	0x144380	RestrictedLogon
+##	mstsc.exe	0x144568	EnableRemoteEdgeBar
+##	mstsc.exe	0x1446B8	CorrelationId
+##	mstsc.exe	0x144740	RDmiDiagnosticsUrl
+##	mstsc.exe	0x144828	Disable wallpaper
+##	mstsc.exe	0x144850	Allow font smoothing
+##	mstsc.exe	0x144880	Allow desktop composition
+##	mstsc.exe	0x1448B8	Disable full window drag
+##	mstsc.exe	0x1448F0	Disable menu anims
+##	mstsc.exe	0x144918	Disable themes
+##	mstsc.exe	0x144938	Disable Cursor Setting
+##	mstsc.exe	0x144968	BitmapCachePersistEnable
+##	mstsc.exe	0x144B00	AllowUnsignedFiles
+##	mstsc.exe	0x144B28	AllowSignedFiles
+##	mstsc.exe	0x144BC8	BLOCK
+##	mstsc.exe	0x144BD8	ALLOW
+##	mstsc.exe	0x144BE8	PROMPT
+##	mstsc.exe	0x144CC0	UNSIGNED
+##	mstsc.exe	0x144CD8	UNKNOWN
+##	mstsc.exe	0x144CE8	TRUSTED
+##	mstsc.exe	0x144CF8	BLOCKED
+##	mstsc.exe	0x144D08	USER
+##	mstsc.exe	0x144D18	THIRD_PARTY
+##	mstsc.exe	0x144D30	TrustedCertThumbprints
+##	mstsc.exe	0x144E78	RestrictedRemoteAdministration
+##	mstsc.exe	0x144F10	RestrictedRemoteAdministrationType
+##	mstsc.exe	0x145168	DynamicDevices
+##	mstsc.exe	0x1455A8	DynamicDrives
+##	mstsc.exe	0x145700	Domain
+##	mstsc.exe	0x1469A0	WEBFILENAME
+##	mstsc.exe	0x1469B8	TRUSTEDZONE
+##	mstsc.exe	0x1469D0	SPAN
+##	mstsc.exe	0x1469E0	MULTIMON
+##	mstsc.exe	0x1469F8	CLXCMDLINE
+##	mstsc.exe	0x146A10	CLXDLL
+##	mstsc.exe	0x146A20	FULLSCREEN
+##	mstsc.exe	0x146A38	EDIT
+##	mstsc.exe	0x146A48	APPCONTAINER
+##	mstsc.exe	0x146A68	PUBLIC
+##	mstsc.exe	0x146A78	DPIUNAWARE
+##	mstsc.exe	0x146A90	ADMIN
+##	mstsc.exe	0x146AA0	REMOTEFILE
+##	mstsc.exe	0x146AB8	REMOTECMDLINE
+##	mstsc.exe	0x146AD8	CONSOLE
+##	mstsc.exe	0x146AE8	REGSERVER
+##	mstsc.exe	0x146B00	UNREGSERVER
+##	mstsc.exe	0x146B18	EMBEDDING
+##	mstsc.exe	0x146B30	SHADOW
+##	mstsc.exe	0x146B40	CONTROL
+##	mstsc.exe	0x146B50	NOCONSENTPROMPT
+##	mstsc.exe	0x146B70	RESTRICTEDADMIN
+##	mstsc.exe	0x146B90	REMOTEGUARD
+##	mstsc.exe	0x1472D0	VS_VERSION_INFO
+##	mstsc.exe	0x1472F0	StringFileInfo
+##	mstsc.exe	0x147310	FileVersion
+##	mstsc.exe	0x147330	JanFebMarAprMayJunJulAugSepOctNovDec
+##	mstsc.exe	0x1473C8	Update
+##	mstsc.exe	0x147E00	RDP::EventLog::Session
+##	mstsc.exe	0x147FE8	ActivityID
+##	mstsc.exe	0x148088	BindAddress
+##	mstsc.exe	0x1480C8	LanAdapter
+##	mstsc.exe	0x149020	RDP_GFX
+##	mstsc.exe	0x149030	RDP_TCP
+##	mstsc.exe	0x149040	RDP_UDP
+##	mstsc.exe	0x149050	RDP_UDPLOSSY
+##	mstsc.exe	0x149070	RDP_SEC
+##	mstsc.exe	0x149080	RDP_LIC
+##	mstsc.exe	0x149090	StateUninitialized
+##	mstsc.exe	0x1490B8	StatePreparingX224CC
+##	mstsc.exe	0x1490E8	StateExpectingMcsCI
+##	mstsc.exe	0x149110	StatePreparingMcsCR
+##	mstsc.exe	0x149138	StateExpectingMcsEDrq
+##	mstsc.exe	0x149168	StateExpectingMcsAUrq
+##	mstsc.exe	0x149198	StatePreparingMcsAUcf
+##	mstsc.exe	0x1491C8	StateExpectingMcsCJrq_SE_CI
+##	mstsc.exe	0x149200	StatePreparingCJcf
+##	mstsc.exe	0x149228	StateExpectingADrq
+##	mstsc.exe	0x149250	StatePreparingADrsp
+##	mstsc.exe	0x149278	StatePreparingLE
+##	mstsc.exe	0x1492A0	StatePreparingIMTrq
+##	mstsc.exe	0x1492C8	StatePreparingDA
+##	mstsc.exe	0x1492F0	StatePreparingML
+##	mstsc.exe	0x149318	StateExpectingCA
+##	mstsc.exe	0x149340	StatePreparingSync
+##	mstsc.exe	0x149368	StatePreparingCtrlCoop
+##	mstsc.exe	0x149398	StateExpectingCtrlRequest
+##	mstsc.exe	0x1493D0	StatePreparingCtrlGranted
+##	mstsc.exe	0x149408	StateExpectingPKL_FL
+##	mstsc.exe	0x149438	StateDisconnected
+##	mstsc.exe	0x149460	StateError
+##	mstsc.exe	0x149478	StateUnknown
+##	mstsc.exe	0x149498	Event_X224_RecvCR
+##	mstsc.exe	0x1494C0	Event_X224_SentCC
+##	mstsc.exe	0x1494E8	Event_MCS_RecvCI
+##	mstsc.exe	0x149510	Event_MCS_SentCR
+##	mstsc.exe	0x149538	Event_MCS_RecvEDrq
+##	mstsc.exe	0x149560	Event_MCS_RecvAUrq
+##	mstsc.exe	0x149588	Event_MCS_SentAUcf
+##	mstsc.exe	0x1495B0	Event_MCS_RecvCJrq
+##	mstsc.exe	0x1495D8	Event_MCS_SentCJcf
+##	mstsc.exe	0x149600	Event_RDP_RecvSE
+##	mstsc.exe	0x149628	Event_RDP_RecvCI
+##	mstsc.exe	0x149650	Event_RDP_RecvADrq
+##	mstsc.exe	0x149678	Event_RDP_SentADrsp
+##	mstsc.exe	0x1496A0	Event_RDP_SkipAutoDetect
+##	mstsc.exe	0x1496D8	Event_RDP_SentLE
+##	mstsc.exe	0x149700	Event_RDP_SentIMTrq
+##	mstsc.exe	0x149728	Event_RDP_SentDA
+##	mstsc.exe	0x149750	Event_RDP_RecvCA
+##	mstsc.exe	0x149778	Event_RDP_RecvSync
+##	mstsc.exe	0x1497A0	Event_RDP_RecvCtrlCoop
+##	mstsc.exe	0x1497D0	Event_RDP_RecvCtrlRequest
+##	mstsc.exe	0x149808	Event_RDP_RecvPKL
+##	mstsc.exe	0x149830	Event_RDP_RecvFL
+##	mstsc.exe	0x149858	Event_RDP_SentML
+##	mstsc.exe	0x149880	Event_RDP_SentSync
+##	mstsc.exe	0x1498A8	Event_RDP_SentCtrlCoop
+##	mstsc.exe	0x1498D8	Event_RDP_SentCtrlGranted
+##	mstsc.exe	0x149910	Event_RDP_SentFM
+##	mstsc.exe	0x149938	Event_ERROR_ProcessingX224CR
+##	mstsc.exe	0x149978	Event_ERROR_SendingX224CC
+##	mstsc.exe	0x1499B0	Event_ERROR_X224Disconnect
+##	mstsc.exe	0x1499E8	Event_ERROR_ProcessingMcsCI
+##	mstsc.exe	0x149A20	Event_ERROR_PreparingMcsCR
+##	mstsc.exe	0x149A58	Event_ERROR_SettingUpNM
+##	mstsc.exe	0x149A88	Event_ERROR_ProcessingRdpCI
+##	mstsc.exe	0x149AC0	Event_ERROR_ProcessingChannelConnection
+##	mstsc.exe	0x149B10	Event_ERROR_SessionKeyGenerationFailed
+##	mstsc.exe	0x149B60	Event_ERROR_StartLicensing
+##	mstsc.exe	0x149B98	Event_ERROR_EndLicensing
+##	mstsc.exe	0x149BD0	Event_ERROR_ProcessingCA
+##	mstsc.exe	0x149C08	Event_ERROR_ProcessingPKL
+##	mstsc.exe	0x149C40	Event_ERROR_ProcessingFL
+##	mstsc.exe	0x149C78	Event_ERROR_Autodetection
+##	mstsc.exe	0x149CB0	Event_Disconnect
+##	mstsc.exe	0x149CD8	Event_GracefulDisconnect
+##	mstsc.exe	0x149D10	Event_ConnectionResetOnRead
+##	mstsc.exe	0x149D48	Event_ConnectionResetOnWrite
+##	mstsc.exe	0x14A070	StreamDataOut%d.txt
+##	mstsc.exe	0x14A240	A pipe or pipe factory must be provided
+##	mstsc.exe	0x14A290	CNamedPipeStream::Initialize
+##	mstsc.exe	0x14A308	Cannot allocate memory
+##	mstsc.exe	0x14A338	Faild to init lock
+##	mstsc.exe	0x14A380	Failed to allocate a buffer
+##	mstsc.exe	0x14A3C0	CNamedPipeStream::IsStreamOpened
+##	mstsc.exe	0x14A408	Failed to put payload size
+##	mstsc.exe	0x14A440	Failed to put payload offset
+##	mstsc.exe	0x14A480	No valid pipe handle found and no pipe factory provided
+##	mstsc.exe	0x14A4F0	CNamedPipeStream::Open
+##	mstsc.exe	0x14A520	Failed to generate a new named pipe
+##	mstsc.exe	0x14A570	Failed to create a buffer instance
+##	mstsc.exe	0x14A5B8	CNamedPipeStream::AllocBuffer
+##	mstsc.exe	0x14A5F8	SendBuffer: Stream closed
+##	mstsc.exe	0x14A630	CNamedPipeStream::WriteBuffer
+##	mstsc.exe	0x14A670	OOM on NP_OVERLAPPED_CONTEXT
+##	mstsc.exe	0x14A710	Read failed on a closed stream
+##	mstsc.exe	0x14A750	CNamedPipeStream::ReadBuffer
+##	mstsc.exe	0x14A790	Failed to post another receive after reading data
+##	mstsc.exe	0x14A7F8	CompleteSend: Stream closed
+##	mstsc.exe	0x14A830	CNamedPipeStream::CompleteSend
+##	mstsc.exe	0x14A8B8	CNamedPipeStream::PostReceive
+##	mstsc.exe	0x14A900	Error while posting recv on Named Pipe
+##	mstsc.exe	0x14A950	CompleteRecv failed on a closed stream
+##	mstsc.exe	0x14A9A0	CNamedPipeStream::CompleteRecv
+##	mstsc.exe	0x14AA08	CRDPENCNamedPipeListener
+##	mstsc.exe	0x14BE90	RDV::RDP::GraphicsPipelineMicroStats::GfxDRInARects
+##	mstsc.exe	0x14BF30	RDV::RDP::GraphicsPipelineMicroStats::GfxDROutARects
+##	mstsc.exe	0x14BFD0	RDV::RDP::GraphicsPipelineMicroStats::GfxMDInARects
+##	mstsc.exe	0x14C040	RDV::RDP::GraphicsPipelineMicroStats::GfxMDOutARects
+##	mstsc.exe	0x14C0B0	RDV::RDP::GraphicsPipelineMicroStats::GfxMDOutMoves
+##	mstsc.exe	0x14C150	RDV::RDP::GraphicsPipelineMicroStats::GfxInterFrameCacheInARects
+##	mstsc.exe	0x14C490	RDV::RDP::GraphicsPipelineMicroStats::GfxCacheInsertRects
+##	mstsc.exe	0x14C540	RDV::RDP::GraphicsPipelineMicroStats::GfxCacheInsertImports
+##	mstsc.exe	0x14C5F0	RDV::RDP::GraphicsPipelineMicroStats::GfxCacheEvictRects
+##	mstsc.exe	0x14C6A0	RDV::RDP::GraphicsPipelineMicroStats::GfxClassifierInARects
+##	mstsc.exe	0x14C750	RDV::RDP::GraphicsPipelineMicroStats::GfxClassifierOutTextRects
+##	mstsc.exe	0x14C810	RDV::RDP::GraphicsPipelineMicroStats::GfxClassifierOutImageRects
+##	mstsc.exe	0x14C9B0	RDV::RDP::GraphicsPipelineMicroStats::GfxClearCodec
+##	mstsc.exe	0x14CA50	RDV::RDP::GraphicsPipelineMicroStats::GfxCodecStats
+##	mstsc.exe	0x14CAF0	RDV::RDP::GraphicsPipelineMicroStats::GfxDeltaReducedRects
+##	mstsc.exe	0x14CBA0	RDV::RDP::GraphicsPipelineMicroStats::GfxDirtyRects
+##	mstsc.exe	0x14D4F8	LoadGPProfile
+##	mstsc.exe	0x14D518	SetProxyHostNameAndPort
+##	mstsc.exe	0x14D548	SetAlternateSPN
+##	mstsc.exe	0x14D5E8	SetProxyUsage
+##	mstsc.exe	0x14D608	InternalSetAuthScheme
+##	mstsc.exe	0x14D638	AlternateSPN
+##	mstsc.exe	0x14D658	pProxyUsage
+##	mstsc.exe	0x14D670	isGPDefined
+##	mstsc.exe	0x14D688	isEnforcedByGP
+##	mstsc.exe	0x14D6A8	hGPKey
+##	mstsc.exe	0x14D6B8	UseProxy
+##	mstsc.exe	0x14D6D0	AllowExplicitUseProxy
+##	mstsc.exe	0x14D700	proxyHostName
+##	mstsc.exe	0x14D720	ProxyName
+##	mstsc.exe	0x14D738	AllowExplicitProxyName
+##	mstsc.exe	0x14D768	pAuthSchemes
+##	mstsc.exe	0x14D788	LogonMethod
+##	mstsc.exe	0x14D7A0	AllowExplicitLogonMethod
+##	mstsc.exe	0x14DCA8	ntdll.dll
+##	mstsc.exe	0x14DCE0	ole32.dll
+##	mstsc.exe	0x14DD20	srpapi.dll
+##	mstsc.exe	0x14DD50	Unexpected NULL pointer
+##	mstsc.exe	0x14DE20	RdpEdpPolicyManager::CreateInstance
+##	mstsc.exe	0x14DE68	OOM on RdpEdpPolicyManager
+##	mstsc.exe	0x14DEA0	InitializeInstance failed. hr[0x%x]
+##	mstsc.exe	0x14DEF0	IsProtectionEnabled failed. hr[0x%x]
+##	mstsc.exe	0x14E170	GetProtectionEnabled failed. hr[0x%x]
+##	mstsc.exe	0x14E1C0	OpenProcessToken failed. GetLastError[0x%x]
+##	mstsc.exe	0x14E220	RdpEdpPolicyManager::TryApplyProcessUIPolicy
+##	mstsc.exe	0x14E280	SrpGetEnterpriseIds failed. hr[0x%x]
+##	mstsc.exe	0x14E360	TryApplyProcessUIPolicy failed. hr[0x%x]
+##	mstsc.exe	0x14E3E0	Windows.Security.EnterpriseData.ProtectionPolicyManager
+##	mstsc.exe	0x14F040	Created
+##	mstsc.exe	0x14F050	Opened
+##	mstsc.exe	0x14F060	xn--
+##	mstsc.exe	0x14F070	normaliz.dll
+##	mstsc.exe	0x1501A0	484809d6-4239-471b-b5bc-61df8c23ac48
+##	mstsc.exe	0x1501F0	ncacn_np
+##	mstsc.exe	0x150238	ncalrpc
+##	mstsc.exe	0x150248	SessEnvPrivateRpc
+##	mstsc.exe	0x151020	XTapType_Connection
+##	mstsc.exe	0x151048	XTapType_ClientShell
+##	mstsc.exe	0x151078	XTapType_Publishing
+##	mstsc.exe	0x1510A0	XTapType_TestController
+##	mstsc.exe	0x1510D0	Unknown
+##	mstsc.exe	0x1510E0	XTapType_ClientShellAndConnections
+##	mstsc.exe	0x1517F0	XRDPTAP_PDU_TYPE_NOTIFICATION_STATE
+##	mstsc.exe	0x151838	XRDPTAP_STATE_SHELL_CONNECTED
+##	mstsc.exe	0x151878	XRDPTAP_STATE_INVALID
+##	mstsc.exe	0x1518A8	XRDPTAP_STATE_CONNECTED
+##	mstsc.exe	0x1518D8	XRDPTAP_STATE_SHELL_TERMINATED
+##	mstsc.exe	0x151918	XRDPTAP_STATE_DISCONNECTED
+##	mstsc.exe	0x151950	XRDPTAP_STATE_LOGGEDON
+##	mstsc.exe	0x151980	XRDPTAP_STATE_CONNECTING
+##	mstsc.exe	0x1519B8	XRDPTAP_STATE_TERMINATED
+##	mstsc.exe	0x1540C0	unknown
+##	mstsc.exe	0x1540E0	RdpConnectedRemotePort
+##	mstsc.exe	0x154138	RdpConnectedRemoteIp
+##	mstsc.exe	0x1541F8	RdpConnectedLocalIp
+##	mstsc.exe	0x154960	RDPX_RADC_CLIENT_EVENT_TYPE_HTTP_FATAL_ERROR
+##	mstsc.exe	0x1549C0	RDPX_RADC_CLIENT_STAGE_STARTING
+##	mstsc.exe	0x154A00	RDPX_RADC_CLIENT_STAGE_NOT_INITIALIZED
+##	mstsc.exe	0x154A50	RDPX_RADC_CLIENT_STAGE_READY_TO_PROCESS_FEED
+##	mstsc.exe	0x154AB0	RDPX_RADC_CLIENT_STAGE_DOWNLOADING_FEED
+##	mstsc.exe	0x154B00	RDPX_RADC_CLIENT_STAGE_READY_FOR_POST_DOWNLOAD_PROCESSING
+##	mstsc.exe	0x154BF0	RDPX_RADC_CLIENT_STAGE_FINISHED
+##	mstsc.exe	0x154C30	RDPX_RADC_CLIENT_STAGE_READY_TO_REPORT_RESULTS
+##	mstsc.exe	0x154C90	Consent
+##	mstsc.exe	0x154CA0	Discovery
+##	mstsc.exe	0x1557E0	SelectionNamespaces
+##	mstsc.exe	0x155958	SupportsReconnect
+##	mstsc.exe	0x1559B0	DisplayFolder
+##	mstsc.exe	0x1559F8	ns:Resources/ns:Resource
+##	mstsc.exe	0x155C18	Accepted
+##	mstsc.exe	0x155C30	Ignore
+##	mstsc.exe	0x155DA0	http://schemas.microsoft.com/ts/2014/03/tswfdiscovery
+##	mstsc.exe	0x155E50	UpdateStatus
+##	mstsc.exe	0x155F30	Status
+##	mstsc.exe	0x155FD8	ConsentStatus
+##	mstsc.exe	0x156068	TenantId
+##	mstsc.exe	0x1565D8	Title
+##	mstsc.exe	0x1565E8	ResourceType
+##	mstsc.exe	0x156608	ResourceFileExtension
+##	mstsc.exe	0x156638	ResourceFileUrl
+##	mstsc.exe	0x156658	Alias
+##	mstsc.exe	0x156668	HostServer
+##	mstsc.exe	0x1566A8	Resources
+##	mstsc.exe	0x1567A0	PublisherName
+##	mstsc.exe	0x1567C0	FeedId
+##	mstsc.exe	0x1567D0	AutoUpdateEnabled
+##	mstsc.exe	0x1567F8	PublisherNameSuffix
+##	mstsc.exe	0x156820	IconFileCount
+##	mstsc.exe	0x156840	ResourceFileCount
+##	mstsc.exe	0x156868	DesktopResourceCount
+##	mstsc.exe	0x156898	ProgramResourceCount
+##	mstsc.exe	0x1568C8	LastUpdateTime
+##	mstsc.exe	0x1568E8	CreationTime
+##	mstsc.exe	0x156908	LastAttemptTime
+##	mstsc.exe	0x156928	FirstFailureTime
+##	mstsc.exe	0x156950	LastAttemptTitle
+##	mstsc.exe	0x156978	LastAttemptStatus
+##	mstsc.exe	0x1569A0	LoginCookie
+##	mstsc.exe	0x1569B8	LastAttempDetail
+##	mstsc.exe	0x1569E0	PublisherThumbprint
+##	mstsc.exe	0x156A08	RedirectorName
+##	mstsc.exe	0x156A28	ETag
+##	mstsc.exe	0x156A38	GatewayName
+##	mstsc.exe	0x156A78	IconDownloadType
+##	mstsc.exe	0x156CB0	true
+##	mstsc.exe	0x156CE8	false
+##	mstsc.exe	0x156D80	UseInlineSchema
+##	mstsc.exe	0x156DD8	NormalizeAttributeValues
+##	mstsc.exe	0x157618	ns:Folders/ns:Folder
+##	mstsc.exe	0x157770	RdpWinStlHelper.dll
+##	mstsc.exe	0x1577B8	TSWorkspace.dll
+##	mstsc.exe	0x157980	POST
+##	mstsc.exe	0x157990	HEAD
+##	mstsc.exe	0x1579E8	application/xml
+##	mstsc.exe	0x158640	TenantDefaultDomain
+##	mstsc.exe	0x158668	TenantDisplayName
+##	mstsc.exe	0x1587E8	WorkspaceName
+##	mstsc.exe	0x158808	ContactEmail
+##	mstsc.exe	0x158BA0	RDV::RDP::Network::ClientStateSuccess
+##	mstsc.exe	0x158BF0	AutomaticLogUploadServiceAddress
+##	mstsc.exe	0x158C50	RDV::RDP::Network::ClientStateFailure
+##	mstsc.exe	0x158CF8	RDP Client
+##	mstsc.exe	0x159B28	sr-SP-Latn
+##	mstsc.exe	0x159B40	sr-Latn-CS
+##	mstsc.exe	0x159B58	sr-SP-Cyrl
+##	mstsc.exe	0x159B70	sr-Cyrl-CS
+##	mstsc.exe	0x159B88	sr-BA-Latn
+##	mstsc.exe	0x159BA0	sr-Latn-BA
+##	mstsc.exe	0x159BB8	sr-BA-Cyrl
+##	mstsc.exe	0x159BD0	sr-Cyrl-BA
+##	mstsc.exe	0x159BE8	iu-Latn-CA
+##	mstsc.exe	0x159C08	bs-Cyrl-BA
+##	mstsc.exe	0x159C20	iu-CA-Latn
+##	mstsc.exe	0x159C38	bs-Latn-BA
+##	mstsc.exe	0x159C50	bs-BA-Cyrl
+##	mstsc.exe	0x159C68	zh-Hant
+##	mstsc.exe	0x159C78	bs-BA-Latn
+##	mstsc.exe	0x159C90	zh-Hans
+##	mstsc.exe	0x159CA0	zh-CHT
+##	mstsc.exe	0x15A248	ca-ES
+##	mstsc.exe	0x15A258	bg-BG
+##	mstsc.exe	0x15A268	cs-CZ
+##	mstsc.exe	0x15A278	zh-TW
+##	mstsc.exe	0x15A288	de-DE
+##	mstsc.exe	0x15A298	da-DK
+##	mstsc.exe	0x15A2A8	en-US
+##	mstsc.exe	0x15A2B8	el-GR
+##	mstsc.exe	0x15A2C8	fi-FI
+##	mstsc.exe	0x15A2D8	es-ES_tradnl
+##	mstsc.exe	0x15A2F8	he-IL
+##	mstsc.exe	0x15A308	fr-FR
+##	mstsc.exe	0x15A318	is-IS
+##	mstsc.exe	0x15A328	hu-HU
+##	mstsc.exe	0x15A338	ja-JP
+##	mstsc.exe	0x15A348	it-IT
+##	mstsc.exe	0x15A358	nl-NL
+##	mstsc.exe	0x15A368	ko-KR
+##	mstsc.exe	0x15A378	pl-PL
+##	mstsc.exe	0x15A388	nb-NO
+##	mstsc.exe	0x15A398	rm-CH
+##	mstsc.exe	0x15A3A8	pt-BR
+##	mstsc.exe	0x15A3B8	ru-RU
+##	mstsc.exe	0x15A3C8	ro-RO
+##	mstsc.exe	0x15A3D8	sk-SK
+##	mstsc.exe	0x15A3E8	hr-HR
+##	mstsc.exe	0x15A3F8	sv-SE
+##	mstsc.exe	0x15A408	sq-AL
+##	mstsc.exe	0x15A418	tr-TR
+##	mstsc.exe	0x15A428	th-TH
+##	mstsc.exe	0x15A438	id-ID
+##	mstsc.exe	0x15A448	ur-PK
+##	mstsc.exe	0x15A458	be-BY
+##	mstsc.exe	0x15A468	uk-UA
+##	mstsc.exe	0x15A478	et-EE
+##	mstsc.exe	0x15A488	sl-SI
+##	mstsc.exe	0x15A498	lt-LT
+##	mstsc.exe	0x15A4A8	lv-LV
+##	mstsc.exe	0x15A4B8	fa-IR
+##	mstsc.exe	0x15A4C8	tg-Cyrl-TJ
+##	mstsc.exe	0x15A4E0	hy-AM
+##	mstsc.exe	0x15A4F0	vi-VN
+##	mstsc.exe	0x15A500	eu-ES
+##	mstsc.exe	0x15A510	az-Latn-AZ
+##	mstsc.exe	0x15A528	mk-MK
+##	mstsc.exe	0x15A538	hsb-DE
+##	mstsc.exe	0x15A548	ts-ZA
+##	mstsc.exe	0x15A558	st-ZA
+##	mstsc.exe	0x15A568	ve-ZA
+##	mstsc.exe	0x15A578	tn-ZA
+##	mstsc.exe	0x15A588	zu-ZA
+##	mstsc.exe	0x15A598	xh-ZA
+##	mstsc.exe	0x15A5A8	ka-GE
+##	mstsc.exe	0x15A5B8	af-ZA
+##	mstsc.exe	0x15A5C8	hi-IN
+##	mstsc.exe	0x15A5D8	fo-FO
+##	mstsc.exe	0x15A5E8	se-NO
+##	mstsc.exe	0x15A5F8	mt-MT
+##	mstsc.exe	0x15A608	ms-MY
+##	mstsc.exe	0x15A618	yi-001
+##	mstsc.exe	0x15A628	ky-KG
+##	mstsc.exe	0x15A638	kk-KZ
+##	mstsc.exe	0x15A648	tk-TM
+##	mstsc.exe	0x15A658	sw-KE
+##	mstsc.exe	0x15A668	tt-RU
+##	mstsc.exe	0x15A678	uz-Latn-UZ
+##	mstsc.exe	0x15A690	pa-IN
+##	mstsc.exe	0x15A6A0	bn-IN
+##	mstsc.exe	0x15A6B0	or-IN
+##	mstsc.exe	0x15A6C0	gu-IN
+##	mstsc.exe	0x15A6D0	te-IN
+##	mstsc.exe	0x15A6E0	ta-IN
+##	mstsc.exe	0x15A6F0	ml-IN
+##	mstsc.exe	0x15A700	kn-IN
+##	mstsc.exe	0x15A710	mr-IN
+##	mstsc.exe	0x15A720	as-IN
+##	mstsc.exe	0x15A730	mn-MN
+##	mstsc.exe	0x15A740	sa-IN
+##	mstsc.exe	0x15A750	cy-GB
+##	mstsc.exe	0x15A760	bo-CN
+##	mstsc.exe	0x15A770	lo-LA
+##	mstsc.exe	0x15A780	km-KH
+##	mstsc.exe	0x15A790	gl-ES
+##	mstsc.exe	0x15A7A0	my-MM
+##	mstsc.exe	0x15A7B0	mni-IN
+##	mstsc.exe	0x15A7C0	kok-IN
+##	mstsc.exe	0x15A7D0	syr-SY
+##	mstsc.exe	0x15A7E0	sd-Deva-IN
+##	mstsc.exe	0x15A7F8	chr-Cher-US
+##	mstsc.exe	0x15A810	si-LK
+##	mstsc.exe	0x15A820	am-ET
+##	mstsc.exe	0x15A830	iu-Cans-CA
+##	mstsc.exe	0x15A848	ks-Arab
+##	mstsc.exe	0x15A858	tzm-Arab-MA
+##	mstsc.exe	0x15A870	fy-NL
+##	mstsc.exe	0x15A880	ne-NP
+##	mstsc.exe	0x15A890	fil-PH
+##	mstsc.exe	0x15A8A0	ps-AF
+##	mstsc.exe	0x15A8B0	bin-NG
+##	mstsc.exe	0x15A8C0	dv-MV
+##	mstsc.exe	0x15A8D0	ha-Latn-NG
+##	mstsc.exe	0x15A8E8	ff-Latn-NG
+##	mstsc.exe	0x15A900	yo-NG
+##	mstsc.exe	0x15A910	ibb-NG
+##	mstsc.exe	0x15A920	nso-ZA
+##	mstsc.exe	0x15A930	quz-BO
+##	mstsc.exe	0x15A940	lb-LU
+##	mstsc.exe	0x15A950	ba-RU
+##	mstsc.exe	0x15A960	ig-NG
+##	mstsc.exe	0x15A970	kl-GL
+##	mstsc.exe	0x15A980	om-ET
+##	mstsc.exe	0x15A990	kr-Latn-NG
+##	mstsc.exe	0x15A9A8	gn-PY
+##	mstsc.exe	0x15A9B8	ti-ET
+##	mstsc.exe	0x15A9C8	la-001
+##	mstsc.exe	0x15A9D8	haw-US
+##	mstsc.exe	0x15A9E8	ii-CN
+##	mstsc.exe	0x15A9F8	so-SO
+##	mstsc.exe	0x15AA08	arn-CL
+##	mstsc.exe	0x15AA18	pap-029
+##	mstsc.exe	0x15AA28	br-FR
+##	mstsc.exe	0x15AA38	moh-CA
+##	mstsc.exe	0x15AA48	mi-NZ
+##	mstsc.exe	0x15AA58	ug-CN
+##	mstsc.exe	0x15AA68	co-FR
+##	mstsc.exe	0x15AA78	oc-FR
+##	mstsc.exe	0x15AA88	sah-RU
+##	mstsc.exe	0x15AA98	gsw-FR
+##	mstsc.exe	0x15AAA8	rw-RW
+##	mstsc.exe	0x15AAB8	quc-Latn-GT
+##	mstsc.exe	0x15AAD0	prs-AF
+##	mstsc.exe	0x15AAE0	wo-SN
+##	mstsc.exe	0x15AAF0	ku-Arab-IQ
+##	mstsc.exe	0x15AB08	gd-GB
+##	mstsc.exe	0x15AB18	qps-ploca
+##	mstsc.exe	0x15AB30	qps-ploc
+##	mstsc.exe	0x15AB48	ca-ES-valencia
+##	mstsc.exe	0x15AB68	ar-IQ
+##	mstsc.exe	0x15AB78	de-CH
+##	mstsc.exe	0x15AB88	zh-CN
+##	mstsc.exe	0x15AB98	es-MX
+##	mstsc.exe	0x15ABA8	en-GB
+##	mstsc.exe	0x15ABB8	it-CH
+##	mstsc.exe	0x15ABC8	fr-BE
+##	mstsc.exe	0x15ABD8	nn-NO
+##	mstsc.exe	0x15ABE8	nl-BE
+##	mstsc.exe	0x15ABF8	ro-MD
+##	mstsc.exe	0x15AC08	pt-PT
+##	mstsc.exe	0x15AC18	sv-FI
+##	mstsc.exe	0x15AC28	ru-MD
+##	mstsc.exe	0x15AC38	az-Cyrl-AZ
+##	mstsc.exe	0x15AC50	ur-IN
+##	mstsc.exe	0x15AC60	tn-BW
+##	mstsc.exe	0x15AC70	dsb-DE
+##	mstsc.exe	0x15AC80	ga-IE
+##	mstsc.exe	0x15AC90	se-SE
+##	mstsc.exe	0x15ACA0	uz-Cyrl-UZ
+##	mstsc.exe	0x15ACB8	ms-BN
+##	mstsc.exe	0x15ACC8	pa-Arab-PK
+##	mstsc.exe	0x15ACE0	bn-BD
+##	mstsc.exe	0x15ACF0	mn-Mong-CN
+##	mstsc.exe	0x15AD08	ta-LK
+##	mstsc.exe	0x15AD18	tzm-Latn-DZ
+##	mstsc.exe	0x15AD30	sd-Arab-PK
+##	mstsc.exe	0x15AD48	ne-IN
+##	mstsc.exe	0x15AD58	ks-Deva-IN
+##	mstsc.exe	0x15AD70	quz-EC
+##	mstsc.exe	0x15AD80	ff-Latn-SN
+##	mstsc.exe	0x15AD98	qps-Latn-x-sh
+##	mstsc.exe	0x15ADB8	ti-ER
+##	mstsc.exe	0x15ADC8	ar-EG
+##	mstsc.exe	0x15ADD8	qps-plocm
+##	mstsc.exe	0x15ADF0	de-AT
+##	mstsc.exe	0x15AE00	zh-HK
+##	mstsc.exe	0x15AE10	es-ES
+##	mstsc.exe	0x15AE20	en-AU
+##	mstsc.exe	0x15AE30	se-FI
+##	mstsc.exe	0x15AE40	fr-CA
+##	mstsc.exe	0x15AE50	dz-BT
+##	mstsc.exe	0x15AE60	mn-Mong-MN
+##	mstsc.exe	0x15AE78	ar-LY
+##	mstsc.exe	0x15AE88	quz-PE
+##	mstsc.exe	0x15AE98	de-LU
+##	mstsc.exe	0x15AEA8	zh-SG
+##	mstsc.exe	0x15AEB8	es-GT
+##	mstsc.exe	0x15AEC8	en-CA
+##	mstsc.exe	0x15AED8	hr-BA
+##	mstsc.exe	0x15AEE8	fr-CH
+##	mstsc.exe	0x15AEF8	tzm-Tfng-MA
+##	mstsc.exe	0x15AF10	smj-NO
+##	mstsc.exe	0x15AF20	zh-MO
+##	mstsc.exe	0x15AF30	ar-DZ
+##	mstsc.exe	0x15AF40	en-NZ
+##	mstsc.exe	0x15AF50	de-LI
+##	mstsc.exe	0x15AF60	fr-LU
+##	mstsc.exe	0x15AF70	es-CR
+##	mstsc.exe	0x15AF80	ar-MA
+##	mstsc.exe	0x15AF90	smj-SE
+##	mstsc.exe	0x15AFA0	es-PA
+##	mstsc.exe	0x15AFB0	en-IE
+##	mstsc.exe	0x15AFC0	sma-NO
+##	mstsc.exe	0x15AFD0	fr-MC
+##	mstsc.exe	0x15AFE0	en-ZA
+##	mstsc.exe	0x15AFF0	ar-TN
+##	mstsc.exe	0x15B000	fr-029
+##	mstsc.exe	0x15B010	es-DO
+##	mstsc.exe	0x15B020	ar-OM
+##	mstsc.exe	0x15B030	sma-SE
+##	mstsc.exe	0x15B040	es-VE
+##	mstsc.exe	0x15B050	en-JM
+##	mstsc.exe	0x15B060	sms-FI
+##	mstsc.exe	0x15B070	fr-RE
+##	mstsc.exe	0x15B080	en-029
+##	mstsc.exe	0x15B090	ar-YE
+##	mstsc.exe	0x15B0A0	fr-CD
+##	mstsc.exe	0x15B0B0	es-CO
+##	mstsc.exe	0x15B0C0	smn-FI
+##	mstsc.exe	0x15B0D0	sr-Latn-RS
+##	mstsc.exe	0x15B0E8	en-BZ
+##	mstsc.exe	0x15B0F8	ar-SY
+##	mstsc.exe	0x15B108	fr-SN
+##	mstsc.exe	0x15B118	es-PE
+##	mstsc.exe	0x15B128	ar-JO
+##	mstsc.exe	0x15B138	sr-Cyrl-RS
+##	mstsc.exe	0x15B150	es-AR
+##	mstsc.exe	0x15B160	en-TT
+##	mstsc.exe	0x15B170	sr-Latn-ME
+##	mstsc.exe	0x15B188	fr-CM
+##	mstsc.exe	0x15B198	en-ZW
+##	mstsc.exe	0x15B1A8	ar-LB
+##	mstsc.exe	0x15B1B8	fr-CI
+##	mstsc.exe	0x15B1C8	es-EC
+##	mstsc.exe	0x15B1D8	ar-KW
+##	mstsc.exe	0x15B1E8	sr-Cyrl-ME
+##	mstsc.exe	0x15B200	es-CL
+##	mstsc.exe	0x15B210	en-PH
+##	mstsc.exe	0x15B220	ar-AE
+##	mstsc.exe	0x15B230	fr-ML
+##	mstsc.exe	0x15B240	es-UY
+##	mstsc.exe	0x15B250	en-ID
+##	mstsc.exe	0x15B260	ar-BH
+##	mstsc.exe	0x15B270	fr-MA
+##	mstsc.exe	0x15B280	es-PY
+##	mstsc.exe	0x15B290	en-HK
+##	mstsc.exe	0x15B2A0	ar-QA
+##	mstsc.exe	0x15B2B0	fr-HT
+##	mstsc.exe	0x15B2C0	es-BO
+##	mstsc.exe	0x15B2D0	en-IN
+##	mstsc.exe	0x15B2E0	es-SV
+##	mstsc.exe	0x15B2F0	en-MY
+##	mstsc.exe	0x15B300	es-HN
+##	mstsc.exe	0x15B310	en-SG
+##	mstsc.exe	0x15B320	es-PR
+##	mstsc.exe	0x15B330	es-NI
+##	mstsc.exe	0x15B340	es-419
+##	mstsc.exe	0x15B350	es-US
+##	mstsc.exe	0x15B360	bs-Cyrl
+##	mstsc.exe	0x15B370	es-CU
+##	mstsc.exe	0x15B380	sr-Cyrl
+##	mstsc.exe	0x15B390	bs-Latn
+##	mstsc.exe	0x15B3A8	sr-Latn
+##	mstsc.exe	0x15B3C0	az-Cyrl
+##	mstsc.exe	0x15B3E0	az-Latn
+##	mstsc.exe	0x15B3F8	uz-Cyrl
+##	mstsc.exe	0x15B410	iu-Cans
+##	mstsc.exe	0x15B420	mn-Cyrl
+##	mstsc.exe	0x15B438	tzm-Tfng
+##	mstsc.exe	0x15B450	tg-Cyrl
+##	mstsc.exe	0x15B478	pa-Arab
+##	mstsc.exe	0x15B488	uz-Latn
+##	mstsc.exe	0x15B498	sd-Arab
+##	mstsc.exe	0x15B4A8	mn-Mong
+##	mstsc.exe	0x15B4B8	iu-Latn
+##	mstsc.exe	0x15B4C8	chr-Cher
+##	mstsc.exe	0x15B4E0	ff-Latn
+##	mstsc.exe	0x15B4F0	tzm-Latn
+##	mstsc.exe	0x15B508	quc-Latn
+##	mstsc.exe	0x15B520	ha-Latn
+##	mstsc.exe	0x15B530	ku-Arab
+##	mstsc.exe	0x15B8A8	DenyDefaultCredentials
+##	mstsc.exe	0x15B8D8	AllowDefaultCredentials
+##	mstsc.exe	0x15B910	ConcatenateDefaults_DenyDefault
+##	mstsc.exe	0x15B950	ConcatenateDefaults_AllowDefault
+##	mstsc.exe	0x15B9B0	AllowSavedCredentials
+##	mstsc.exe	0x15B9E0	ConcatenateDefaults_AllowSaved
+##	mstsc.exe	0x15BA20	DenySavedCredentials
+##	mstsc.exe	0x15BA50	AllowFreshCredentials
+##	mstsc.exe	0x15BA80	ConcatenateDefaults_DenySaved
+##	mstsc.exe	0x15BAC0	ConcatenateDefaults_AllowFresh
+##	mstsc.exe	0x15BB00	DenyFreshCredentials
+##	mstsc.exe	0x15BB30	AllowDefCredentialsWhenNTLMOnly
+##	mstsc.exe	0x15BB70	ConcatenateDefaults_DenyFresh
+##	mstsc.exe	0x15BBB0	AllowSavedCredentialsWhenNTLMOnly
+##	mstscax.dll	0x5E39C0	RDV::RDP::ClientRendering::BmpCompRatioScrData
+##	mstscax.dll	0x5E3A20	RDV::RDP::ClientRendering::NsCodecRatioScrData
+##	mstscax.dll	0x5E3A80	RDV::RDP::ClientRendering::CalistaRatioScrData
+##	mstscax.dll	0x5E3AE0	RDV::RDP::ClientRendering::UncompBmpBytesScrData
+##	mstscax.dll	0x5E4278	EXTSTREAM
+##	mstscax.dll	0x5E4290	null
+##	mstscax.dll	0x5E42A0	TCPREVERSE
+##	mstscax.dll	0x5E42B8	PROXY
+##	mstscax.dll	0x5E4638	UH_ProcessSyncPDU failed
+##	mstscax.dll	0x5E4670	Bad TS_POINT16 len [expected %u got %u]
+##	mstscax.dll	0x5E46C0	Bad TS_COLORPOINTERATTRIBUTE len [expected %u got %u]
+##	mstscax.dll	0x5E4730	CM_ColorPointerPDU
+##	mstscax.dll	0x5E4A30	can not read TARGET_NET_ADDRESSsize
+##	mstscax.dll	0x5E4A80	can not read TARGET_NET_ADDRESS
+##	mstscax.dll	0x5E4AC0	can not read LOAD_BALANCE_INFOsize
+##	mstscax.dll	0x5E4B08	can not read LOAD_BALANCE_INFO
+##	mstscax.dll	0x5E4B50	Bad string size, expecting widechar string size here
+##	mstscax.dll	0x5E4BC0	can not read LB_USERNAMEsize
+##	mstscax.dll	0x5E4C00	can not read LB_USERNAME
+##	mstscax.dll	0x5E4C38	can not read LB_DOMAINsize
+##	mstscax.dll	0x5E4C70	can not read LB_DOMAIN
+##	mstscax.dll	0x5E4CA0	can not read LB_PASSWORDsize
+##	mstscax.dll	0x5E4CE0	can not read LB_PASSWORD
+##	mstscax.dll	0x5E4D18	can not read TARGET_FQDNsize
+##	mstscax.dll	0x5E4D58	can not read TARGET_FQDN
+##	mstscax.dll	0x5E4D90	can not read TARGET_NETBIOS_NAMEsize
+##	mstscax.dll	0x5E4DE0	can not read TARGET_NETBIOS_NAME
+##	mstscax.dll	0x5E4E30	can not read LB_CLIENT_TSV_URLsize
+##	mstscax.dll	0x5E4E78	can not read LB_CLIENT_TSV_URL
+##	mstscax.dll	0x5E4ED0	can not read LB_REDIRECTION_GUIDsize
+##	mstscax.dll	0x5E4F20	can not read LB_REDIRECTION_GUID
+##	mstscax.dll	0x5E69B8	gatewaycredentialsusername
+##	mstscax.dll	0x5E69F0	gatewaycredentialspassword
+##	mstscax.dll	0x5E6A28	TRUE
+##	mstscax.dll	0x5E6A38	FALSE
+##	mstscax.dll	0x5E70C0	Cannot allocate memory
+##	mstscax.dll	0x5E7130	CAAHttpClientRawTransport::ConnectToServer
+##	mstscax.dll	0x5E7188	StringCchCopy failed
+##	mstscax.dll	0x5E71B8	CoCreateGuid failed
+##	mstscax.dll	0x5E71E0	Invalid authentication type %d
+##	mstscax.dll	0x5E7220	CreateHttpSession failed
+##	mstscax.dll	0x5E7258	GUIDToString failed
+##	mstscax.dll	0x5E7280	SendHttpRequest failed - OUT channel
+##	mstscax.dll	0x5E72D0	CreateOutChannelOrWebSocketRequest failed
+##	mstscax.dll	0x5E77F0	MS-RDGateway/1.0
+##	mstscax.dll	0x5E7818	SetSessionTimeouts failed
+##	mstscax.dll	0x5E7850	CAAHttpClientRawTransport::CreateHttpSession
+##	mstscax.dll	0x5E7940	GetUrl failed
+##	mstscax.dll	0x5E7960	CAAHttpClientRawTransport::CreateOutChannelOrWebSocketRequest
+##	mstscax.dll	0x5E7A48	RDG_OUT_DATA
+##	mstscax.dll	0x5E7AE8	POST
+##	mstscax.dll	0x5E7AF8	SetCertRevocation failed
+##	mstscax.dll	0x5E7BA0	CAAHttpClientRawTransport::RecycleOutChannelRequest
+##	mstscax.dll	0x5E7C70	In Channel SendHttpRequest failed
+##	mstscax.dll	0x5E7E40	real In Channel SendHttpRequest failed
+##	mstscax.dll	0x5E7F50	Content-Type
+##	mstscax.dll	0x5E7F70	Invalid Content-Type
+##	mstscax.dll	0x5E7FE0	IoReadDataAsync query bytes available failed
+##	mstscax.dll	0x5E8040	RdpX_CreateXUInt8Buffer for replay failed
+##	mstscax.dll	0x5E8098	RDG-ChannelBind-Info
+##	mstscax.dll	0x5E80C8	IoReadDataAsync failed
+##	mstscax.dll	0x5E80F8	SetReadBuffers failed
+##	mstscax.dll	0x5E86B0	gatewayConnectionToken
+##	mstscax.dll	0x5E86E0	gatewayLocation
+##	mstscax.dll	0x5E8700	gatewayLoadBalancerToken
+##	mstscax.dll	0x5E8738	errorMessage
+##	mstscax.dll	0x5E8F58	SetNativeAuthInfo failed
+##	mstscax.dll	0x5E9010	AddCustomAuthHeader failed
+##	mstscax.dll	0x5E9048	SetClaimsAuthInfo failed
+##	mstscax.dll	0x5E9080	Keep-Alive
+##	mstscax.dll	0x5E9098	SetPreAuthCookieHeader failed
+##	mstscax.dll	0x5E9160	Connection
+##	mstscax.dll	0x5E9178	transfer-encoding
+##	mstscax.dll	0x5E91A0	chunked
+##	mstscax.dll	0x5E91B0	RDG-Correlation-Id
+##	mstscax.dll	0x5E9438	StringCchPrintf failed
+##	mstscax.dll	0x5E9468	IN_CHANNEL_RETRY_COUNT_%d
+##	mstscax.dll	0x5E9530	RDG-INCHANNEL-RETRYMODE
+##	mstscax.dll	0x5E9570	failed to fetch required length
+##	mstscax.dll	0x5E95B0	failed to create coder object
+##	mstscax.dll	0x5E96F0	failed to base64-encode the user name
+##	mstscax.dll	0x5E97B0	RDG-User-Id
+##	mstscax.dll	0x5E9848	RDG-Client-AppBuild
+##	mstscax.dll	0x5E9870	StringCchPrintf failed when forming client generation string
+##	mstscax.dll	0x5E98F0	RDG-Client-Generation
+##	mstscax.dll	0x5E9A60	SendHttpRequestPayload channel failed
+##	mstscax.dll	0x5E9AB0	https
+##	mstscax.dll	0x5E9B10	http
+##	mstscax.dll	0x5E9B20	CAAHttpClientRawTransport::GetUrl
+##	mstscax.dll	0x5E9EE8	GetertLogonToken failed
+##	mstscax.dll	0x5E9FA8	pfNeedRetry cannot be NULL
+##	mstscax.dll	0x5EA040	GetResponseHeader succeeded with NULL buffer
+##	mstscax.dll	0x5EA0D0	CAAHttpClientRawTransport::ProcessResponse307
+##	mstscax.dll	0x5EA130	Location
+##	mstscax.dll	0x5EA148	Too many redirect attempts
+##	mstscax.dll	0x5EAD08	dwmapi.dll
+##	mstscax.dll	0x5EAFA8	RAIL_WINDOW
+##	mstscax.dll	0x5EB0A0	Microsoft.RemoteApp.%s
+##	mstscax.dll	0x5EB1C8	Remote
+##	mstscax.dll	0x5EDE90	CHttpIoSessionWinHttp::Initialize
+##	mstscax.dll	0x5EDED8	WinHttpSetOption failed
+##	mstscax.dll	0x5EDFC8	WinHttpWriteData failed
+##	mstscax.dll	0x5EE000	WINHTTP_CALLBACK_STATUS_SENDREQUEST_COMPLETE called
+##	mstscax.dll	0x5EE070	CHttpIoRequestWinHttp::StatusCallback
+##	mstscax.dll	0x5EE3B0	WinHttpReadData failed
+##	mstscax.dll	0x5EE480	Unexpected stream type in API_READ_DATA
+##	mstscax.dll	0x5EE4D0	WINHTTP_CALLBACK_STATUS_SECURE_FAILURE called
+##	mstscax.dll	0x5EE530	WINHTTP_CALLBACK_STATUS_REQUEST_ERROR HTTP API %s
+##	mstscax.dll	0x5EEB10	Tcp::UseIPV6LinkLocal
+##	mstscax.dll	0x5EEBF0	RdpConnectedRemotePort
+##	mstscax.dll	0x5EEC20	unknown
+##	mstscax.dll	0x5EEC30	RdpConnectedRemoteIp
+##	mstscax.dll	0x5EED70	RdpWinStlHelper.dll
+##	mstscax.dll	0x5EEE30	TSWorkspace.dll
+##	mstscax.dll	0x5EEFA0	HEAD
+##	mstscax.dll	0x5EF0A8	application/xml
+##	mstscax.dll	0x5EF460	RDWeb-ActivityId:
+##	mstscax.dll	0x5EF550	If-None-Match:
+##	mstscax.dll	0x5EF590	Content-Type: application/xml
+##	mstscax.dll	0x5EF6A0	Content-Type: application/json
+##	mstscax.dll	0x5EFC60	RDV::RDP::GraphicsPipeline::ProgressiveEncodingStatus
+##	mstscax.dll	0x5EFCD0	RDV::RDP::GraphicsPipelineMicroStats::GfxDRInARects
+##	mstscax.dll	0x5EFD40	RDV::RDP::GraphicsPipelineMicroStats::GfxUTOutEncARects
+##	mstscax.dll	0x5EFDB0	RDV::RDP::GraphicsPipelineMicroStats::GfxMDInARects
+##	mstscax.dll	0x5EFE20	RDV::RDP::GraphicsPipelineMicroStats::GfxMDOutARects
+##	mstscax.dll	0x5EFE90	RDV::RDP::GraphicsPipelineMicroStats::GfxDROutARects
+##	mstscax.dll	0x5EFF00	RDV::RDP::GraphicsPipelineMicroStats::GfxInterFrameCacheInARects
+##	mstscax.dll	0x5F02B0	RDV::RDP::GraphicsPipelineMicroStats::GfxCacheInsertImports
+##	mstscax.dll	0x5F0330	RDV::RDP::GraphicsPipelineMicroStats::GfxClassifierOutTextRects
+##	mstscax.dll	0x5F03B0	RDV::RDP::GraphicsPipelineMicroStats::GfxClassifierInARects
+##	mstscax.dll	0x5F0430	RDV::RDP::GraphicsPipelineMicroStats::GfxClassifierOutSolidRects
+##	mstscax.dll	0x5F0550	RDV::RDP::GraphicsPipelineMicroStats::GfxCodecStats
+##	mstscax.dll	0x5F05C0	RDV::RDP::GraphicsPipelineMicroStats::GfxClearCodec
+##	mstscax.dll	0x5F0630	RDV::RDP::GraphicsPipelineMicroStats::GfxDirtyRects
+##	mstscax.dll	0x5F06A0	RDV::RDP::GraphicsPipelineMicroStats::GfxDeltaReducedRects
+##	mstscax.dll	0x5F0A18	BindAddress
+##	mstscax.dll	0x5F0A70	LanAdapter
+##	mstscax.dll	0x5F0B10	CNamedPipeStream::WriteBuffer
+##	mstscax.dll	0x5F0B50	SendBuffer: Stream closed
+##	mstscax.dll	0x5F0E10	UdpFecMode
+##	mstscax.dll	0x5F0E28	ForceDisableUDPL
+##	mstscax.dll	0x5F0E68	UdpCWndAlpha
+##	mstscax.dll	0x5F0E88	UdpCWndMultiplier
+##	mstscax.dll	0x5F0EB0	UdpCongestionController
+##	mstscax.dll	0x5F0EE0	UdpDontTimeout
+##	mstscax.dll	0x5F0F00	UdpQLengthTraceInterval
+##	mstscax.dll	0x5F0F30	OutOfOrderWaitTimeout
+##	mstscax.dll	0x5F0F60	DupAckThreshold
+##	mstscax.dll	0x5F0F80	UdpCWndBeta
+##	mstscax.dll	0x5F0F98	ReceiverWindowSize
+##	mstscax.dll	0x5F0FC0	UdpFecInitialBlockM
+##	mstscax.dll	0x5F0FE8	UdpFecAdaptiveRoundupPercent
+##	mstscax.dll	0x5F1028	UdpFecAdaptiveIntervalNs
+##	mstscax.dll	0x5F1080	rdpnano.dll
+##	mstscax.dll	0x5F1400	RDV::RDP::TransUDP::CwndChange
+##	mstscax.dll	0x5F1440	RDV::RDP::TransUDP::FTPckSent
+##	mstscax.dll	0x5F1480	RDV::RDP::TransUDP::SPckSent
+##	mstscax.dll	0x5F14C0	RDV::RDP::TransUDP::FPckSent
+##	mstscax.dll	0x5F1500	RDV::RDP::TransUDP::LRTPckSent
+##	mstscax.dll	0x5F1540	RDV::RDP::TransUDP::TimerFired
+##	mstscax.dll	0x5F1580	RDV::RDP::TransUDP::StateChange
+##	mstscax.dll	0x5F15C0	RDV::RDP::TransUDP::APckRcvd
+##	mstscax.dll	0x5F1600	RDV::RDP::TransUDP::ACKRecvd
+##	mstscax.dll	0x5F1640	RDV::RDP::TransUDP::PktLost
+##	mstscax.dll	0x5F1678	RDV::RDP::TransUDP::RTRPckSent
+##	mstscax.dll	0x5F16B8	RDV::RDP::TransUDP::FPckRcvd
+##	mstscax.dll	0x5F16F8	RDV::RDP::TransUDP::SPckRcvd
+##	mstscax.dll	0x5F1738	RDV::RDP::TransUDP::InvPckRcvd
+##	mstscax.dll	0x5F1778	RDV::RDP::TransUDP::APckSent
+##	mstscax.dll	0x5F17C0	RDV::RDP::TransUDP::FPckDropped
+##	mstscax.dll	0x5F1800	RDV::RDP::TransUDP::SPckDropped
+##	mstscax.dll	0x5F1840	RDV::RDP::TransUDP::ACKSent
+##	mstscax.dll	0x5F1880	RDV::RDP::TransUDP::FecRecoverSrc
+##	mstscax.dll	0x5F1B70	RDV::RDP::Encoder::TilesPerEncoderFlush
+##	mstscax.dll	0x5F1BC0	RDV::RDP::Encoder::XcoderInvalidTiles
+##	mstscax.dll	0x5F1C10	RDV::RDP::Encoder::MCULatency
+##	mstscax.dll	0x5F1C50	RDV::RDP::Encoder::TileDelay
+##	mstscax.dll	0x5F1C90	RDV::RDP::Encoder::FramesCaptured
+##	mstscax.dll	0x5F1F20	RDV::RDP::ClientRendering::FrameEnd
+##	mstscax.dll	0x5F1F70	RDV::RDP::ClientRendering::FrameStart
+##	mstscax.dll	0x5F1FC0	RDV::RDP::ClientRendering::BmpCompRatioOrders
+##	mstscax.dll	0x5F2020	RDV::RDP::ClientRendering::CacheGlyphCount
+##	mstscax.dll	0x5F2140	RDV::RDP::ClientRendering::CompBmpBytesOrders
+##	mstscax.dll	0x5F21A0	RDV::RDP::ClientRendering::UncompBmpBytesOrders
+##	mstscax.dll	0x5F2200	RDV::RDP::ClientRendering::CalistaRatioOrders
+##	mstscax.dll	0x5F2260	RDV::RDP::ClientRendering::NsCodecRatioOrders
+##	mstscax.dll	0x5F22C0	RDV::RDP::ClientPipeSequence::FrameDecodingEnd
+##	mstscax.dll	0x5F2320	RDV::RDP::ClientPipeSequence::FrameDecodingStart
+##	mstscax.dll	0x5F2390	RDV::RDP::ClientPipeSequence::DecoderInitialize
+##	mstscax.dll	0x5F23F0	RDV::RDP::ClientRendering::TotalBmpBytesOrders
+##	mstscax.dll	0x5F2450	RDV::RDP::ClientPipeSequence::DecodeLoopEnd
+##	mstscax.dll	0x5F24B0	RDV::RDP::ClientPipeSequence::DecodeLoopStart
+##	mstscax.dll	0x5F2510	RDV::RDP::ClientPipeSequence::FrameFlushEnd
+##	mstscax.dll	0x5F2570	RDV::RDP::ClientPipeSequence::FrameFlushStart
+##	mstscax.dll	0x5F25D0	RDV::RDP::ClientPipeSequence::WireToSurfaceRenderEnd
+##	mstscax.dll	0x5F2640	RDV::RDP::ClientPipeSequence::WireToSurfaceRenderStart
+##	mstscax.dll	0x5F26B0	RDV::RDP::ClientPipeSequence::WireToSurfaceDecodeEnd
+##	mstscax.dll	0x5F2720	RDV::RDP::ClientPipeSequence::WireToSurfaceDecodeStart
+##	mstscax.dll	0x5F2790	RDV::RDP::ClientDecoder::FrameRate
+##	mstscax.dll	0x5F34F0	RDV::RDP::GraphicsPipeline::PipelineOverallFrameStart
+##	mstscax.dll	0x5F3560	RDV::RDP::GraphicsPipeline::FlushSurfaceCommandsEnd
+##	mstscax.dll	0x5F35D0	RDV::RDP::GraphicsPipeline::FlushSurfaceCommandsStart
+##	mstscax.dll	0x5F3640	RDV::RDP::GraphicsPipeline::PipelineProcessGfxSourceUpdatesEnd
+##	mstscax.dll	0x5F36C0	RDV::RDP::GraphicsPipeline::PipelineCommitSurfacesStart
+##	mstscax.dll	0x5F3730	RDV::RDP::GraphicsPipeline::PipelineProcessSurfacesEnd
+##	mstscax.dll	0x5F37A0	RDV::RDP::GraphicsPipeline::PipelineProcessSurfacesStart
+##	mstscax.dll	0x5F3960	RDV::RDP::GraphicsPipeline::ProcessorClassifierStart
+##	mstscax.dll	0x5F39D0	RDV::RDP::GraphicsPipeline::PipelineCommitSurfacesEnd
+##	mstscax.dll	0x5F3A40	RDV::RDP::GraphicsPipeline::ProcessorMotionDetectStart
+##	mstscax.dll	0x5F3AB0	RDV::RDP::GraphicsPipeline::ProcessorActiveGridEnd
+##	mstscax.dll	0x5F3B20	RDV::RDP::GraphicsPipeline::ProcessorActiveGridStart
+##	mstscax.dll	0x5F3B90	RDV::RDP::GraphicsPipeline::ProcessorCacheEnd
+##	mstscax.dll	0x5F3BF0	RDV::RDP::GraphicsPipeline::PipelineRunWorkitemsStart
+##	mstscax.dll	0x5F3C60	RDV::RDP::GraphicsPipeline::ProcessorFetExEnd
+##	mstscax.dll	0x5F3CC0	RDV::RDP::GraphicsPipeline::ProcessorFetExStart
+##	mstscax.dll	0x5F3D20	RDV::RDP::GraphicsPipeline::ProcessorMotionDetectEnd
+##	mstscax.dll	0x5F3D90	RDV::RDP::GraphicsPipeline::PipelineBulkCompressStart
+##	mstscax.dll	0x5F4050	RDV::RDP::GraphicsPipeline::DynVCFlushStart
+##	mstscax.dll	0x5F40B0	RDV::RDP::GraphicsPipeline::PipelineBulkCompressEnd
+##	mstscax.dll	0x5F4120	RDV::RDP::GraphicsPipeline::PipelineThrottle
+##	mstscax.dll	0x5F4180	RDV::RDP::GraphicsPipeline::WorkItemCodecEnd
+##	mstscax.dll	0x5F41E0	RDV::RDP::GraphicsPipeline::WorkItemCodecStart
+##	mstscax.dll	0x5F4240	RDV::RDP::GraphicsPipeline::PipelineNewFrame
+##	mstscax.dll	0x5F42A0	RDV::RDP::GraphicsPipeline::FrameAckReceived
+##	mstscax.dll	0x5F4300	RDV::RDP::GraphicsPipeline::QueueBandwidthUpdate
+##	mstscax.dll	0x5F4A80	RDV::RDP::GraphicsPipelineDecode::GfxClientAvc444Stats
+##	mstscax.dll	0x5F4AF0	RDV::RDP::GraphicsPipelineDecode::GfxClientH264Stats
+##	mstscax.dll	0x5F4B60	RDV::RDP::VirtChan::FlushCmplt
+##	mstscax.dll	0x5F4BA0	RDV::RDP::VirtChan::FlushStart
+##	mstscax.dll	0x5F4BE0	RDV::RDP::VirtChan::FireSchd
+##	mstscax.dll	0x5F4C20	RDV::RDP::VirtChan::DataSndCmplt
+##	mstscax.dll	0x5F4DA0	RDV::RDP::VirtChan::OnSoftSyncEnabled
+##	mstscax.dll	0x5F4DF0	RDV::RDP::VirtChan::OnTunnelToTransportSwitchForWrite
+##	mstscax.dll	0x5F4E60	RDV::RDP::VirtChan::OnTunnelToTransportSwitchForRead
+##	mstscax.dll	0x5F4ED0	RDV::RDP::VirtChan::OnStreamAlloc
+##	mstscax.dll	0x5F4F18	RDV::RDP::NetDetect::RttChange
+##	mstscax.dll	0x5F4F60	RDV::RDP::NetDetect::LatencyResponse
+##	mstscax.dll	0x5F4FB0	RDV::RDP::NetDetect::BandwidthChange
+##	mstscax.dll	0x5F5000	RDV::RDP::VirtChan::BufferReady
+##	mstscax.dll	0x5F5040	RDV::RDP::ScalabilityTesting::ScalabilityOnStartFrameTagReceived
+##	mstscax.dll	0x5F51D0	RDV::RDP::RemoteFxCapture::RfxCaptureMapSurface
+##	mstscax.dll	0x5F5230	RDV::RDP::RemoteFxCapture::RfxCaptureEndFrame
+##	mstscax.dll	0x5F5290	RDV::RDP::RemoteFxCapture::RfxCaptureStartFrame
+##	mstscax.dll	0x5F52F0	RDV::RDP::ScalabilityTesting::ScalabilityOnFlushSurface
+##	mstscax.dll	0x5F5360	RDV::RDP::RemoteFxCapture::RfxCaptureCompressedUpdate
+##	mstscax.dll	0x5F53D0	RDV::RDP::RemoteFxCapture::RfxCaptureCompressContext
+##	mstscax.dll	0x5F5440	RDV::RDP::RemoteFxCapture::RfxCaptureSurfaceInfo
+##	mstscax.dll	0x5F56D0	RDV::RDP::RemoteFxCapture::RfxCaptureCursorPosition
+##	mstscax.dll	0x5F5740	RDV::RDP::RemoteFxCapture::RfxCaptureCursor
+##	mstscax.dll	0x5F57A0	RDV::RDP::RemoteFxCapture::RfxCaptureDirtyRects
+##	mstscax.dll	0x5F5800	RDV::RDP::RemoteFxCapture::RfxCaptureMonitorOrigin
+##	mstscax.dll	0x5F5870	RDV::RDP::RemoteFxCapture::RfxCaptureDisconnect
+##	mstscax.dll	0x5F58D0	RDV::RDP::RemoteFxCapture::RfxCaptureConnect
+##	mstscax.dll	0x5F5930	RDV::RDP::RemoteFxCapture::RfxCaptureVmName
+##	mstscax.dll	0x5F5990	RDV::RDP::RemoteFxCapture::RfxCaptureEndUpdates
+##	mstscax.dll	0x5F59F0	RDV::RDP::RemoteFxPerf::RfxPerfPresentTokenTriggeredCapture
+##	mstscax.dll	0x5F5A70	RDV::RDP::RemoteFxPerf::RfxPerfCaptureBlitStarted
+##	mstscax.dll	0x5F5C90	RDV::RDP::RemoteFxPerf::RfxPerfPipelineIsDone
+##	mstscax.dll	0x5F5CF0	RDV::RDP::RemoteFxPerf::RfxPerfPipelineReadyForFrame
+##	mstscax.dll	0x5F5D60	RDV::RDP::VOBREvents::VOBREncodeFrame
+##	mstscax.dll	0x5F5DB0	RDV::RDP::VOBREvents::VOBRProcessFrame
+##	mstscax.dll	0x5F5E00	RDV::RDP::RemoteFxPerf::RfxPerfMapSurfaceDataFinished
+##	mstscax.dll	0x5F5E70	RDV::RDP::RemoteFxPerf::RfxPerfMapSurfaceDataStarted
+##	mstscax.dll	0x5F5EE0	RDV::RDP::VOBREvents::VOBRDecodeFrameStart
+##	mstscax.dll	0x5F5F40	RDV::RDP::VOBREvents::MultiLayerComposition
+##	mstscax.dll	0x5F5FA0	RDV::RDP::VOBREvents::VOBRDecodeFrame
+##	mstscax.dll	0x5F5FF0	RDV::RDP::VOBREvents::VOBRAdjustFrameTimestamp
+##	mstscax.dll	0x5F6050	RDV::CLOUDDV::QOE::QOEServerInputEvent
+##	mstscax.dll	0x5F60A0	RDV::CLOUDDV::QOE::QOEServerFrameAckd
+##	mstscax.dll	0x5F60F0	RDV::RDP::ServerGFX::GfxServerAvcInfo
+##	mstscax.dll	0x5F6140	RDV::RDP::VOBREvents::VOBRCaptureFrameVideoHint
+##	mstscax.dll	0x5F6F80	User canceled authentication
+##	mstscax.dll	0x5F7060	msrdc.exe
+##	mstscax.dll	0x5F7078	msrdcw.exe
+##	mstscax.dll	0x5F7090	Authority
+##	mstscax.dll	0x5F70E0	Site
+##	mstscax.dll	0x5F70F0	Resource
+##	mstscax.dll	0x5F7108	Redirect
+##	mstscax.dll	0x5F7120	Client
+##	mstscax.dll	0x5F7318	https://login.windows.net
+##	mstscax.dll	0x5F7418	Adal Exception
+##	mstscax.dll	0x5F7600	RDPClient:994A4F0F-FA6E-42C6-AEDD-3C3CE2FA235F
+##	mstscax.dll	0x5F76B8	domain_hint
+##	mstscax.dll	0x5F76D0	LoginHint
+##	mstscax.dll	0x5F76E8	resource
+##	mstscax.dll	0x5F7700	authority
+##	mstscax.dll	0x5F7718	validateAuthority
+##	mstscax.dll	0x5F7740	scope
+##	mstscax.dll	0x5F7750	logon_cert
+##	mstscax.dll	0x5F7768	site_id
+##	mstscax.dll	0x5F7778	display
+##	mstscax.dll	0x5F7788	popup
+##	mstscax.dll	0x5F8108	AudioPlaybackDevice
+##	mstscax.dll	0x5F8190	AudioCaptureDevice
+##	mstscax.dll	0x5F81F8	EnableMediaOptimizations
+##	mstscax.dll	0x5F8278	RequestSessionId
+##	mstscax.dll	0x5F82A0	IgnoreClientSideMouseInput
+##	mstscax.dll	0x5F8500	KDCProxyName
+##	mstscax.dll	0x5F8560	RDGIsKDCProxy
+##	mstscax.dll	0x5F8580	ConnectToChildSession
+##	mstscax.dll	0x5F8618	ShowSessionDiagnostics
+##	mstscax.dll	0x5F8AC0	FrameBufferRedirectionPresenter
+##	mstscax.dll	0x5F8B10	RdpPerfLogger
+##	mstscax.dll	0x5F8B98	EnableRemoteTouchVisuals
+##	mstscax.dll	0x5F8C20	DisableFullScreenHotkey
+##	mstscax.dll	0x5F8C98	MaximumTouchContacts
+##	mstscax.dll	0x5F8E50	ShowGatewayInformation
+##	mstscax.dll	0x5F8ED8	DisableSeamlessLanguageBar
+##	mstscax.dll	0x5F8F70	AppContainerID
+##	mstscax.dll	0x5F8FF8	MonitorGapWidth
+##	mstscax.dll	0x5F9070	DisplayViewOrientation
+##	mstscax.dll	0x5F9140	CounterRotateTopLandscapeDisplay
+##	mstscax.dll	0x5F9290	IgnoreCursors
+##	mstscax.dll	0x5F92F0	DisableAutoReconnectComponent
+##	mstscax.dll	0x5F9398	EnableZoom
+##	mstscax.dll	0x5F93F8	IsCollabScenario
+##	mstscax.dll	0x5F9420	DisableH264HardwareDecode
+##	mstscax.dll	0x5FBA20	RdpPowerStateMonitorWindowClass
+##	mstscax.dll	0x5FBAC0	OnLocalSessionEnding
+##	mstscax.dll	0x5FBAF0	OnSystemResuming
+##	mstscax.dll	0x5FBB38	OnSystemSuspending
+##	mstscax.dll	0x5FBCC8	https://%s
+##	mstscax.dll	0x5FCE60	IAAClientAdapter::Initialize
+##	mstscax.dll	0x5FCEA0	CProxyRawTrans::CreateProxyConnection
+##	mstscax.dll	0x5FCEF0	Failed to get event log session
+##	mstscax.dll	0x5FCF30	TSAlloc m_pProxyCreds
+##	mstscax.dll	0x5FD128	CDuiCoreWindowDialogUIFragment
+##	mstscax.dll	0x5FE6A0	ResourceType
+##	mstscax.dll	0x5FE6C0	RAIL
+##	mstscax.dll	0x5FE6D0	DESKTOP
+##	mstscax.dll	0x5FE6E0	ClientType
+##	mstscax.dll	0x5FE718	ResourceAlias
+##	mstscax.dll	0x5FE758	ErrorSource
+##	mstscax.dll	0x5FE790	ErrorOperation
+##	mstscax.dll	0x5FE7B0	UnknownClientOperation
+##	mstscax.dll	0x5FE800	PredecessorConnectionId
+##	mstscax.dll	0x5FE8C8	ErrorCode
+##	mstscax.dll	0x5FE948	ActivityType
+##	mstscax.dll	0x5FE9A0	Final
+##	mstscax.dll	0x5FE9C8	Type
+##	mstscax.dll	0x5FE9D8	Start
+##	mstscax.dll	0x5FE9E8	ActivityId
+##	mstscax.dll	0x5FEA00	Timestamp
+##	mstscax.dll	0x5FEA38	RoleInstance
+##	mstscax.dll	0x5FEA58	Checkpoint
+##	mstscax.dll	0x5FEA70	CheckpointName
+##	mstscax.dll	0x5FEAC0	WINDOWS
+##	mstscax.dll	0x5FEB30	LamportTimestamp
+##	mstscax.dll	0x5FEB58	Component
+##	mstscax.dll	0x5FEB70	ClientOS
+##	mstscax.dll	0x5FEBD0	ClientVersion
+##	mstscax.dll	0x600470	tooltips_class32
+##	mstscax.dll	0x600720	OcclusionStatusChange
+##	mstscax.dll	0x600750	DesktopSwitch
+##	mstscax.dll	0x600770	WinSta0_DesktopSwitch
+##	mstscax.dll	0x600F20	W32DrDeviceAsync
+##	mstscax.dll	0x600F48	W32DRDEV_ASYNCIO_PARAMS
+##	mstscax.dll	0x600FA0	DrDevice
+##	mstscax.dll	0x600FB8	DrDevProperty
+##	mstscax.dll	0x600FD8	DrFile
+##	mstscax.dll	0x601008	ProcObj
+##	mstscax.dll	0x601018	ThreadPoolReq
+##	mstscax.dll	0x601038	ThreadPool
+##	mstscax.dll	0x601050	W32DRDEV_OVERLAPPEDIO_PARAMS
+##	mstscax.dll	0x601090	W32DrLPT
+##	mstscax.dll	0x6010A8	W32Drive
+##	mstscax.dll	0x6010C8	RedirectDefaultPrinterOnly
+##	mstscax.dll	0x601100	W32DrAutoPrn
+##	mstscax.dll	0x601120	W32DrManualPrn
+##	mstscax.dll	0x601140	W32DrCOM
+##	mstscax.dll	0x601158	W32ProcObj
+##	mstscax.dll	0x601198	W32DrPRT
+##	mstscax.dll	0x6011B0	W32DrDeviceOverlapped
+##	mstscax.dll	0x6011E0	W32DispatchQueue
+##	mstscax.dll	0x601208	DrQueue
+##	mstscax.dll	0x601218	DeviceUpdateClass
+##	mstscax.dll	0x601E10	MFVideoFormat_RGB32
+##	mstscax.dll	0x601E38	MFVideoFormat_RGB24
+##	mstscax.dll	0x601E60	MFVideoFormat_AI44
+##	mstscax.dll	0x601E88	MFVideoFormat_ARGB32
+##	mstscax.dll	0x601EB8	MFVideoFormat_RGB8
+##	mstscax.dll	0x601EE0	MFMediaType_Audio
+##	mstscax.dll	0x601F08	MFVideoFormat_RGB565
+##	mstscax.dll	0x601F38	MFVideoFormat_RGB555
+##	mstscax.dll	0x601F68	MFVideoFormat_UYVY
+##	mstscax.dll	0x601F90	MFVideoFormat_NV12
+##	mstscax.dll	0x601FB8	MFVideoFormat_Y41T
+##	mstscax.dll	0x601FE0	MFVideoFormat_Y41P
+##	mstscax.dll	0x602008	MFVideoFormat_I420
+##	mstscax.dll	0x602030	MFVideoFormat_AYUV
+##	mstscax.dll	0x602058	MFVideoFormat_NV11
+##	mstscax.dll	0x602080	MFVideoFormat_IYUV
+##	mstscax.dll	0x6020A8	MFVideoFormat_DV50
+##	mstscax.dll	0x6020D0	MFVideoFormat_DV25
+##	mstscax.dll	0x6020F8	MFVideoFormat_DVH1
+##	mstscax.dll	0x602120	MFVideoFormat_DVC
+##	mstscax.dll	0x602148	MFVideoFormat_YVU9
+##	mstscax.dll	0x602170	MFVideoFormat_YUY2
+##	mstscax.dll	0x602198	MFVideoFormat_YVYU
+##	mstscax.dll	0x6021C0	MFVideoFormat_YV12
+##	mstscax.dll	0x6021E8	MFVideoFormat_H265
+##	mstscax.dll	0x602210	MFVideoFormat_H264
+##	mstscax.dll	0x602238	MFVideoFormat_HEVC
+##	mstscax.dll	0x602260	MFVideoFormat_H264_ES
+##	mstscax.dll	0x602290	MFVideoFormat_DVSD
+##	mstscax.dll	0x6022B8	MFVideoFormat_DVHD
+##	mstscax.dll	0x6022E0	MFVideoFormat_H263
+##	mstscax.dll	0x602308	MFVideoFormat_DVSL
+##	mstscax.dll	0x602330	MFVideoFormat_MP4V
+##	mstscax.dll	0x602358	MFVideoFormat_MP4S
+##	mstscax.dll	0x602380	MFVideoFormat_VP80
+##	mstscax.dll	0x6023A8	MFVideoFormat_MPEG2
+##	mstscax.dll	0x6023D0	MFVideoFormat_M4S2
+##	mstscax.dll	0x6023F8	MFVideoFormat_HEVC_ES
+##	mstscax.dll	0x602428	MFVideoFormat_MP43
+##	mstscax.dll	0x602450	MFVideoFormat_MJPG
+##	mstscax.dll	0x602478	MFVideoFormat_WMV2
+##	mstscax.dll	0x6024A0	MFVideoFormat_WMV1
+##	mstscax.dll	0x6024C8	MFVideoFormat_WVC1
+##	mstscax.dll	0x6024F0	MFVideoFormat_WMV3
+##	mstscax.dll	0x602518	MFVideoFormat_MPG1
+##	mstscax.dll	0x602540	MFVideoFormat_VP90
+##	mstscax.dll	0x602568	MFVideoFormat_MSS2
+##	mstscax.dll	0x602590	MFVideoFormat_MSS1
+##	mstscax.dll	0x6025B8	WMMEDIASUBTYPE_VIDEOIMAGE
+##	mstscax.dll	0x6025F0	MFPerceptionFormat_PoseTracking
+##	mstscax.dll	0x602630	WMMEDIASUBTYPE_WVP2
+##	mstscax.dll	0x602658	WMMEDIASUBTYPE_WMVP
+##	mstscax.dll	0x602680	MFVideoFormat_L8
+##	mstscax.dll	0x6026A8	MFVideoFormat_420O
+##	mstscax.dll	0x6026D0	MFVideoFormat_D16
+##	mstscax.dll	0x6026F8	MFVideoFormat_L16
+##	mstscax.dll	0x602720	PROPSETID_VIDCAP_SELECTOR
+##	mstscax.dll	0x602758	PROPSETID_VIDCAP_CAMERACONTROL
+##	mstscax.dll	0x602798	PROPSETID_VIDCAP_VIDEODECODER
+##	mstscax.dll	0x6027D8	PROPSETID_VIDCAP_VIDEOENCODER
+##	mstscax.dll	0x602820	MF_DEVICESTREAM_ATTRIBUTE_FRAMESOURCE_TYPES
+##	mstscax.dll	0x602878	WMMEDIASUBTYPE_WMVA
+##	mstscax.dll	0x6028A0	PROPSETID_VIDCAP_VIDEOPROCAMP
+##	mstscax.dll	0x6028E0	MF_DEVICESTREAM_STREAM_CATEGORY
+##	mstscax.dll	0x602920	KSEVENTSETID_VIDCAPNotify
+##	mstscax.dll	0x602958	PROPSETID_VIDCAP_DROPPEDFRAMES
+##	mstscax.dll	0x602998	KSPROPSETID_Topology
+##	mstscax.dll	0x6029C8	KSPROPSETID_Pin
+##	mstscax.dll	0x6029E8	PROPSETID_VIDCAP_TVAUDIO
+##	mstscax.dll	0x602A20	PROPSETID_VIDCAP_CROSSBAR
+##	mstscax.dll	0x602A58	PROPSETID_VIDCAP_VIDEOCONTROL
+##	mstscax.dll	0x602AF0	KSPROPERTYSETID_ExtendedCameraControl
+##	mstscax.dll	0x602B40	KSPROPSETID_General
+##	mstscax.dll	0x602B68	KSPROPSETID_Frame
+##	mstscax.dll	0x602B90	KSPROPSETID_DevInstPropertySet
+##	mstscax.dll	0x603FA8	Bad order header
+##	mstscax.dll	0x604048	Bad TS_FRAME_MARKER_ORDER
+##	mstscax.dll	0x604080	Bad TS_SWITCH_SURFACE_ORDER
+##	mstscax.dll	0x6040D0	Bad TS_CREATE_OFFSCR_BITMAP_ORDER
+##	mstscax.dll	0x604168	Bad TS_CACHE_BRUSH_ORDER
+##	mstscax.dll	0x6041A0	Bad TS_CACHE_GLYPH_ORDER_REV2
+##	mstscax.dll	0x6041E0	Bad TS_SECONDARY_ORDER_HEADER
+##	mstscax.dll	0x604220	Bad TS_CACHE_GLYPH_ORDER
+##	mstscax.dll	0x6051C0	CAAHttpClientTunnel::OnDisconnected
+##	mstscax.dll	0x605210	m_packetHelper.HandleFullPacketRead failed
+##	mstscax.dll	0x605268	ParseTunnelAuthResponse failed
+##	mstscax.dll	0x6052A8	Tunnel authorization failed
+##	mstscax.dll	0x6052E0	Receive tunnel authorize response failed
+##	mstscax.dll	0x607468	SkipClean
+##	mstscax.dll	0x607480	EncDirty
+##	mstscax.dll	0x607498	SkipReduced
+##	mstscax.dll	0x6074B0	SkipProg
+##	mstscax.dll	0x6074C8	Motion
+##	mstscax.dll	0x6074D8	ExtMotion
+##	mstscax.dll	0x6074F0	VidProg
+##	mstscax.dll	0x607500	VidAvcSkip
+##	mstscax.dll	0x607518	VidEncDirt
+##	mstscax.dll	0x607530	VidEncSkip
+##	mstscax.dll	0x69EFD8	RDPClient_TCP
+##	mstscax.dll	0x69EFF8	RDPClient_GFX
+##	mstscax.dll	0x69F018	RDPClient_Gateway_UDP
+##	mstscax.dll	0x69F048	RDPClient_Gateway
+##	mstscax.dll	0x69F070	RDPClient_UDPLOSSY
+##	mstscax.dll	0x69F098	RDPClient_UDP
+##	mstscax.dll	0x69F0B8	RDPClient_ADAL
+##	mstscax.dll	0x69F0D8	RDPClient_DTLS
+##	mstscax.dll	0x69F0F8	RDPClient_SSL
+##	mstscax.dll	0x69F118	RDPClient_Gateway_UDPLOSSY
+##	mstscax.dll	0x69F150	RDPClient_RemoteApp
+##	mstscax.dll	0x69F180	RDV::RDP::Encoder::BytesPerFlush
+##	mstscax.dll	0x6A0510	NotConnected
+##	mstscax.dll	0x6A0530	Disconnecting
+##	mstscax.dll	0x6A0550	Connecting
+##	mstscax.dll	0x6A0568	Connected
+##	mstscax.dll	0x6A3F60	Bad CacheStreamBitmapNextPDU size
+##	mstscax.dll	0x6A3FA8	Bad CreateNineGridBitmap size
+##	mstscax.dll	0x6A4048	DrawNineGridSupportLevel
+##	mstscax.dll	0x6A4080	DrawNineGridEmulate
+##	mstscax.dll	0x6A40A8	DrawNineGridCacheSize
+##	mstscax.dll	0x6A40D8	DrawNineGridCacheEntries
+##	mstscax.dll	0x6A42A0	Read past end of glyph data
+##	mstscax.dll	0x6A42D8	Bad glyph length
+##	mstscax.dll	0x6A4300	Unicode data length larger than packet
+##	mstscax.dll	0x6A5590	MicrosoftTabletPenServiceProperty
+##	mstscax.dll	0x6A5638	Allow Background Input
+##	mstscax.dll	0x6A6058	kbd106n.dll
+##	mstscax.dll	0x6A6070	f3ahvoas.dll
+##	mstscax.dll	0x6A6090	IMM32.DLL
+##	mstscax.dll	0x6A60A8	USER32.DLL
+##	mstscax.dll	0x6A61A0	WM_SYSKEYUP
+##	mstscax.dll	0x6A61B8	WM_KEYDOWN
+##	mstscax.dll	0x6A61D0	WM_KEYUP
+##	mstscax.dll	0x6A61E8	Unknown msg
+##	mstscax.dll	0x6A6210	WM_MOUSEMOVE
+##	mstscax.dll	0x6A6230	WM_LBUTTONDOWN
+##	mstscax.dll	0x6A6250	WM_RBUTTONDOWN
+##	mstscax.dll	0x6A6270	WM_MBUTTONDOWN
+##	mstscax.dll	0x6A6290	WM_LBUTTONUP
+##	mstscax.dll	0x6A62B0	WM_RBUTTONUP
+##	mstscax.dll	0x6A62D0	WM_MBUTTONUP
+##	mstscax.dll	0x6A62F0	WM_RBUTTONDBLCLK
+##	mstscax.dll	0x6A6318	WM_MBUTTONDBLCLK
+##	mstscax.dll	0x6A6340	WM_MOUSEWHEEL
+##	mstscax.dll	0x6A6360	WM_XBUTTONDOWN
+##	mstscax.dll	0x6A6380	WM_XBUTTONUP
+##	mstscax.dll	0x6A63A0	WM_XBUTTONDBLCLK
+##	mstscax.dll	0x6A63E8	WM_WHATSWRONGWITHYOU
+##	mstscax.dll	0x6A6C58	idTitle
+##	mstscax.dll	0x6A6CC0	idWarningText
+##	mstscax.dll	0x6A6D28	idPublisherName
+##	mstscax.dll	0x6A6D70	idPublisherLabel
+##	mstscax.dll	0x6A6DB0	idServerName
+##	mstscax.dll	0x6A6DF8	idTrustRedirections
+##	mstscax.dll	0x6A6E58	idDeviceList
+##	mstscax.dll	0x6A6EA8	deviceEntry
+##	mstscax.dll	0x6A74B0	idServerNameLabel
+##	mstscax.dll	0x6A74D8	idCertificateSubject
+##	mstscax.dll	0x6A7538	idDontWarn
+##	mstscax.dll	0x6A7588	idContinue
+##	mstscax.dll	0x6A7AA8	idLine1
+##	mstscax.dll	0x6A7AE0	idLine2
+##	mstscax.dll	0x6A7B18	idLine3
+##	mstscax.dll	0x6A7B50	idLine4
+##	mstscax.dll	0x6A7DD0	idLogonMessage
+##	mstscax.dll	0x6A7E18	idSavePreference
+##	mstscax.dll	0x6A8180	CC_CONNECTPENDING
+##	mstscax.dll	0x6A81A8	CC_WAITINGFORDEMANDACTIVE
+##	mstscax.dll	0x6A81E0	CC_SENDINGCONFIRMACTIVE1
+##	mstscax.dll	0x6A8218	CC_SENDINGSYNC1
+##	mstscax.dll	0x6A8238	CC_SENDINGCOOPCONTROL
+##	mstscax.dll	0x6A8268	CC_SENDINGGRANTCONTROL
+##	mstscax.dll	0x6A8298	CC_CONNECTED
+##	mstscax.dll	0x6A82B8	CC_SENDING_SHUTDOWPDU
+##	mstscax.dll	0x6A82E8	CC_SENT_SHUTDOWNPDU
+##	mstscax.dll	0x6A8310	CC_PENDING_SHUTDOWN
+##	mstscax.dll	0x6A8338	CC_PREPARING_CONNECTION
+##	mstscax.dll	0x6A8368	CC_STATE_INVALID
+##	mstscax.dll	0x6A8390	CC_PENDING_DISCONNECT
+##	mstscax.dll	0x6A83C0	CC_EVT_STARTCONNECT
+##	mstscax.dll	0x6A83E8	CC_EVT_ONCONNECTOK
+##	mstscax.dll	0x6A8410	CC_EVT_ONDEMANDACTIVE
+##	mstscax.dll	0x6A8440	CC_EVT_SENTOK
+##	mstscax.dll	0x6A8460	CC_EVT_ONBUFFERAVAILABLE
+##	mstscax.dll	0x6A8498	CC_EVT_ONDEACTIVATEALL
+##	mstscax.dll	0x6A84C8	CC_EVT_DISCONNECT
+##	mstscax.dll	0x6A84F0	CC_EVT_ONDISCONNECTED
+##	mstscax.dll	0x6A8520	CC_EVT_SHUTDOWN
+##	mstscax.dll	0x6A8540	CC_EVT_ONSHUTDOWNDENIED
+##	mstscax.dll	0x6A8570	CC_EVT_DISCONNECT_AND_EXIT
+##	mstscax.dll	0x6A85A8	CC_EVT_PREPARE_CONNECTION
+##	mstscax.dll	0x6A94C8	SLHeader
+##	mstscax.dll	0x6A94E0	SLDataPacket
+##	mstscax.dll	0x6A9500	SLSecurityPacket
+##	mstscax.dll	0x6A9528	SLLicensingPacket
+##	mstscax.dll	0x6A9550	SLAutodetectPacket
+##	mstscax.dll	0x6A9578	SLHeartbeatPacket
+##	mstscax.dll	0x6A95A0	SLInitiateMTPacket
+##	mstscax.dll	0x6A95C8	SLRedirectionPacket
+##	mstscax.dll	0x6A95F0	NetUserDataPacket
+##	mstscax.dll	0x6A9618	MTHeader
+##	mstscax.dll	0x6A9630	MTSubHeader
+##	mstscax.dll	0x6A9648	DemandActiveDataPacket
+##	mstscax.dll	0x6A9678	ShareControlHeader
+##	mstscax.dll	0x6A96A0	ShareDataHeader
+##	mstscax.dll	0x6A96C0	MousePointerPacket
+##	mstscax.dll	0x6A96E8	InputModeChangePacket
+##	mstscax.dll	0x6A9718	FontMapPacket
+##	mstscax.dll	0x6A9738	PlaySoundPacket
+##	mstscax.dll	0x6A9758	SessionInfoPacket
+##	mstscax.dll	0x6A9780	KeyboardIndicatorsPacket
+##	mstscax.dll	0x6A97B8	KeyboardIMEStatusPacket
+##	mstscax.dll	0x6A97E8	SetErrorInfoPacket
+##	mstscax.dll	0x6A9810	AutoReconnectStatusPacket
+##	mstscax.dll	0x6A9848	StatusInfoPacket
+##	mstscax.dll	0x6A9870	MonitorLayoutPacket
+##	mstscax.dll	0x6A9898	ServerRedirectionPacket
+##	mstscax.dll	0x6A98C8	DemandActivePacket
+##	mstscax.dll	0x6A98F0	DeactivateAllPacket
+##	mstscax.dll	0x6A9918	UpdateOrdersPacket
+##	mstscax.dll	0x6A9940	UpdateBitmapPacket
+##	mstscax.dll	0x6A9968	UpdateSurfacePacket
+##	mstscax.dll	0x6A9990	UpdatePalettePacket
+##	mstscax.dll	0x6A99B8	UpdateSyncPacket
+##	mstscax.dll	0x6A99E0	Unknown
+##	mstscax.dll	0x6AA898	TransportPoint
+##	mstscax.dll	0x6AA928	FastPathPoint
+##	mstscax.dll	0x6AA9D0	TransportFilter
+##	mstscax.dll	0x6AAB30	SSLFilter
+##	mstscax.dll	0x6AD140	Bad TS_PTRMSGTYPE_POSITION
+##	mstscax.dll	0x6AD178	Bad TS_PTRMSGTYPE_SYSTEM
+##	mstscax.dll	0x6AD1B0	Bad TS_PTRMSGTYPE_COLOR
+##	mstscax.dll	0x6AD1E0	Bad TS_PTRMSGTYPE_POINTER
+##	mstscax.dll	0x6AD218	Bad TS_PTRMSGTYPE_CACHED
+##	mstscax.dll	0x6AD3A8	X224
+##	mstscax.dll	0x6AD848	supported
+##	mstscax.dll	0x6AD860	not supported
+##	mstscax.dll	0x6AE090	Bad TS_SHAREDATAHEADER len [expected %u got %u]
+##	mstscax.dll	0x6AE0F0	OnSlowPathUpdateReceived failed
+##	mstscax.dll	0x6AE130	Bad TS_POINTER_PDU_DATA len [expected %u got %u]
+##	mstscax.dll	0x6AE198	CM_SlowPathPDU failed
+##	mstscax.dll	0x6AE1D0	Bad TS_INPUT_MODE_CHANGE_PDU len [expected %u got %u]
+##	mstscax.dll	0x6AE2C8	SP_OnPlaySoundPDU failed
+##	mstscax.dll	0x6AE300	Bad TS_SAVE_SESSION_INFO_PDU_DATA len [expected %u got %u]
+##	mstscax.dll	0x6AE378	CO_OnSaveSessionInfoPDU failed
+##	mstscax.dll	0x6AEBD0	Bad TS_UPDATE_HDR_DATA len [expected %u got %u]
+##	mstscax.dll	0x6AEC30	Bad TS_UPDATE_ORDERS_PDU_DATA len [expected %u got %u]
+##	mstscax.dll	0x6AED40	TS_INFOTYPE_LOGON_EXTENDED_INFO logon info can not read size
+##	mstscax.dll	0x6AEDC0	TS_INFOTYPE_LOGON_EXTENDED_INFO logon info wrong size
+##	mstscax.dll	0x6AEFF8	IH_STATE_INIT
+##	mstscax.dll	0x6AF018	IH_STATE_ACTIVE
+##	mstscax.dll	0x6AF038	IH_STATE_SUSPENDED
+##	mstscax.dll	0x6AF060	IH_STATE_PENDACTIVE
+##	mstscax.dll	0x6AF088	IH_STATE_INVALID
+##	mstscax.dll	0x6AF0B0	IH_FSM_INIT
+##	mstscax.dll	0x6AF0C8	IH_FSM_ENABLE
+##	mstscax.dll	0x6AF0E8	IH_FSM_DISABLE
+##	mstscax.dll	0x6AF108	IH_FSM_TERM
+##	mstscax.dll	0x6AF120	IH_FSM_FOCUS_LOSE
+##	mstscax.dll	0x6AF148	IH_FSM_FOCUS_GAIN
+##	mstscax.dll	0x6AF170	IH_FSM_INPUT
+##	mstscax.dll	0x6AF190	IH_FSM_BUFFERAVAILABLE
+##	mstscax.dll	0x6AF1C0	IH_FSM_FINISHENABLE
+##	mstscax.dll	0x6B0910	Created
+##	mstscax.dll	0x6B0920	Opened
+##	mstscax.dll	0x6B0930	xn--
+##	mstscax.dll	0x6B0940	normaliz.dll
+##	mstscax.dll	0x6B0B08	crypt32.dll
+##	mstscax.dll	0x6B0B38	VS_VERSION_INFO
+##	mstscax.dll	0x6B0B58	StringFileInfo
+##	mstscax.dll	0x6B0B78	FileVersion
+##	mstscax.dll	0x6B0B90	JanFebMarAprMayJunJulAugSepOctNovDec
+##	mstscax.dll	0x6B0BE8	userenv.dll
+##	mstscax.dll	0x6B0D50	SHELL32.DLL
+##	mstscax.dll	0x6B0DB0	MSTSC_
+##	mstscax.dll	0x6B0DC0	bcache_lock.bmc
+##	mstscax.dll	0x6B3228	TestRecordingClass
+##	mstscax.dll	0x6B3250	TestRecordingWindow
+##	mstscax.dll	0x6B33B0	SOLID
+##	mstscax.dll	0x6B33C0	CACHE
+##	mstscax.dll	0x6B33D0	SURF2SURF
+##	mstscax.dll	0x6B34B0	UNKNOWN
+##	mstscax.dll	0x6B3520	ALPHA
+##	mstscax.dll	0x6B35A8	RDPVisualizer
+##	mstscax.dll	0x6B35C8	RDP Debug Visualizer
+##	mstscax.dll	0x6B3A98	RDP Vizualizer - PAUSED
+##	mstscax.dll	0x6B3AC8	RDP Vizualizer - ACTIVE
+##	mstscax.dll	0x6B3AF8	RDP Vizualizer - SINGLESTEP
+##	mstscax.dll	0x6B3B30	Consolas
+##	mstscax.dll	0x6B4D98	XTapType_ClientShell
+##	mstscax.dll	0x6B4DC8	XTapType_Unknown
+##	mstscax.dll	0x6B4DF0	XTapType_TestController
+##	mstscax.dll	0x6B4E20	XTapType_Connection
+##	mstscax.dll	0x6B4E50	XTapType_ClientShellAndConnections
+##	mstscax.dll	0x6B4E98	XTapType_Publishing
+##	mstscax.dll	0x6B4EE8	RdpDirectServerTcpPort
+##	mstscax.dll	0x6B4F18	RdpDirectServerName
+##	mstscax.dll	0x6B4F40	gatewaytransporttype
+##	mstscax.dll	0x6B4F70	gatewayusagemethod
+##	mstscax.dll	0x6B4F98	gatewayhostname
+##	mstscax.dll	0x6B4FB8	gatewaycredentialsource
+##	mstscax.dll	0x6B4FE8	ConnectModeString
+##	mstscax.dll	0x6B5620	XRDPTAP_PDU_TYPE_NOTIFICATION_STATE
+##	mstscax.dll	0x6B5668	XRDPTAP_STATE_SHELL_CONNECTED
+##	mstscax.dll	0x6B56A8	XRDPTAP_STATE_INVALID
+##	mstscax.dll	0x6B56D8	XRDPTAP_STATE_CONNECTED
+##	mstscax.dll	0x6B5708	XRDPTAP_STATE_SHELL_TERMINATED
+##	mstscax.dll	0x6B5748	XRDPTAP_STATE_DISCONNECTED
+##	mstscax.dll	0x6B5780	XRDPTAP_STATE_LOGGEDON
+##	mstscax.dll	0x6B57B0	XRDPTAP_STATE_CONNECTING
+##	mstscax.dll	0x6B57E8	XRDPTAP_STATE_TERMINATED
+##	mstscax.dll	0x6B7C08	sr-SP-Latn
+##	mstscax.dll	0x6B7C20	sr-Latn-CS
+##	mstscax.dll	0x6B7C38	sr-SP-Cyrl
+##	mstscax.dll	0x6B7C50	sr-Cyrl-CS
+##	mstscax.dll	0x6B7C68	sr-BA-Latn
+##	mstscax.dll	0x6B7C80	sr-Latn-BA
+##	mstscax.dll	0x6B7C98	sr-BA-Cyrl
+##	mstscax.dll	0x6B7CB0	sr-Cyrl-BA
+##	mstscax.dll	0x6B7CC8	iu-Latn-CA
+##	mstscax.dll	0x6B7CE8	bs-Cyrl-BA
+##	mstscax.dll	0x6B7D00	iu-CA-Latn
+##	mstscax.dll	0x6B7D18	bs-Latn-BA
+##	mstscax.dll	0x6B7D30	bs-BA-Cyrl
+##	mstscax.dll	0x6B7D48	zh-Hant
+##	mstscax.dll	0x6B7D58	bs-BA-Latn
+##	mstscax.dll	0x6B7D70	zh-Hans
+##	mstscax.dll	0x6B7D80	zh-CHT
+##	mstscax.dll	0x6B7D90	zh-CHS
+##	mstscax.dll	0x6B7EC8	Locale
+##	mstscax.dll	0x6B8318	ca-ES
+##	mstscax.dll	0x6B8328	bg-BG
+##	mstscax.dll	0x6B8338	cs-CZ
+##	mstscax.dll	0x6B8348	zh-TW
+##	mstscax.dll	0x6B8358	de-DE
+##	mstscax.dll	0x6B8368	da-DK
+##	mstscax.dll	0x6B8378	en-US
+##	mstscax.dll	0x6B8388	el-GR
+##	mstscax.dll	0x6B8398	fi-FI
+##	mstscax.dll	0x6B83A8	es-ES_tradnl
+##	mstscax.dll	0x6B83C8	he-IL
+##	mstscax.dll	0x6B83D8	fr-FR
+##	mstscax.dll	0x6B83E8	is-IS
+##	mstscax.dll	0x6B83F8	hu-HU
+##	mstscax.dll	0x6B8408	ja-JP
+##	mstscax.dll	0x6B8418	it-IT
+##	mstscax.dll	0x6B8428	nl-NL
+##	mstscax.dll	0x6B8438	ko-KR
+##	mstscax.dll	0x6B8448	pl-PL
+##	mstscax.dll	0x6B8458	nb-NO
+##	mstscax.dll	0x6B8468	rm-CH
+##	mstscax.dll	0x6B8478	pt-BR
+##	mstscax.dll	0x6B8488	ru-RU
+##	mstscax.dll	0x6B8498	ro-RO
+##	mstscax.dll	0x6B84A8	sk-SK
+##	mstscax.dll	0x6B84B8	hr-HR
+##	mstscax.dll	0x6B84C8	sv-SE
+##	mstscax.dll	0x6B84D8	sq-AL
+##	mstscax.dll	0x6B84E8	tr-TR
+##	mstscax.dll	0x6B84F8	th-TH
+##	mstscax.dll	0x6B8508	id-ID
+##	mstscax.dll	0x6B8518	ur-PK
+##	mstscax.dll	0x6B8528	be-BY
+##	mstscax.dll	0x6B8538	uk-UA
+##	mstscax.dll	0x6B8548	et-EE
+##	mstscax.dll	0x6B8558	sl-SI
+##	mstscax.dll	0x6B8568	lt-LT
+##	mstscax.dll	0x6B8578	lv-LV
+##	mstscax.dll	0x6B8588	fa-IR
+##	mstscax.dll	0x6B8598	tg-Cyrl-TJ
+##	mstscax.dll	0x6B85B0	hy-AM
+##	mstscax.dll	0x6B85C0	vi-VN
+##	mstscax.dll	0x6B85D0	eu-ES
+##	mstscax.dll	0x6B85E0	az-Latn-AZ
+##	mstscax.dll	0x6B85F8	mk-MK
+##	mstscax.dll	0x6B8608	hsb-DE
+##	mstscax.dll	0x6B8618	ts-ZA
+##	mstscax.dll	0x6B8628	st-ZA
+##	mstscax.dll	0x6B8638	ve-ZA
+##	mstscax.dll	0x6B8648	tn-ZA
+##	mstscax.dll	0x6B8658	zu-ZA
+##	mstscax.dll	0x6B8668	xh-ZA
+##	mstscax.dll	0x6B8678	ka-GE
+##	mstscax.dll	0x6B8688	af-ZA
+##	mstscax.dll	0x6B8698	hi-IN
+##	mstscax.dll	0x6B86A8	fo-FO
+##	mstscax.dll	0x6B86B8	se-NO
+##	mstscax.dll	0x6B86C8	mt-MT
+##	mstscax.dll	0x6B86D8	ms-MY
+##	mstscax.dll	0x6B86E8	yi-001
+##	mstscax.dll	0x6B86F8	ky-KG
+##	mstscax.dll	0x6B8708	kk-KZ
+##	mstscax.dll	0x6B8718	tk-TM
+##	mstscax.dll	0x6B8728	sw-KE
+##	mstscax.dll	0x6B8738	tt-RU
+##	mstscax.dll	0x6B8748	uz-Latn-UZ
+##	mstscax.dll	0x6B8760	pa-IN
+##	mstscax.dll	0x6B8770	bn-IN
+##	mstscax.dll	0x6B8780	or-IN
+##	mstscax.dll	0x6B8790	gu-IN
+##	mstscax.dll	0x6B87A0	te-IN
+##	mstscax.dll	0x6B87B0	ta-IN
+##	mstscax.dll	0x6B87C0	ml-IN
+##	mstscax.dll	0x6B87D0	kn-IN
+##	mstscax.dll	0x6B87E0	mr-IN
+##	mstscax.dll	0x6B87F0	as-IN
+##	mstscax.dll	0x6B8800	mn-MN
+##	mstscax.dll	0x6B8810	sa-IN
+##	mstscax.dll	0x6B8820	cy-GB
+##	mstscax.dll	0x6B8830	bo-CN
+##	mstscax.dll	0x6B8840	lo-LA
+##	mstscax.dll	0x6B8850	km-KH
+##	mstscax.dll	0x6B8860	gl-ES
+##	mstscax.dll	0x6B8870	my-MM
+##	mstscax.dll	0x6B8880	mni-IN
+##	mstscax.dll	0x6B8890	kok-IN
+##	mstscax.dll	0x6B88A0	syr-SY
+##	mstscax.dll	0x6B88B0	sd-Deva-IN
+##	mstscax.dll	0x6B88C8	chr-Cher-US
+##	mstscax.dll	0x6B88E0	si-LK
+##	mstscax.dll	0x6B88F0	am-ET
+##	mstscax.dll	0x6B8900	iu-Cans-CA
+##	mstscax.dll	0x6B8918	ks-Arab
+##	mstscax.dll	0x6B8928	tzm-Arab-MA
+##	mstscax.dll	0x6B8940	fy-NL
+##	mstscax.dll	0x6B8950	ne-NP
+##	mstscax.dll	0x6B8960	fil-PH
+##	mstscax.dll	0x6B8970	ps-AF
+##	mstscax.dll	0x6B8980	bin-NG
+##	mstscax.dll	0x6B8990	dv-MV
+##	mstscax.dll	0x6B89A0	ha-Latn-NG
+##	mstscax.dll	0x6B89B8	ff-Latn-NG
+##	mstscax.dll	0x6B89D0	yo-NG
+##	mstscax.dll	0x6B89E0	ibb-NG
+##	mstscax.dll	0x6B89F0	nso-ZA
+##	mstscax.dll	0x6B8A00	quz-BO
+##	mstscax.dll	0x6B8A10	lb-LU
+##	mstscax.dll	0x6B8A20	ba-RU
+##	mstscax.dll	0x6B8A30	ig-NG
+##	mstscax.dll	0x6B8A40	kl-GL
+##	mstscax.dll	0x6B8A50	om-ET
+##	mstscax.dll	0x6B8A60	kr-Latn-NG
+##	mstscax.dll	0x6B8A78	gn-PY
+##	mstscax.dll	0x6B8A88	ti-ET
+##	mstscax.dll	0x6B8A98	la-001
+##	mstscax.dll	0x6B8AA8	haw-US
+##	mstscax.dll	0x6B8AB8	ii-CN
+##	mstscax.dll	0x6B8AC8	so-SO
+##	mstscax.dll	0x6B8AD8	arn-CL
+##	mstscax.dll	0x6B8AE8	pap-029
+##	mstscax.dll	0x6B8AF8	br-FR
+##	mstscax.dll	0x6B8B08	moh-CA
+##	mstscax.dll	0x6B8B18	mi-NZ
+##	mstscax.dll	0x6B8B28	ug-CN
+##	mstscax.dll	0x6B8B38	co-FR
+##	mstscax.dll	0x6B8B48	oc-FR
+##	mstscax.dll	0x6B8B58	sah-RU
+##	mstscax.dll	0x6B8B68	gsw-FR
+##	mstscax.dll	0x6B8B78	rw-RW
+##	mstscax.dll	0x6B8B88	quc-Latn-GT
+##	mstscax.dll	0x6B8BA0	prs-AF
+##	mstscax.dll	0x6B8BB0	wo-SN
+##	mstscax.dll	0x6B8BC0	ku-Arab-IQ
+##	mstscax.dll	0x6B8BD8	gd-GB
+##	mstscax.dll	0x6B8BE8	qps-ploca
+##	mstscax.dll	0x6B8C00	qps-ploc
+##	mstscax.dll	0x6B8C18	ca-ES-valencia
+##	mstscax.dll	0x6B8C38	ar-IQ
+##	mstscax.dll	0x6B8C48	de-CH
+##	mstscax.dll	0x6B8C58	zh-CN
+##	mstscax.dll	0x6B8C68	es-MX
+##	mstscax.dll	0x6B8C78	en-GB
+##	mstscax.dll	0x6B8C88	it-CH
+##	mstscax.dll	0x6B8C98	fr-BE
+##	mstscax.dll	0x6B8CA8	nn-NO
+##	mstscax.dll	0x6B8CB8	nl-BE
+##	mstscax.dll	0x6B8CC8	ro-MD
+##	mstscax.dll	0x6B8CD8	pt-PT
+##	mstscax.dll	0x6B8CE8	sv-FI
+##	mstscax.dll	0x6B8CF8	ru-MD
+##	mstscax.dll	0x6B8D08	az-Cyrl-AZ
+##	mstscax.dll	0x6B8D20	ur-IN
+##	mstscax.dll	0x6B8D30	tn-BW
+##	mstscax.dll	0x6B8D40	dsb-DE
+##	mstscax.dll	0x6B8D50	ga-IE
+##	mstscax.dll	0x6B8D60	se-SE
+##	mstscax.dll	0x6B8D70	uz-Cyrl-UZ
+##	mstscax.dll	0x6B8D88	ms-BN
+##	mstscax.dll	0x6B8D98	pa-Arab-PK
+##	mstscax.dll	0x6B8DB0	bn-BD
+##	mstscax.dll	0x6B8DC0	mn-Mong-CN
+##	mstscax.dll	0x6B8DD8	ta-LK
+##	mstscax.dll	0x6B8DE8	tzm-Latn-DZ
+##	mstscax.dll	0x6B8E00	sd-Arab-PK
+##	mstscax.dll	0x6B8E18	ne-IN
+##	mstscax.dll	0x6B8E28	ks-Deva-IN
+##	mstscax.dll	0x6B8E40	quz-EC
+##	mstscax.dll	0x6B8E50	ff-Latn-SN
+##	mstscax.dll	0x6B8E68	qps-Latn-x-sh
+##	mstscax.dll	0x6B8E88	ti-ER
+##	mstscax.dll	0x6B8E98	ar-EG
+##	mstscax.dll	0x6B8EA8	qps-plocm
+##	mstscax.dll	0x6B8EC0	de-AT
+##	mstscax.dll	0x6B8ED0	zh-HK
+##	mstscax.dll	0x6B8EE0	es-ES
+##	mstscax.dll	0x6B8EF0	en-AU
+##	mstscax.dll	0x6B8F00	se-FI
+##	mstscax.dll	0x6B8F10	fr-CA
+##	mstscax.dll	0x6B8F20	dz-BT
+##	mstscax.dll	0x6B8F30	mn-Mong-MN
+##	mstscax.dll	0x6B8F48	ar-LY
+##	mstscax.dll	0x6B8F58	quz-PE
+##	mstscax.dll	0x6B8F68	de-LU
+##	mstscax.dll	0x6B8F78	zh-SG
+##	mstscax.dll	0x6B8F88	es-GT
+##	mstscax.dll	0x6B8F98	en-CA
+##	mstscax.dll	0x6B8FA8	hr-BA
+##	mstscax.dll	0x6B8FB8	fr-CH
+##	mstscax.dll	0x6B8FC8	tzm-Tfng-MA
+##	mstscax.dll	0x6B8FE0	smj-NO
+##	mstscax.dll	0x6B8FF0	zh-MO
+##	mstscax.dll	0x6B9000	ar-DZ
+##	mstscax.dll	0x6B9010	en-NZ
+##	mstscax.dll	0x6B9020	de-LI
+##	mstscax.dll	0x6B9030	fr-LU
+##	mstscax.dll	0x6B9040	es-CR
+##	mstscax.dll	0x6B9050	ar-MA
+##	mstscax.dll	0x6B9060	smj-SE
+##	mstscax.dll	0x6B9070	es-PA
+##	mstscax.dll	0x6B9080	en-IE
+##	mstscax.dll	0x6B9090	sma-NO
+##	mstscax.dll	0x6B90A0	fr-MC
+##	mstscax.dll	0x6B90B0	en-ZA
+##	mstscax.dll	0x6B90C0	ar-TN
+##	mstscax.dll	0x6B90D0	fr-029
+##	mstscax.dll	0x6B90E0	es-DO
+##	mstscax.dll	0x6B90F0	ar-OM
+##	mstscax.dll	0x6B9100	sma-SE
+##	mstscax.dll	0x6B9110	es-VE
+##	mstscax.dll	0x6B9120	en-JM
+##	mstscax.dll	0x6B9130	sms-FI
+##	mstscax.dll	0x6B9140	fr-RE
+##	mstscax.dll	0x6B9150	en-029
+##	mstscax.dll	0x6B9160	ar-YE
+##	mstscax.dll	0x6B9170	fr-CD
+##	mstscax.dll	0x6B9180	es-CO
+##	mstscax.dll	0x6B9190	smn-FI
+##	mstscax.dll	0x6B91A0	sr-Latn-RS
+##	mstscax.dll	0x6B91B8	en-BZ
+##	mstscax.dll	0x6B91C8	ar-SY
+##	mstscax.dll	0x6B91D8	fr-SN
+##	mstscax.dll	0x6B91E8	es-PE
+##	mstscax.dll	0x6B91F8	ar-JO
+##	mstscax.dll	0x6B9208	sr-Cyrl-RS
+##	mstscax.dll	0x6B9220	es-AR
+##	mstscax.dll	0x6B9230	en-TT
+##	mstscax.dll	0x6B9240	sr-Latn-ME
+##	mstscax.dll	0x6B9258	fr-CM
+##	mstscax.dll	0x6B9268	en-ZW
+##	mstscax.dll	0x6B9278	ar-LB
+##	mstscax.dll	0x6B9288	fr-CI
+##	mstscax.dll	0x6B9298	es-EC
+##	mstscax.dll	0x6B92A8	ar-KW
+##	mstscax.dll	0x6B92B8	sr-Cyrl-ME
+##	mstscax.dll	0x6B92D0	es-CL
+##	mstscax.dll	0x6B92E0	en-PH
+##	mstscax.dll	0x6B92F0	ar-AE
+##	mstscax.dll	0x6B9300	fr-ML
+##	mstscax.dll	0x6B9310	es-UY
+##	mstscax.dll	0x6B9320	en-ID
+##	mstscax.dll	0x6B9330	ar-BH
+##	mstscax.dll	0x6B9340	fr-MA
+##	mstscax.dll	0x6B9350	es-PY
+##	mstscax.dll	0x6B9360	en-HK
+##	mstscax.dll	0x6B9370	ar-QA
+##	mstscax.dll	0x6B9380	fr-HT
+##	mstscax.dll	0x6B9390	es-BO
+##	mstscax.dll	0x6B93A0	en-IN
+##	mstscax.dll	0x6B93B0	es-SV
+##	mstscax.dll	0x6B93C0	en-MY
+##	mstscax.dll	0x6B93D0	es-HN
+##	mstscax.dll	0x6B93E0	en-SG
+##	mstscax.dll	0x6B93F0	es-PR
+##	mstscax.dll	0x6B9400	es-NI
+##	mstscax.dll	0x6B9410	es-419
+##	mstscax.dll	0x6B9420	es-US
+##	mstscax.dll	0x6B9430	bs-Cyrl
+##	mstscax.dll	0x6B9440	es-CU
+##	mstscax.dll	0x6B9450	sr-Cyrl
+##	mstscax.dll	0x6B9460	bs-Latn
+##	mstscax.dll	0x6B9478	sr-Latn
+##	mstscax.dll	0x6B9490	az-Cyrl
+##	mstscax.dll	0x6B94B0	az-Latn
+##	mstscax.dll	0x6B94C8	uz-Cyrl
+##	mstscax.dll	0x6B94E0	iu-Cans
+##	mstscax.dll	0x6B94F0	mn-Cyrl
+##	mstscax.dll	0x6B9508	tzm-Tfng
+##	mstscax.dll	0x6B9520	tg-Cyrl
+##	mstscax.dll	0x6B9548	pa-Arab
+##	mstscax.dll	0x6B9558	uz-Latn
+##	mstscax.dll	0x6B9568	sd-Arab
+##	mstscax.dll	0x6B9578	mn-Mong
+##	mstscax.dll	0x6B9588	iu-Latn
+##	mstscax.dll	0x6B9598	chr-Cher
+##	mstscax.dll	0x6B95B0	ff-Latn
+##	mstscax.dll	0x6B95C0	tzm-Latn
+##	mstscax.dll	0x6B95D8	quc-Latn
+##	mstscax.dll	0x6B95F0	ha-Latn
+##	mstscax.dll	0x6B9600	ku-Arab
+##	mstscax.dll	0x6B9AF8	ServerDataIn.txt
+##	mstscax.dll	0x6B9D08	Kerberos
+##	mstscax.dll	0x6B9D58	pku2u
+##	mstscax.dll	0x6B9D68	RDSTLS
+##	mstscax.dll	0x6BAE88	hCertStore
+##	mstscax.dll	0x6BAEA0	keyHandle
+##	mstscax.dll	0x6BAED8	SmartCardPin
+##	mstscax.dll	0x6BAEF8	StringCbLength
+##	mstscax.dll	0x6BAF18	ConvertWstrToStr
+##	mstscax.dll	0x6BAF40	NCryptSetProperty
+##	mstscax.dll	0x6BAF68	0.0.0.0
+##	mstscax.dll	0x6BB020	CAAHttpClientRawTransport::InitializeInstance
+##	mstscax.dll	0x6BB130	CAAHttpClientRawTransport::Cleanup
+##	mstscax.dll	0x6BB1F0	RDG_IN_DATA
+##	mstscax.dll	0x6BB210	CAAHttpClientRawTransport::CreateInChannelRequest
+##	mstscax.dll	0x6BC190	CAAHttpClientRawTransport::SetPreAuthCookieHeader
+##	mstscax.dll	0x6BC1F8	Base64Decode
+##	mstscax.dll	0x6BC218	StringCchLength failed
+##	mstscax.dll	0x6BC248	TsCryptDecryptString failed
+##	mstscax.dll	0x6BC280	Cookie
+##	mstscax.dll	0x6BCF20	CAAHttpClientRawTransport::ProcessResponse401
+##	mstscax.dll	0x6BD028	WWW-Authenticate
+##	mstscax.dll	0x6BD0E0	GetResponseHeader failed
+##	mstscax.dll	0x6BD118	GetOrgIdClaimsToken
+##	mstscax.dll	0x6BD260	CAAHttpClientRawTransport::GetOrgIdClaimsToken
+##	mstscax.dll	0x6BD328	CAAHttpClientRawTransport
+##	mstscax.dll	0x6BD538	ppProfile
+##	mstscax.dll	0x6BD550	SetAlternateSPN
+##	mstscax.dll	0x6BD570	SetProxyHostNameAndPort
+##	mstscax.dll	0x6BD5A0	SetProxyUsage
+##	mstscax.dll	0x6BD638	AlternateSPN
+##	mstscax.dll	0x6BD658	InternalSetAuthScheme
+##	mstscax.dll	0x6BD688	isEnforced
+##	mstscax.dll	0x6BD6A0	pProxyUsage
+##	mstscax.dll	0x6BD6B8	isEnforcedByGP
+##	mstscax.dll	0x6BD6D8	isGPDefined
+##	mstscax.dll	0x6BD6F0	UseProxy
+##	mstscax.dll	0x6BD708	hGPKey
+##	mstscax.dll	0x6BD718	proxyHostName
+##	mstscax.dll	0x6BD738	AllowExplicitUseProxy
+##	mstscax.dll	0x6BD768	AllowExplicitProxyName
+##	mstscax.dll	0x6BD798	ProxyName
+##	mstscax.dll	0x6BD7B0	LogonMethod
+##	mstscax.dll	0x6BD7C8	pAuthSchemes
+##	mstscax.dll	0x6BD7E8	AllowExplicitLogonMethod
+##	mstscax.dll	0x6BEF28	RemoteApp Overlay Icon
+##	mstscax.dll	0x6BF1F0	SIZE_MINIMIZED
+##	mstscax.dll	0x6BF228	SIZE_MAXIMIZED
+##	mstscax.dll	0x6BF248	SIZE_RESTORED
+##	mstscax.dll	0x6BFC68	ReBarWindow32
+##	mstscax.dll	0x6BFC88	Shell_TrayWnd
+##	mstscax.dll	0x6BFCA8	RailLanguageBarDeskBand
+##	mstscax.dll	0x6BFCE0	CiceroUIWndFrame-TF_FloatingLangBar_WndTitle
+##	mstscax.dll	0x6C48D8	Arial
+##	mstscax.dll	0x6C4950	Rendering Info:
+##	mstscax.dll	0x6C4970	Frame Counter: %I64d
+##	mstscax.dll	0x6C49A0	Frames Received / Second: %d
+##	mstscax.dll	0x6C49E0	CV: %d %%
+##	mstscax.dll	0x6C4A08	Method: Client Composition
+##	mstscax.dll	0x6C4A40	Frames Rendered / Second: %d
+##	mstscax.dll	0x6CAF80	right
+##	mstscax.dll	0x6CAFA8	left
+##	mstscax.dll	0x6CAFB8	physicalHeight
+##	mstscax.dll	0x6CAFD8	orientation
+##	mstscax.dll	0x6CAFF0	bottom
+##	mstscax.dll	0x6CB000	physicalWidth
+##	mstscax.dll	0x6CB020	flags
+##	mstscax.dll	0x6CB030	desktopScaleFactor
+##	mstscax.dll	0x6CB058	deviceScaleFactor
+##	mstscax.dll	0x6CBDF0	Error initializing connection instance
+##	mstscax.dll	0x6CBE40	Channel WinHttpConnect failed
+##	mstscax.dll	0x6CBE80	CHttpIoConnectionWinHttp::Initialize
+##	mstscax.dll	0x6CBED0	CHttpIoSessionWinHttp::TryNextProxyInTheList
+##	mstscax.dll	0x6CBF30	WinHttpSetOption WINHTTP_OPTION_PROXY failed
+##	mstscax.dll	0x6CBF90	Failed to allocate CHttpIoRequestWinHttp
+##	mstscax.dll	0x6CC660	CHttpIoRequestWinHttp::GetStatusText
+##	mstscax.dll	0x6CC6B0	Error in WinHttpAddRequestHeaders
+##	mstscax.dll	0x6CC6F8	WinHttpQueryHeaders failed
+##	mstscax.dll	0x6CC730	WinHttp.dll
+##	mstscax.dll	0x6CC760	WinHttpSendRequest failed
+##	mstscax.dll	0x6CCB30	IoWriteDataAsync - write is already pending
+##	mstscax.dll	0x6CCCB0	CHttpIoRequestWinHttp::IoWriteDataAsync
+##	mstscax.dll	0x6CCD00	WINHTTP IoReadDataAsync - wrong stream type
+##	mstscax.dll	0x6CCD58	WinHttpWebSocketSend failed
+##	mstscax.dll	0x6CCDB0	WinHttpWebSocketReceive in IoReadDataAsync failed
+##	mstscax.dll	0x6CCE20	WINHTTP WinHttpWebSocketReceive failed
+##	mstscax.dll	0x6CCE70	CHttpIoRequestWinHttp::IoReadDataAsync
+##	mstscax.dll	0x6CCEC0	WINHTTP IoReadDataAsync ERROR: read is already pending
+##	mstscax.dll	0x6CCF30	WinHttpQueryDataAvailable failed
+##	mstscax.dll	0x6CCF80	WinHttpQueryDataAvailable failed
+##	mstscax.dll	0x6CCFC8	WinHttpReadData failed
+##	mstscax.dll	0x6CD000	WINHTTP WinHttpReadData  failed
+##	mstscax.dll	0x6CD040	WinHttpWebSocketCompleteUpgrade failed
+##	mstscax.dll	0x6CD090	CHttpIoRequestWinHttp::WebSocketCompleteUpgrade
+##	mstscax.dll	0x6CD0F0	CHttpIoRequestWinHttp::GetResponseStatusCode failed
+##	mstscax.dll	0x6CD160	CHttpIoRequestWinHttp::GetResponseStatusCode
+##	mstscax.dll	0x6CD1C0	SetHttpCallback failed
+##	mstscax.dll	0x6CD1F0	CHttpIoRequestWinHttp::SetHttpCallback
+##	mstscax.dll	0x6CD320	WINHTTP WINHTTP_CALLBACK_STATUS_HEADERS_AVAILABLE GENERIC ERROR
+##	mstscax.dll	0x6CD3A0	GetStoredStatusInfo error
+##	mstscax.dll	0x6CD3D8	WINHTTP SSL ERROR CODE
+##	mstscax.dll	0x6CDD40	WINHTTP_CALLBACK_STATUS_RESOLVING_NAME
+##	mstscax.dll	0x6CDD90	CHttpIoRequestWinHttp::EnableCertRevocation
+##	mstscax.dll	0x6CDDE8	CheckForRevocation
+##	mstscax.dll	0x6CDE10	WINHTTP_CALLBACK_STATUS_CONNECTED_TO_SERVER
+##	mstscax.dll	0x6CDE70	WINHTTP_CALLBACK_STATUS_SENDING_REQUEST
+##	mstscax.dll	0x6CDEC0	WINHTTP_CALLBACK_STATUS_NAME_RESOLVED
+##	mstscax.dll	0x6CDF10	WINHTTP_CALLBACK_STATUS_CONNECTING_TO_SERVER
+##	mstscax.dll	0x6CDF70	WINHTTP_CALLBACK_STATUS_RESPONSE_RECEIVED
+##	mstscax.dll	0x6CE330	WINHTTP_CALLBACK_STATUS_INTERMEDIATE_RESPONSE
+##	mstscax.dll	0x6CE390	WINHTTP_CALLBACK_STATUS_WRITE_COMPLETE
+##	mstscax.dll	0x6CE3E0	WINHTTP_CALLBACK_STATUS_SENDREQUEST_COMPLETE
+##	mstscax.dll	0x6CE440	WINHTTP_CALLBACK_STATUS_DATA_AVAILABLE
+##	mstscax.dll	0x6CE490	WINHTTP_CALLBACK_STATUS_READ_COMPLETE
+##	mstscax.dll	0x6CE4E0	WINHTTP_WEB_SOCKET_RECEIVE_OPERATION
+##	mstscax.dll	0x6CE530	WINHTTP_WEB_SOCKET_CLOSE_OPERATION
+##	mstscax.dll	0x6CE5D0	WINHTTP_WEB_SOCKET_SEND_OPERATION
+##	mstscax.dll	0x6CE618	API_RECEIVE_RESPONSE
+##	mstscax.dll	0x6CE648	API_QUERY_DATA_AVAILABLE
+##	mstscax.dll	0x6CE680	WINHTTP_WEB_SOCKET_SHUTDOWN_OPERATION
+##	mstscax.dll	0x6CE6D0	Unknown HTTP operation 0x%X
+##	mstscax.dll	0x6CE708	API_SEND_REQUEST
+##	mstscax.dll	0x6CE730	API_GET_PROXY_FOR_URL
+##	mstscax.dll	0x6CE760	API_READ_DATA
+##	mstscax.dll	0x6CE780	API_WRITE_DATA
+##	mstscax.dll	0x6CE7A0	CHttpIoRequestWinHttp::CertErrorToXResult
+##	mstscax.dll	0x6D1910	fUseAPIThread
+##	mstscax.dll	0x6D1CC8	Tcp::KeepAliveInterval
+##	mstscax.dll	0x6D2160	RDP::EventLog::Session
+##	mstscax.dll	0x6D22A0	ActivityID
+##	mstscax.dll	0x6D2310	TcpListener::EnablePeekAfterAccept
+##	mstscax.dll	0x6D2378	unknown-client-address
+##	mstscax.dll	0x6D23E8	RDP_GFX
+##	mstscax.dll	0x6D2420	RDP_UDPLOSSY
+##	mstscax.dll	0x6D2440	RDP_SEC
+##	mstscax.dll	0x6D2450	RDP_TCP
+##	mstscax.dll	0x6D2460	RDP_UDP
+##	mstscax.dll	0x6D2470	StatePreparingX224CC
+##	mstscax.dll	0x6D24A0	StateExpectingMcsCI
+##	mstscax.dll	0x6D24C8	RDP_LIC
+##	mstscax.dll	0x6D24D8	StateUninitialized
+##	mstscax.dll	0x6D2500	StateExpectingMcsAUrq
+##	mstscax.dll	0x6D2530	StatePreparingMcsAUcf
+##	mstscax.dll	0x6D2560	StatePreparingMcsCR
+##	mstscax.dll	0x6D2588	StateExpectingMcsEDrq
+##	mstscax.dll	0x6D25B8	StateExpectingADrq
+##	mstscax.dll	0x6D25E0	StatePreparingADrsp
+##	mstscax.dll	0x6D2608	StateExpectingMcsCJrq_SE_CI
+##	mstscax.dll	0x6D2640	StatePreparingCJcf
+##	mstscax.dll	0x6D2668	StatePreparingDA
+##	mstscax.dll	0x6D2690	StatePreparingML
+##	mstscax.dll	0x6D26B8	StatePreparingLE
+##	mstscax.dll	0x6D26E0	StatePreparingIMTrq
+##	mstscax.dll	0x6D2708	StatePreparingCtrlCoop
+##	mstscax.dll	0x6D2738	StateExpectingCtrlRequest
+##	mstscax.dll	0x6D2770	StateExpectingCA
+##	mstscax.dll	0x6D2798	StatePreparingSync
+##	mstscax.dll	0x6D27C0	StateDisconnected
+##	mstscax.dll	0x6D27E8	StateError
+##	mstscax.dll	0x6D2800	StatePreparingCtrlGranted
+##	mstscax.dll	0x6D2838	StateExpectingPKL_FL
+##	mstscax.dll	0x6D2868	Event_X224_SentCC
+##	mstscax.dll	0x6D2890	Event_MCS_RecvCI
+##	mstscax.dll	0x6D28B8	StateUnknown
+##	mstscax.dll	0x6D28D8	Event_X224_RecvCR
+##	mstscax.dll	0x6D2900	Event_MCS_RecvAUrq
+##	mstscax.dll	0x6D2928	Event_MCS_SentAUcf
+##	mstscax.dll	0x6D2950	Event_MCS_SentCR
+##	mstscax.dll	0x6D2978	Event_MCS_RecvEDrq
+##	mstscax.dll	0x6D29A0	Event_RDP_RecvSE
+##	mstscax.dll	0x6D29C8	Event_RDP_RecvCI
+##	mstscax.dll	0x6D29F0	Event_MCS_RecvCJrq
+##	mstscax.dll	0x6D2A18	Event_MCS_SentCJcf
+##	mstscax.dll	0x6D2A40	Event_RDP_SkipAutoDetect
+##	mstscax.dll	0x6D2A78	Event_RDP_SentLE
+##	mstscax.dll	0x6D2AA0	Event_RDP_RecvADrq
+##	mstscax.dll	0x6D2AC8	Event_RDP_SentADrsp
+##	mstscax.dll	0x6D2AF0	Event_RDP_RecvCA
+##	mstscax.dll	0x6D2B18	Event_RDP_RecvSync
+##	mstscax.dll	0x6D2B40	Event_RDP_SentIMTrq
+##	mstscax.dll	0x6D2B68	Event_RDP_SentDA
+##	mstscax.dll	0x6D2B90	Event_RDP_RecvPKL
+##	mstscax.dll	0x6D2BB8	Event_RDP_RecvFL
+##	mstscax.dll	0x6D2BE0	Event_RDP_RecvCtrlCoop
+##	mstscax.dll	0x6D2C10	Event_RDP_RecvCtrlRequest
+##	mstscax.dll	0x6D2C48	Event_RDP_SentCtrlCoop
+##	mstscax.dll	0x6D2C78	Event_RDP_SentCtrlGranted
+##	mstscax.dll	0x6D2CB0	Event_RDP_SentML
+##	mstscax.dll	0x6D2CD8	Event_RDP_SentSync
+##	mstscax.dll	0x6D2D00	Event_ERROR_SendingX224CC
+##	mstscax.dll	0x6D2D38	Event_ERROR_X224Disconnect
+##	mstscax.dll	0x6D2D70	Event_RDP_SentFM
+##	mstscax.dll	0x6D2D98	Event_ERROR_ProcessingX224CR
+##	mstscax.dll	0x6D2DD8	Event_ERROR_SettingUpNM
+##	mstscax.dll	0x6D2E08	Event_ERROR_ProcessingRdpCI
+##	mstscax.dll	0x6D2E40	Event_ERROR_ProcessingMcsCI
+##	mstscax.dll	0x6D2E78	Event_ERROR_PreparingMcsCR
+##	mstscax.dll	0x6D2EB0	Event_ERROR_StartLicensing
+##	mstscax.dll	0x6D2EE8	Event_ERROR_EndLicensing
+##	mstscax.dll	0x6D2F20	Event_ERROR_ProcessingChannelConnection
+##	mstscax.dll	0x6D2F70	Event_ERROR_SessionKeyGenerationFailed
+##	mstscax.dll	0x6D2FC0	Event_ERROR_ProcessingFL
+##	mstscax.dll	0x6D2FF8	Event_ERROR_Autodetection
+##	mstscax.dll	0x6D3030	Event_ERROR_ProcessingCA
+##	mstscax.dll	0x6D3068	Event_ERROR_ProcessingPKL
+##	mstscax.dll	0x6D30A0	Event_ConnectionResetOnRead
+##	mstscax.dll	0x6D30D8	Event_ConnectionResetOnWrite
+##	mstscax.dll	0x6D3118	Event_Disconnect
+##	mstscax.dll	0x6D3140	Event_GracefulDisconnect
+##	mstscax.dll	0x6D3178	UdpStateMTCapsNotSupported
+##	mstscax.dll	0x6D31B0	UdpStateNewConnectionStarted
+##	mstscax.dll	0x6D31F0	UdpStateUnintialized
+##	mstscax.dll	0x6D3220	UdpStateMTCapsSupported
+##	mstscax.dll	0x6D3250	UdpStateMTReqCompleted
+##	mstscax.dll	0x6D3280	UdpStateConnected
+##	mstscax.dll	0x6D32A8	UdpStateSynRecv
+##	mstscax.dll	0x6D32D0	UdpStateProcessTransportHandshake
+##	mstscax.dll	0x6D3318	UdpLossyStateMTCapsSupported
+##	mstscax.dll	0x6D3360	UdpLossyStateNewConnectionStarted
+##	mstscax.dll	0x6D33A8	UdpStateError
+##	mstscax.dll	0x6D33C8	UdpStateTerminated
+##	mstscax.dll	0x6D33F0	UdpLossyStateMTReqCompleted
+##	mstscax.dll	0x6D3428	UdpLossyStateConnected
+##	mstscax.dll	0x6D3458	UdpLossyStateSynRecv
+##	mstscax.dll	0x6D3490	UdpLossyStateProcessTransportHandshake
+##	mstscax.dll	0x6D34E0	UdpEventOnMTNotSupported
+##	mstscax.dll	0x6D3518	UdpEventOnInitMT
+##	mstscax.dll	0x6D3540	UdpLossyStateError
+##	mstscax.dll	0x6D3568	UdpEventOnMtSupported
+##	mstscax.dll	0x6D3598	UdpEventOnMTReqComplete
+##	mstscax.dll	0x6D35D0	UdpEventErrorOnMtReqComplete
+##	mstscax.dll	0x6D3610	UdpEventOnRecvSyn
+##	mstscax.dll	0x6D3638	UdpEventOnRecvAck
+##	mstscax.dll	0x6D3660	UdpEventErrorHandshakeTO
+##	mstscax.dll	0x6D3698	UdpEventErrorOnSend
+##	mstscax.dll	0x6D36C0	UdpEventErrorHandshakeFailed
+##	mstscax.dll	0x6D3700	UdpEventErrorInitUdpConnection
+##	mstscax.dll	0x6D3740	UdpEventOnError
+##	mstscax.dll	0x6D3760	UdpEventOnConnectionClosed
+##	mstscax.dll	0x6D3798	UdpEventErrorOnReceive
+##	mstscax.dll	0x6D37C8	UdpEventErrorOnTimer
+##	mstscax.dll	0x6D3C60	A pipe or pipe factory must be provided
+##	mstscax.dll	0x6D3D00	Faild to init lock
+##	mstscax.dll	0x6D3D28	CNamedPipeStream::Initialize
+##	mstscax.dll	0x6D3D68	Failed to put payload offset
+##	mstscax.dll	0x6D3DA8	Failed to put payload size
+##	mstscax.dll	0x6D3DE0	CNamedPipeStream::IsStreamOpened
+##	mstscax.dll	0x6D3E28	Failed to allocate a buffer
+##	mstscax.dll	0x6D3E60	Failed to create a buffer instance
+##	mstscax.dll	0x6D3F30	No valid pipe handle found and no pipe factory provided
+##	mstscax.dll	0x6D3FA0	CNamedPipeStream::AllocBuffer
+##	mstscax.dll	0x6D3FE0	Failed to post another receive after reading data
+##	mstscax.dll	0x6D4048	CNamedPipeStream::ReadBuffer
+##	mstscax.dll	0x6D4088	Read failed on a closed stream
+##	mstscax.dll	0x6D40E8	CNamedPipeStream::CompleteRecv
+##	mstscax.dll	0x6D4130	CompleteRecv failed on a closed stream
+##	mstscax.dll	0x6D4180	Error while posting recv on Named Pipe
+##	mstscax.dll	0x6D41D0	CNamedPipeStream::PostReceive
+##	mstscax.dll	0x6D4210	CRDPENCNamedPipeListener
+##	mstscax.dll	0x6D59A0	TcpStateConnectingTransport
+##	mstscax.dll	0x6D59D8	TcpStateInitial
+##	mstscax.dll	0x6D59F8	TcpStateChannelJoinComplete
+##	mstscax.dll	0x6D5A30	TcpStateJoiningChannel
+##	mstscax.dll	0x6D5A60	TcpStatePreparingMcsCI
+##	mstscax.dll	0x6D5A90	TcpStateExpectingX244CC
+##	mstscax.dll	0x6D5AC0	TcpStateLoggingOn
+##	mstscax.dll	0x6D5AE8	TcpStateCreatingGfxChannel
+##	mstscax.dll	0x6D5B20	TcpStateConnectingMainRdp
+##	mstscax.dll	0x6D5B58	TcpStateValidatingLicense
+##	mstscax.dll	0x6D5B90	TcpStateUnknown
+##	mstscax.dll	0x6D5BB0	TcpStateFailure
+##	mstscax.dll	0x6D5BD0	TcpStateDisconnected
+##	mstscax.dll	0x6D5C00	TcpStateLoggedOn
+##	mstscax.dll	0x6D5C28	TcpEventRecvX224CC
+##	mstscax.dll	0x6D5C50	TcpEventConnectionTimeout
+##	mstscax.dll	0x6D5C88	TcpEventTransportConnected
+##	mstscax.dll	0x6D5CC0	TcpEventStartConnecting
+##	mstscax.dll	0x6D5CF0	TcpEventFrontAuthFailed
+##	mstscax.dll	0x6D5D20	TcpEventFrontAuthSucceeded
+##	mstscax.dll	0x6D5D58	TcpEventLogonFailure
+##	mstscax.dll	0x6D5D88	TcpEventErrorProcessingX224CC
+##	mstscax.dll	0x6D5DC8	TcpEventErrorPreparingCJreq
+##	mstscax.dll	0x6D5E00	TcpEventSentCJreq
+##	mstscax.dll	0x6D5E28	TcpEventInvalidMcsCI
+##	mstscax.dll	0x6D5E58	TcpEventSentMcsCI
+##	mstscax.dll	0x6D5E80	TcpEventLicenseValidated
+##	mstscax.dll	0x6D5EB8	TcpEventRecvLicensePacket
+##	mstscax.dll	0x6D5EF0	TcpEventErrorProcessingCJcf
+##	mstscax.dll	0x6D5F28	TcpEventRecvCJcf
+##	mstscax.dll	0x6D5F50	TcpEventChannelCreated
+##	mstscax.dll	0x6D5F80	TcpEventErrorProcessingDA
+##	mstscax.dll	0x6D5FB8	TcpEventRecvDA
+##	mstscax.dll	0x6D5FD8	TcpEventLicenseInvalid
+##	mstscax.dll	0x6D6008	TcpEventMissedHeartbeats
+##	mstscax.dll	0x6D6040	TcpEventSaveSessionInfoFailed
+##	mstscax.dll	0x6D6080	TcpEventLoggedOn
+##	mstscax.dll	0x6D60A8	TcpEventChannelCreationFailed
+##	mstscax.dll	0x6D60E8	UdpClientStateResolvingAddress
+##	mstscax.dll	0x6D6128	UdpClientStateUninit
+##	mstscax.dll	0x6D6158	TcpEventDisconnectFailed
+##	mstscax.dll	0x6D6190	TcpEventDisconnected
+##	mstscax.dll	0x6D61C0	UdpClientStateDeterminingConnection
+##	mstscax.dll	0x6D6208	UdpClientStateConnectingStream
+##	mstscax.dll	0x6D6248	UdpClientStateExpectingSynAck
+##	mstscax.dll	0x6D6288	UdpClientStatePreparingSyn
+##	mstscax.dll	0x6D62C0	UdpLossyClientStateUninit
+##	mstscax.dll	0x6D62F8	UdpClientStateFailure
+##	mstscax.dll	0x6D6328	UdpClientStateTerminated
+##	mstscax.dll	0x6D6360	UdpClientStateConnected
+##	mstscax.dll	0x6D6390	UdpLossyClientStateConnectingStream
+##	mstscax.dll	0x6D63E0	UdpLossyClientStateExpectingSynAck
+##	mstscax.dll	0x6D6430	UdpLossyClientStatePreparingSyn
+##	mstscax.dll	0x6D6470	UdpLossyClientStateResolvingAddress
+##	mstscax.dll	0x6D64B8	UdpLossyClientStateFailure
+##	mstscax.dll	0x6D64F0	UdpLossyClientStateTerminated
+##	mstscax.dll	0x6D6530	UdpLossyClientStateConnected
+##	mstscax.dll	0x6D6570	UdpLossyClientStateDeterminingConnection
+##	mstscax.dll	0x6D65D0	UdpClientEventResolvingAddressFailed
+##	mstscax.dll	0x6D6620	UdpClientEventResolvedAddress
+##	mstscax.dll	0x6D6660	UdpClientEventInitializedFailed
+##	mstscax.dll	0x6D66A0	UdpClientEventInitialized
+##	mstscax.dll	0x6D66D8	UdpClientEventSynAckRecvFailed
+##	mstscax.dll	0x6D6718	UdpClientEventSynAckRecv
+##	mstscax.dll	0x6D6750	UdpClientEventSynTO
+##	mstscax.dll	0x6D6778	UdpClientEventSynSent
+##	mstscax.dll	0x6D67B0	UdpClientEventStreamFailedToRegister
+##	mstscax.dll	0x6D6800	UdpClientEventStreamConnected
+##	mstscax.dll	0x6D6840	UdpClientEventStreamFailedToOpen
+##	mstscax.dll	0x6D6888	UdpClientEventStreamInitFailed
+##	mstscax.dll	0x6D6AD0	UdpClientEventUdpConnectionFailedOnReceive
+##	mstscax.dll	0x6D6B28	GfxStateError
+##	mstscax.dll	0x6D6B48	GfxStateTerminated
+##	mstscax.dll	0x6D6B70	GfxStateDecodingRdpGfxPdu
+##	mstscax.dll	0x6D6BA8	GfxStateConfirmingCaps
+##	mstscax.dll	0x6D6BD8	GfxEventConfirmCapsFailed
+##	mstscax.dll	0x6D6C10	GfxEventCapsExchanged
+##	mstscax.dll	0x6D6C40	GfxEventInitFailed
+##	mstscax.dll	0x6D6C68	GfxEventInit
+##	mstscax.dll	0x6D6C88	GfxEventOnTerminate
+##	mstscax.dll	0x6D6CB0	GfxEventCacheImportReply
+##	mstscax.dll	0x6D6CE8	GfxEventMappedSurfacetoOutput
+##	mstscax.dll	0x6D6D28	GfxEventResetGraphics
+##	mstscax.dll	0x6D6D58	GfxEventDecodingW2S2PduFailed
+##	mstscax.dll	0x6D6D98	GfxEventDecodingW2S1PduFailed
+##	mstscax.dll	0x6D6E30	GfxEventDecodingBulkCompressorFailed
+##	mstscax.dll	0x6D6E80	GfxEventDecodingS2CPduFailed
+##	mstscax.dll	0x6D6EC0	GfxEventDecodingS2SPduFailed
+##	mstscax.dll	0x6D6F00	GfxEventDecodingSolidFillPduFailed
+##	mstscax.dll	0x6D6F50	GfxEventDecodingDeleteCodingCotextPduFailed
+##	mstscax.dll	0x6D6FB0	GfxEventDecodingDeleteSurfacePduFailed
+##	mstscax.dll	0x6D7000	GfxEventDecodingCreateSurfacePduFailed
+##	mstscax.dll	0x6D7050	GfxEventDecodingEvictCacheEntryPduFailed
+##	mstscax.dll	0x6D70A8	GfxEventDecodingC2SPduFailed
+##	mstscax.dll	0x6D7410	GfxEventDecodingMapSurfaceToWindowPduFailed
+##	mstscax.dll	0x6D7470	GfxEventDecodingDiagnosticInfoPduFailed
+##	mstscax.dll	0x6D74C0	GfxEventDecodingCapsConfirmPduFailed
+##	mstscax.dll	0x6D7510	AAStateInitializingTunnel
+##	mstscax.dll	0x6D7548	AAStateCreatingInChannel
+##	mstscax.dll	0x6D7580	AAStateAquireAuthToken
+##	mstscax.dll	0x6D75B0	AAStateCreatingOutChannel
+##	mstscax.dll	0x6D75E8	AAStateAuthorizingTunnel
+##	mstscax.dll	0x6D7620	AAStateAuthenticatingTunnel
+##	mstscax.dll	0x6D7658	AAStateOutChannelRecvingReq
+##	mstscax.dll	0x6D7690	AAStateInChannelSendingReq
+##	mstscax.dll	0x6D76C8	AAStateError
+##	mstscax.dll	0x6D76E8	AAStateTerminated
+##	mstscax.dll	0x6D7710	AAStateClosingChannel
+##	mstscax.dll	0x6D7740	AAStateInitializingChannel
+##	mstscax.dll	0x6D7778	AAEventOutChannelCreatedFailed
+##	mstscax.dll	0x6D77B8	AAEventOutChannelCreated
+##	mstscax.dll	0x6D77F0	AAEventInChannelCreatedFailed
+##	mstscax.dll	0x6D7830	AAEventInChannelCreated
+##	mstscax.dll	0x6D7860	AAEventTunnelInitialized
+##	mstscax.dll	0x6D78A0	AAEventOutAquireAuthTokenFailed
+##	mstscax.dll	0x6D78E0	AAEventOutAquiredAuthToken
+##	mstscax.dll	0x6D7918	AAEventOutNeedAuthToken
+##	mstscax.dll	0x6D7948	AAStateInChannelNotReady
+##	mstscax.dll	0x6D7980	AAStateInChannelReady
+##	mstscax.dll	0x6D79B0	AAEventTunnelOnConnectedFailed
+##	mstscax.dll	0x6D79F0	AAEventOnInitTunnelFailed
+##	mstscax.dll	0x6D7A30	AAEventTunnelAuthenticatedFailed
+##	mstscax.dll	0x6D7A78	AAEventTunnelAuthenticated
+##	mstscax.dll	0x6D7AB0	AAStateOutChannelNotReady
+##	mstscax.dll	0x6D7AE8	AAStateOutChannelReady
+##	mstscax.dll	0x6D7B20	AAEventChannelInitializedFailed
+##	mstscax.dll	0x6D7B60	AAEventChannelInitialized
+##	mstscax.dll	0x6D7B98	AAEventTunnelAuthorizedFailed
+##	mstscax.dll	0x6D7BD8	AAEventTunnelAuthorized
+##	mstscax.dll	0x6D7C08	UdpAAEventTunnelCreated
+##	mstscax.dll	0x6D7C40	AAEventInChannelSendRequestFailed
+##	mstscax.dll	0x6D7C90	AAEventOutChannelSendRequestFailed
+##	mstscax.dll	0x6D7CD8	AAEventChannelClosed
+##	mstscax.dll	0x6D7D08	UdpAAEventChannelCreated
+##	mstscax.dll	0x6D7D40	UdpAAEventTunnelAuthenticationFailed
+##	mstscax.dll	0x6D7D90	UdpAAEventTunnelAuthorized
+##	mstscax.dll	0x6D7DC8	UdpAAEventTunnelCreationFailed
+##	mstscax.dll	0x6D7E08	UdpAAEventChannelConnected
+##	mstscax.dll	0x6D7E40	UdpAAEventChannelNotSecured
+##	mstscax.dll	0x6D7E78	UdpAAEventChannelSecured
+##	mstscax.dll	0x6D7EB0	UdpAAEventChannelCreationFailed
+##	mstscax.dll	0x6D7EF0	UdpAAStateCreatingTunnel
+##	mstscax.dll	0x6D7F28	UdpAAEventTunnelClosed
+##	mstscax.dll	0x6D7F58	UdpAAEventChannelClosed
+##	mstscax.dll	0x6D7F90	UdpAAEventChannelConnectionFailed
+##	mstscax.dll	0x6D7FD8	UdpAAStateConnectingChannel
+##	mstscax.dll	0x6D8010	UdpAAStateSecuringChannel
+##	mstscax.dll	0x6D8048	UdpAAStateCreatingChannel
+##	mstscax.dll	0x6D8080	UdpAAStateAuthorizingTunnel
+##	mstscax.dll	0x6D80B8	UdpAAStateFailure
+##	mstscax.dll	0x6D80E0	UdpAAStateTerminated
+##	mstscax.dll	0x6D8110	UdpAAStateClosingTunnel
+##	mstscax.dll	0x6D8140	UdpAAStateChannelConnected
+##	mstscax.dll	0x6D8178	UdpLossyAAStateSecuringChannel
+##	mstscax.dll	0x6D81B8	UdpLossyAAStateCreatingChannel
+##	mstscax.dll	0x6D8200	UdpLossyAAStateAuthorizingTunnel
+##	mstscax.dll	0x6D8248	UdpLossyAAStateCreatingTunnel
+##	mstscax.dll	0x6D8288	UdpLossyAAStateTerminated
+##	mstscax.dll	0x6D82C0	UdpLossyAAStateClosingTunnel
+##	mstscax.dll	0x6D8300	UdpLossyAAStateChannelConnected
+##	mstscax.dll	0x6D8340	UdpLossyAAStateConnectingChannel
+##	mstscax.dll	0x6D8388	TsSslStateHandshakeStart
+##	mstscax.dll	0x6D83C0	TsSslStateInitializing
+##	mstscax.dll	0x6D83F0	TsSslStateDisconnected
+##	mstscax.dll	0x6D8420	UdpLossyAAStateFailure
+##	mstscax.dll	0x6D8450	TsSslStateReceivingRDSTLSCredValidationResult
+##	mstscax.dll	0x6D84B0	TsSslStateSendingRDSTLSCredential
+##	mstscax.dll	0x6D8500	TsSslStateReceivingRDSTLSCapabilities
+##	mstscax.dll	0x6D8550	TsSslStateHandshakeInProgress
+##	mstscax.dll	0x6D8590	TsSslStateDisconnecting
+##	mstscax.dll	0x6D85C0	TsSslStateCollectingCreds
+##	mstscax.dll	0x6D85F8	TsSslStateHandshakeComplete
+##	mstscax.dll	0x6D8630	TsSslStateReceivingAuthorizationResult
+##	mstscax.dll	0x6D8680	TsSslEventOnConnected
+##	mstscax.dll	0x6D86B0	TsSslEventInitializeFailed
+##	mstscax.dll	0x6D86E8	TsSslEventOnInitialize
+##	mstscax.dll	0x6D8718	TsSslStateReconnecting
+##	mstscax.dll	0x6D8748	TsSslEventHandshakeStarted
+##	mstscax.dll	0x6D8780	TsSslEventMainTransportStartCredsCollect
+##	mstscax.dll	0x6D89A0	TsSslEventSendRDSTLSCredentialFailure
+##	mstscax.dll	0x6D89F0	TsSslEventRDSTLSCredentialSent
+##	mstscax.dll	0x6D8A30	TsSslEventOnHandshakeComplete
+##	mstscax.dll	0x6D8A70	TsSslEventBeginReceivingAuthResult
+##	mstscax.dll	0x6D8CE0	TsSslEventProcessAuthorizationResultFailure
+##	mstscax.dll	0x6D8D40	TsSslEventProcessAuthorizationResult
+##	mstscax.dll	0x6D8D90	TsDtlsStateDisconnected
+##	mstscax.dll	0x6D8DC0	TsSslEventInvalidState
+##	mstscax.dll	0x6D8DF0	TsSslEventTerminate
+##	mstscax.dll	0x6D8E18	TsSslEventOnDisconnected
+##	mstscax.dll	0x6D8E50	TsDtlsStateHandshakeComplete
+##	mstscax.dll	0x6D8E90	TsDtlsStateHandshakeInProgress
+##	mstscax.dll	0x6D8ED0	TsDtlsStateHandshakeStart
+##	mstscax.dll	0x6D8F08	TsDtlsStateInitializing
+##	mstscax.dll	0x6D8F38	TsDtlsEventOnConnected
+##	mstscax.dll	0x6D8F68	TsDtlsEventInitialized
+##	mstscax.dll	0x6D8F98	TsDtlsStateReconnecting
+##	mstscax.dll	0x6D8FC8	TsDtlsStateDisconnecting
+##	mstscax.dll	0x6D9000	TsDtlsHandshakeInProgressFailure
+##	mstscax.dll	0x6D9048	TsDtlsEventLostLastFlight
+##	mstscax.dll	0x6D9080	TsDtlsEventStartHandshakeFailure
+##	mstscax.dll	0x6D90C8	TsDtlsEventStartHandshake
+##	mstscax.dll	0x6D9100	TsDtlsEventDisconnectWithErrorCode
+##	mstscax.dll	0x6D9148	TsDtlsEventOnDisconnected
+##	mstscax.dll	0x6D9180	TsDtlsEventDataTransfer
+##	mstscax.dll	0x6D91B0	TsDtlsEventOnHandshakeCompleted
+##	mstscax.dll	0x6D91F0	AdalStateCheckingCachedToken
+##	mstscax.dll	0x6D9230	AdalStateGettingClaimsToken
+##	mstscax.dll	0x6D9268	TsDtlsEventTerminate
+##	mstscax.dll	0x6D9298	TsDtlsEventInvalidState
+##	mstscax.dll	0x6D92C8	AdalStateCollectingToken
+##	mstscax.dll	0x6D9300	AdalStateAcquiringToken
+##	mstscax.dll	0x6D9330	AdalStateClaimsTokenObtained
+##	mstscax.dll	0x6D9370	AdalStateCachedTokenPresent
+##	mstscax.dll	0x6D93A8	AdalStateError
+##	mstscax.dll	0x6D93C8	AdalStateClaimsTokenSet
+##	mstscax.dll	0x6D93F8	AdalStateSettingClaimsToken
+##	mstscax.dll	0x6D9430	AdalStatePromptingForCredentials
+##	mstscax.dll	0x6D9478	AdalEventCachedTokenNotFound
+##	mstscax.dll	0x6D94B8	AdalEventCachedTokenAccepted
+##	mstscax.dll	0x6D94F8	AdalEventObtainedCachedToken
+##	mstscax.dll	0x6D9538	AdalEventStartGetClaimsToken
+##	mstscax.dll	0x6D9578	AdalEventUserTokenCollected
+##	mstscax.dll	0x6D95B0	AdalEventPromptUserEnd
+##	mstscax.dll	0x6D95E0	AdalEventPromptUserBegin
+##	mstscax.dll	0x6D9618	AdalEventUserTokenAcquired
+##	mstscax.dll	0x6D9650	RemoteAppEventServerStartAppCalled
+##	mstscax.dll	0x6D9698	RemoteAppEventVCOpened
+##	mstscax.dll	0x6D96C8	AdalEventError
+##	mstscax.dll	0x6D96E8	AdalEventSetRefreshToken
+##	mstscax.dll	0x6D9720	RemoteAppEventWindowOrderDecodeFailed
+##	mstscax.dll	0x6D9770	RemoteAppEventExecuteConfirmReceived
+##	mstscax.dll	0x6D97C0	RemoteAppEventExecuteSent
+##	mstscax.dll	0x6D9800	RemoteAppEventHandshakeReceived
+##	mstscax.dll	0x6D9840	RemoteAppEventHandshakeError
+##	mstscax.dll	0x6D9880	RemoteAppEventCapsError
+##	mstscax.dll	0x6D98B0	RemoteAppEventDesktopOrderDecodeFailed
+##	mstscax.dll	0x6D9900	RemoteAppEventShellNotifyOrderDecodeFailed
+##	mstscax.dll	0x6DC6B0	ATL 8.0
+##	mstscax.dll	0x6DC6C0	Module
+##	mstscax.dll	0x6DC6D0	Module_Raw
+##	mstscax.dll	0x6DC6E8	HKLM
+##	mstscax.dll	0x6DC6F8	HKCU
+##	mstscax.dll	0x6DC708	HKCR
+##	mstscax.dll	0x6DC718	HKCC
+##	mstscax.dll	0x6DC728	HKDD
+##	mstscax.dll	0x6DC738	HKPD
+##	mstscax.dll	0x6DC750	HKEY_USERS
+##	mstscax.dll	0x6DC768	HKEY_LOCAL_MACHINE
+##	mstscax.dll	0x6DC790	HKEY_CURRENT_USER
+##	mstscax.dll	0x6DC7B8	HKEY_CLASSES_ROOT
+##	mstscax.dll	0x6DC7E0	HKEY_CURRENT_CONFIG
+##	mstscax.dll	0x6DC808	HKEY_DYN_DATA
+##	mstscax.dll	0x6DC828	HKEY_PERFORMANCE_DATA
+##	mstscax.dll	0x6DC868	AppID
+##	mstscax.dll	0x6DC878	Interface
+##	mstscax.dll	0x6DC890	FileType
+##	mstscax.dll	0x6DC8A8	Component Categories
+##	mstscax.dll	0x6DC8D8	CLSID
+##	mstscax.dll	0x6DC8E8	SYSTEM
+##	mstscax.dll	0x6DC8F8	SECURITY
+##	mstscax.dll	0x6DCC98	OnConnecting
+##	mstscax.dll	0x6DCCB8	OnEnterFullScreenMode
+##	mstscax.dll	0x6DCCE8	OnChannelWriteCompleted
+##	mstscax.dll	0x6DCD18	OnChannelReceivedData
+##	mstscax.dll	0x6DCD48	OnFatalError
+##	mstscax.dll	0x6DCD68	OnRequestLeaveFullScreen
+##	mstscax.dll	0x6DCDA0	OnRequestGoFullScreen
+##	mstscax.dll	0x6DCDD0	OnLeaveFullScreenMode
+##	mstscax.dll	0x6DCE00	OnIdleTimeoutNotification
+##	mstscax.dll	0x6DCE38	OnRemoteDesktopSizeChange
+##	mstscax.dll	0x6DCE70	OnWarning
+##	mstscax.dll	0x6DCE88	OnMouseInputModeChanged
+##	mstscax.dll	0x6DCEB8	OnConnectionBarPullDown
+##	mstscax.dll	0x6DCEE8	OnServiceMessageReceived
+##	mstscax.dll	0x6DCF20	OnConfirmClose
+##	mstscax.dll	0x6DCF40	OnRequestContainerMinimize
+##	mstscax.dll	0x6DCF78	OnRemoteProgramResult
+##	mstscax.dll	0x6DCFA8	OnReceivedTSPublicKey
+##	mstscax.dll	0x6DCFD8	OnHvsiNotification
+##	mstscax.dll	0x6DD000	OnDevicesButtonPressed
+##	mstscax.dll	0x6DD030	OnFocusReleased
+##	mstscax.dll	0x6DD050	OnLogonError
+##	mstscax.dll	0x6DD070	OnRemoteWindowDisplayed
+##	mstscax.dll	0x6DD0A0	OnRemoteProgramDisplayed
+##	mstscax.dll	0x6DD0D8	OnStatusInfo
+##	mstscax.dll	0x6DD0F8	OnAutoReconnecting2
+##	mstscax.dll	0x6DD120	OnAutoReconnected
+##	mstscax.dll	0x6DD148	OnAutoReconnecting
+##	mstscax.dll	0x6DD170	OnRecordingError
+##	mstscax.dll	0x6DD198	OnUserNameAcquired
+##	mstscax.dll	0x6DD1C0	OnAuthenticationWarningDismissed
+##	mstscax.dll	0x6DDCE8	DisableClipboardRedirection
+##	mstscax.dll	0x6DDD78	DisablePrinterRedirection
+##	mstscax.dll	0x6DDDE0	DisableWindowsPresentationFrameworkPipe
+##	mstscax.dll	0x6DDEE0	RemoteDesktop_SuppressWhenMinimized
+##	mstscax.dll	0x6DDF98	SuppressOrders
+##	mstscax.dll	0x6E06B8	Internet Explorer_Server
+##	mstscax.dll	0x6E07E8	OnStatusChanged
+##	mstscax.dll	0x6E0808	OnLoginCompleted
+##	mstscax.dll	0x6E0898	OnKeyCombinationPressed
+##	mstscax.dll	0x6E08C8	OnAdminMessageReceived
+##	mstscax.dll	0x6E08F8	OnDialogDismissed
+##	mstscax.dll	0x6E0920	OnDialogDisplaying
+##	mstscax.dll	0x6E0948	OnTouchPointerCursorMoved
+##	mstscax.dll	0x6E0980	OnRemoteDesktopSizeChanged
+##	mstscax.dll	0x6E3180	Full Address
+##	mstscax.dll	0x6E31A0	EnableCredSspSupport
+##	mstscax.dll	0x6E31D0	GatewayHostname
+##	mstscax.dll	0x6E31F0	Alternate Full Address
+##	mstscax.dll	0x6E3228	Use Redirection Server Name
+##	mstscax.dll	0x6E3260	Server Port
+##	mstscax.dll	0x6E3278	PromptCredentialOnce
+##	mstscax.dll	0x6E32A8	Require pre-authentication
+##	mstscax.dll	0x6E32E0	Pre-authentication server address
+##	mstscax.dll	0x6E3328	GatewayUsageMethod
+##	mstscax.dll	0x6E3350	GatewayProfileUsageMethod
+##	mstscax.dll	0x6E3388	GatewayCredentialsSource
+##	mstscax.dll	0x6E33C0	Support URL
+##	mstscax.dll	0x6E33D8	AudioMode
+##	mstscax.dll	0x6E33F0	RedirectPrinters
+##	mstscax.dll	0x6E3418	Prompt For Credentials
+##	mstscax.dll	0x6E3448	Authentication Level
+##	mstscax.dll	0x6E3478	DesktopWidth
+##	mstscax.dll	0x6E3498	RedirectSmartCards
+##	mstscax.dll	0x6E34C0	RedirectClipboard
+##	mstscax.dll	0x6E34E8	Domain
+##	mstscax.dll	0x6E34F8	Administrative Session
+##	mstscax.dll	0x6E3528	Disable wallpaper
+##	mstscax.dll	0x6E3550	Allow font smoothing
+##	mstscax.dll	0x6E3580	DesktopHeight
+##	mstscax.dll	0x6E35A0	AudioCaptureMode
+##	mstscax.dll	0x6E35C8	connection type
+##	mstscax.dll	0x6E35E8	BandwidthAutodetect
+##	mstscax.dll	0x6E3610	High Resolution Mouse
+##	mstscax.dll	0x6E3640	Prompt For Credentials On Client
+##	mstscax.dll	0x6E3688	BitmapCachePersistEnable
+##	mstscax.dll	0x6E36C0	SetClientProtocolSpecMode
+##	mstscax.dll	0x6E36F8	Disable full window drag
+##	mstscax.dll	0x6E3730	Disable menu anims
+##	mstscax.dll	0x6E3758	Disable themes
+##	mstscax.dll	0x6E3778	Screen Mode ID
+##	mstscax.dll	0x6E3798	EnableWorkspaceReconnect
+##	mstscax.dll	0x6E37D0	Cookie based authentication server address
+##	mstscax.dll	0x6E3828	Login web page address
+##	mstscax.dll	0x6E3858	GatewayAccessToken
+##	mstscax.dll	0x6E3880	ClxCommandLine
+##	mstscax.dll	0x6E38A0	EncryptedPassword
+##	mstscax.dll	0x6E38C8	WinRTEncryptedPassword
+##	mstscax.dll	0x6E38F8	WinRTPasswordEncoding
+##	mstscax.dll	0x6E39C0	ShowPublisherWarningDialog
+##	mstscax.dll	0x6E39F8	SettingsSourceExternal
+##	mstscax.dll	0x6E3A28	Allow desktop composition
+##	mstscax.dll	0x6E3A60	Disable Cursor Setting
+##	mstscax.dll	0x6E4C68	Test
+##	mstscax.dll	0x6E51D0	AllowUnsignedFiles
+##	mstscax.dll	0x6E51F8	AllowSignedFiles
+##	mstscax.dll	0x6E5340	UNSIGNED
+##	mstscax.dll	0x6E5358	BLOCK
+##	mstscax.dll	0x6E5368	ALLOW
+##	mstscax.dll	0x6E5378	PROMPT
+##	mstscax.dll	0x6E53B8	TrustedCertThumbprints
+##	mstscax.dll	0x6E5470	BLOCKED
+##	mstscax.dll	0x6E5480	USER
+##	mstscax.dll	0x6E5490	THIRD_PARTY
+##	mstscax.dll	0x6E6B10	Name
+##	mstscax.dll	0x6E6B58	TSGRdpOtpSupport
+##	mstscax.dll	0x6E6C18	MaxOutBufferQueueSize
+##	mstscax.dll	0x6E6C48	HttpKeepAliveTimeout
+##	mstscax.dll	0x6E6D30	HttpReceiveTimeout
+##	mstscax.dll	0x6E6D58	DisableWSTunnel
+##	mstscax.dll	0x6E6D78	RDGClientForceNtlm
+##	mstscax.dll	0x6E6DB0	RdClientUserDomainHint
+##	mstscax.dll	0x6EBD60	TS_PROP_TRANSPORT_PROXY_SIDE_CHANNEL_AUTHN_COOKIEFrom core is %p
+##	mstscax.dll	0x6EBE50	TS_PROP_TRANSPORT_SERVERNAMEFrom core is %s
+##	mstscax.dll	0x6EBEB0	TS_PROP_TRANSPORT_SERVERFQDNFrom core is %s
+##	mstscax.dll	0x6EBF10	TS_PROP_TRANSPORT_SERVERNETBIOSNAMEFrom core is %s
+##	mstscax.dll	0x6EBFF0	TS_PROP_TRANSPORT_PROXYHOSTNAMEFrom core is %s
+##	mstscax.dll	0x6EC050	TS_PROP_MTSTACK_PROTOCOLFrom core is %d
+##	mstscax.dll	0x6EDD80	Number of server names exceeds maximum allowed
+##	mstscax.dll	0x6EDE30	Authentication Method
+##	mstscax.dll	0x6EDE60	CheckSmartCardInsertion
+##	mstscax.dll	0x6EDE90	CheckPreAuthCookie
+##	mstscax.dll	0x6EDEB8	ForwardPreAuthCookie
+##	mstscax.dll	0x6EE0F0	CClientProxyTransport::TsProxyParseUserName
+##	mstscax.dll	0x6EE160	Failed QI for IRdpBaseCoreApi
+##	mstscax.dll	0x6EE1C0	Failed PresetBufferList
+##	mstscax.dll	0x6EE1F0	Failed memory allocation for m_rcvCache.pBuffer
+##	mstscax.dll	0x6EE250	Failed memory allocation for CProxyRawTrans
+##	mstscax.dll	0x6EE2B0	CClientProxyTransport::CClientProxyTransport
+##	mstscax.dll	0x6EE310	Unable to get Win32 core properties
+##	mstscax.dll	0x6EE358	Failed to init send lock
+##	mstscax.dll	0x6EE390	CClientProxyTransport::InitializeInstance
+##	mstscax.dll	0x6EE3E8	InitializeInstance
+##	mstscax.dll	0x6EE410	Unexpected NULL pointer
+##	mstscax.dll	0x6EE440	CClientProxyTransport::IsReusable
+##	mstscax.dll	0x6EE490	Failed to QI for ITSCoreApiInternal
+##	mstscax.dll	0x6EE540	IsReusable
+##	mstscax.dll	0x6EE558	CClientProxyTransport::Reset
+##	mstscax.dll	0x6EE598	InternalTerminate
+##	mstscax.dll	0x6EE630	GetEffectiveProxyProfile
+##	mstscax.dll	0x6EE770	We are not doing a internal re-connect, so not reusable
+##	mstscax.dll	0x6EE7E0	We are doing auto re-connect, so not reusable
+##	mstscax.dll	0x6EE8F0	Base64Encode failed with win32 error
+##	mstscax.dll	0x6EE940	ConvertWideCharToMultiByte failed
+##	mstscax.dll	0x6EF330	CClientProxyTransport::OnPacketSent
+##	mstscax.dll	0x6EF380	CClientProxyTransport::PopulateConnectionSettings
+##	mstscax.dll	0x6EF3E8	StringCchCopy for username
+##	mstscax.dll	0x6EF420	StringCchCopy for domain
+##	mstscax.dll	0x6EF550	TS_PROP_TRANSPORT_PROXYUSERNAMEFrom core is %s
+##	mstscax.dll	0x6EF5B0	GetSecureStringProperty from plugin
+##	mstscax.dll	0x6EF600	TS_PROP_TRANSPORT_PROXYDOMAINFrom core is %s
+##	mstscax.dll	0x6EF660	TsProxyParseUserName
+##	mstscax.dll	0x6EF690	TS_PROP_TRANSPORT_PROXYPREAUTHSERVERADDRFrom core is %s
+##	mstscax.dll	0x6EF700	TS_PROP_TRANSPORT_PROXYSUPPORTURLFrom core is %s
+##	mstscax.dll	0x6EF770	TS_PROP_TRANSPORT_CERTLOGONAUTHORITYFrom core is %s
+##	mstscax.dll	0x6EF7E0	CTscProxyUtil::GetEffectiveSettings
+##	mstscax.dll	0x6EF830	TS_PROP_TRANSPORT_PROXYBROKERINGTYPEFrom core is %d
+##	mstscax.dll	0x6EF8A0	TS_PROP_TRANSPORT_PROXYUSAGEMETHODFrom core is %d
+##	mstscax.dll	0x6EF910	TS_PROP_TRANSPORT_PROXYUSERSELECTEDCREDSSOURCEFrom core is %d
+##	mstscax.dll	0x6EF990	TS_PROP_TRANSPORT_PROXYREQUIREPREAUTHFrom core is %d
+##	mstscax.dll	0x6EFA00	CAAProfile::SetProxySupportUrl
+##	mstscax.dll	0x6EFA40	CAAProfile::SetCertLogonAuthority
+##	mstscax.dll	0x6EFA90	CClientProxyTransport::SetErrorStatus
+##	mstscax.dll	0x6EFAE0	Gateway Error
+##	mstscax.dll	0x6EFB00	CClientProxyTransport::GetEffectiveProxyProfile
+##	mstscax.dll	0x6EFB60	null pProfile returned from CTscProxyUtil::GetEffectiveSettings
+##	mstscax.dll	0x6EFBE0	CAAProfile::SetProxyPreAuthRequirement
+##	mstscax.dll	0x6EFC30	CAAProfile::SetProxyPreAuthServerAdd
+##	mstscax.dll	0x6EFE10	CClientProxyTransport::ConfigureTSRedirection NULL pointer
+##	mstscax.dll	0x6F0468	StringCchVPrintfW failed
+##	mstscax.dll	0x6F04A0	CClientProxyTransport::LogGatewayGeneralEvent
+##	mstscax.dll	0x6F0500	CClientProxyTransport
+##	mstscax.dll	0x6F05A0	CProxyRawTrans::OnTunnelCreated
+##	mstscax.dll	0x6F0658	SetIdleTimeout
+##	mstscax.dll	0x6F06B0	OnTunnelDisconnected
+##	mstscax.dll	0x6F06E0	CProxyRawTrans::OnTunnelDisconnected
+##	mstscax.dll	0x6F07A0	CProxyRawTrans::OnProxyMessageReceived
+##	mstscax.dll	0x6F0850	OnTunnelCreated
+##	mstscax.dll	0x6F0870	StringCchCopy for szDomain
+##	mstscax.dll	0x6F08A8	new CAAAsyncMessageHandler
+##	mstscax.dll	0x6F0980	CProxyRawTrans::OnProxyMessageReceived:SendMessageToUI failed
+##	mstscax.dll	0x6F0A00	Unable to get core api
+##	mstscax.dll	0x6F0A30	Unable to get Transport Stack
+##	mstscax.dll	0x6F0B08	StringCchCopy for szUserName
+##	mstscax.dll	0x6F0B48	OnChannelDisconnected
+##	mstscax.dll	0x6F0B80	CProxyRawTrans::OnChannelDisconnected
+##	mstscax.dll	0x6F0BD0	Sending data when channel is not in connected state
+##	mstscax.dll	0x6F0C38	CProxyRawTrans::WriteData
+##	mstscax.dll	0x6F0D48	OnChannelCreated
+##	mstscax.dll	0x6F0D70	CProxyRawTrans::OnChannelCreated
+##	mstscax.dll	0x6F11F8	CProxyRawTrans::Terminate
+##	mstscax.dll	0x6F1290	TSAlloc m_ServerNames
+##	mstscax.dll	0x6F12C0	CProxyRawTrans::SetPortAndTs
+##	mstscax.dll	0x6F1300	TSAlloc m_ServerNames[index]
+##	mstscax.dll	0x6F56D8	Client HWID
+##	mstscax.dll	0x6F56F0	ForceRHWID
+##	mstscax.dll	0x6F5708	ClientHWID
+##	mstscax.dll	0x6F5720	ProductID
+##	mstscax.dll	0x6F5780	License Store
+##	mstscax.dll	0x6F57A0	Store
+##	mstscax.dll	0x6F57B0	LicenseScope
+##	mstscax.dll	0x6F57D0	CompanyName
+##	mstscax.dll	0x6F57E8	ClientLicense
+##	mstscax.dll	0x6F5808	LICENSE%03d
+##	mstscax.dll	0x6F5FF8	FIRSTBUTTON
+##	mstscax.dll	0x6F6040	INRANGE
+##	mstscax.dll	0x6F6078	INCONTACT
+##	mstscax.dll	0x6F6108	FIFTHBUTTON
+##	mstscax.dll	0x6F6150	SECONDBUTTON
+##	mstscax.dll	0x6F61A0	THIRDBUTTON
+##	mstscax.dll	0x6F61E8	CANCELED
+##	mstscax.dll	0x6F6228	WHEEL
+##	mstscax.dll	0x6F6260	PRIMARY
+##	mstscax.dll	0x6F6298	CONFIDENCE
+##	mstscax.dll	0x6F62F0	HWHEEL
+##	mstscax.dll	0x6F6328	CAPTURECHANGED
+##	mstscax.dll	0x6F69E8	AutoReconnection Enabled
+##	mstscax.dll	0x6F6A20	RemoteApplicationGuid
+##	mstscax.dll	0x6F6A50	RemoteApplicationName
+##	mstscax.dll	0x6F6A80	RemoteApplicationIcon
+##	mstscax.dll	0x6F6AB0	RemoteApplicationFile
+##	mstscax.dll	0x6F6AE0	Alternate Shell
+##	mstscax.dll	0x6F6B00	Shell Working Directory
+##	mstscax.dll	0x6F6B30	RemoteApplicationProgram
+##	mstscax.dll	0x6F6B70	RemoteApplicationExpandWorkingdir
+##	mstscax.dll	0x6F6BB8	RedirectCOMPorts
+##	mstscax.dll	0x6F6BE0	RedirectPOSDevices
+##	mstscax.dll	0x6F6C08	DevicesToRedirect
+##	mstscax.dll	0x6F6C30	DrivesToRedirect
+##	mstscax.dll	0x6F6C60	RemoteApplicationFileExtensions
+##	mstscax.dll	0x6F6CA0	RemoteApplicationCmdLine
+##	mstscax.dll	0x6F6CD8	RemoteApplicationExpandCmdLine
+##	mstscax.dll	0x6F6D18	RedirectDrives
+##	mstscax.dll	0x6F6D88	RedirectDirectX
+##	mstscax.dll	0x6F7850	EnableSecureCredentialPrompting
+##	mstscax.dll	0x6F78F0	DisableLoopback
+##	mstscax.dll	0x6F79E0	TSPORTAL
+##	mstscax.dll	0x6F7C80	AuthCookie
+##	mstscax.dll	0x6F7CD0	EnableOtpClxCmdline
+##	mstscax.dll	0x6F7ED0	FAILED to add Terminal Services MSLicensing key
+##	mstscax.dll	0x6F7F30	SOFTWARE
+##	mstscax.dll	0x6F8098	Error
+##	mstscax.dll	0x6F81C8	EnableTestMode
+##	mstscax.dll	0x6F8748	amd64fre
+##	mstscax.dll	0x6F8760	UnknownProductVersion
+##	mstscax.dll	0x6F8790	UnknownBuildTime
+##	mstscax.dll	0x6F87B8	UnknownBuildDate
+##	mstscax.dll	0x6F88E0	UnknownBranch
+##	mstscax.dll	0x6F8900	Server Name
+##	mstscax.dll	0x700278	BBarWindowClass
+##	mstscax.dll	0x700298	BBar
+##	mstscax.dll	0x7002C8	ToolbarWindow32
+##	mstscax.dll	0x7002E8	aerolite.msstyles
+##	mstscax.dll	0x7012F0	RTF As Text
+##	mstscax.dll	0x701308	msSourceUrl
+##	mstscax.dll	0x7013B0	Object Descriptor
+##	mstscax.dll	0x7013D8	Native
+##	mstscax.dll	0x7013E8	Rich Text Format
+##	mstscax.dll	0x701C50	Suspend event handle creation failed
+##	mstscax.dll	0x701CA0	Shutdown event handle creation failed
+##	mstscax.dll	0x701CF0	Update watcher thread creation failed
+##	mstscax.dll	0x701D40	Resume event handle creation failed
+##	mstscax.dll	0x701D90	Update event handle creation failed
+##	mstscax.dll	0x701E48	RegOpenKeyEx failed
+##	mstscax.dll	0x701E70	Update watcher is not running
+##	mstscax.dll	0x701EB0	RegNotifyChangeKeyValue failed
+##	mstscax.dll	0x7021B0	pszSymmetricAlgId
+##	mstscax.dll	0x7021D8	ppPasswordOut
+##	mstscax.dll	0x7021F8	pszPasswordIn
+##	mstscax.dll	0x702218	pCertSerialized
+##	mstscax.dll	0x702278	DenySavedCredentials
+##	mstscax.dll	0x7022C0	ConcatenateDefaults_DenySaved
+##	mstscax.dll	0x702300	ConcatenateDefaults_AllowSaved
+##	mstscax.dll	0x702340	ConcatenateDefaults_AllowDefault
+##	mstscax.dll	0x702388	DenyDefaultCredentials
+##	mstscax.dll	0x7023B8	AllowSavedCredentials
+##	mstscax.dll	0x7023F0	ConcatenateDefaults_DenyDefault
+##	mstscax.dll	0x702430	ConcatenateDefaults_AllowDefNTLMOnly
+##	mstscax.dll	0x702480	AllowDefCredentialsWhenNTLMOnly
+##	mstscax.dll	0x7024C0	ConcatenateDefaults_AllowSavedNTLMOnly
+##	mstscax.dll	0x702510	AllowSavedCredentialsWhenNTLMOnly
+##	mstscax.dll	0x702558	DenyFreshCredentials
+##	mstscax.dll	0x702588	AllowFreshCredentials
+##	mstscax.dll	0x7025B8	ConcatenateDefaults_DenyFresh
+##	mstscax.dll	0x7025F8	ConcatenateDefaults_AllowFresh
+##	mstscax.dll	0x7027E8	RegOpenKeyEx
+##	mstscax.dll	0x702808	RegQueryValueEx
+##	mstscax.dll	0x702860	clientTransport
+##	mstscax.dll	0x7028D8	CTsProxyFuncTable::Initialize
+##	mstscax.dll	0x702918	asyncCreateTunnel
+##	mstscax.dll	0x702980	aaRpcClientTunnel
+##	mstscax.dll	0x7029D0	CAagIO::GetInstanceOfRpcIO
+##	mstscax.dll	0x702A08	rpcEndPointName
+##	mstscax.dll	0x702A60	PostQueuedCompletionStatus
+##	mstscax.dll	0x702A98	tunnelIoContext
+##	mstscax.dll	0x702B60	EstablishRPCConnection
+##	mstscax.dll	0x702B90	InternalCreateTunnel
+##	mstscax.dll	0x702BD8	m_proxyCreds
+##	mstscax.dll	0x702BF8	m_PreAuthCookie
+##	mstscax.dll	0x702C18	MakeReauthPacket
+##	mstscax.dll	0x702C40	InBlob.pbData
+##	mstscax.dll	0x702C60	MakeVersionCapsPacket
+##	mstscax.dll	0x702C90	MakeAuthPacket
+##	mstscax.dll	0x702CB0	Create
+##	mstscax.dll	0x702CC0	DoAuth
+##	mstscax.dll	0x702D30	InitAsyncStateForIoCompletionNotification
+##	mstscax.dll	0x702D88	msgPacket
+##	mstscax.dll	0x702DA0	RpcAsyncCompleteCall_P failed. RpcExceptionCode is %d
+##	mstscax.dll	0x702E78	HandleTunnelCreateComplete
+##	mstscax.dll	0x702EB0	InternalMakeServiceMessageRequest
+##	mstscax.dll	0x703200	RpcAsyncCancelCall_P returned %d
+##	mstscax.dll	0x703248	pSoHResponse
+##	mstscax.dll	0x703268	Endpoint
+##	mstscax.dll	0x703280	RpcAsyncCancelCall_P failed. RpcExceptionCode is %d
+##	mstscax.dll	0x703320	quarRequest
+##	mstscax.dll	0x703338	HandleTunnelAuthorizeComplete
+##	mstscax.dll	0x703380	TsProxyAuthorizeTunnel failed. RpcExceptionCode is %d
+##	mstscax.dll	0x7033F0	WideCharToMultiByte
+##	mstscax.dll	0x703418	RpcBindingSetOption_P
+##	mstscax.dll	0x703448	cookie.Buffer
+##	mstscax.dll	0x703468	tmpCount
+##	mstscax.dll	0x703480	ncacn_http
+##	mstscax.dll	0x703498	FormatProxyName
+##	mstscax.dll	0x7034B8	RpcBindingFromStringBinding_P
+##	mstscax.dll	0x7034F8	RpcStringBindingCompose_P
+##	mstscax.dll	0x703530	authId
+##	mstscax.dll	0x703558	StringCchLength
+##	mstscax.dll	0x703578	pCreds
+##	mstscax.dll	0x703588	tmpCount1
+##	mstscax.dll	0x7035A0	StringCchCat
+##	mstscax.dll	0x7035C0	RpcBindingSetAuthInfoEx_P
+##	mstscax.dll	0x7035F8	PopulateHttpCredentials
+##	mstscax.dll	0x703628	pProxyCreds
+##	mstscax.dll	0x703640	pServerCreds
+##	mstscax.dll	0x703660	msstd:
+##	mstscax.dll	0x703670	sChannelCred
+##	mstscax.dll	0x703690	FillAuthIdentity for proxy
+##	mstscax.dll	0x7036C8	FillAuthIdentity for server
+##	mstscax.dll	0x703700	channelIoContext
+##	mstscax.dll	0x703728	aaRpcClientChannel
+##	mstscax.dll	0x703750	TsProxyCloseTunnel failed. RpcExceptionCode is %d
+##	mstscax.dll	0x7037B8	channelCreateContext
+##	mstscax.dll	0x7037E8	channelContext
+##	mstscax.dll	0x703808	numResourceNames
+##	mstscax.dll	0x703830	asyncCreateChannel
+##	mstscax.dll	0x7038E8	InternalSendData
+##	mstscax.dll	0x703910	m_hRPCBinding
+##	mstscax.dll	0x703930	CreateConnectionContext
+##	mstscax.dll	0x703978	InitializeReceive
+##	mstscax.dll	0x7039A0	Initialize
+##	mstscax.dll	0x7039B8	m_CliPipe
+##	mstscax.dll	0x7039D0	TsProxyCreateChannel failed. RpcExceptionCode is %d
+##	mstscax.dll	0x703A38	m_TunnelContextHandle
+##	mstscax.dll	0x703A68	SetupAsyncPipe
+##	mstscax.dll	0x703A88	HandleChannelCreateComplete
+##	mstscax.dll	0x703B48	connectionContext
+##	mstscax.dll	0x703B70	hRPCBinding
+##	mstscax.dll	0x703B88	InitiateOutPipeCall
+##	mstscax.dll	0x703BB0	packet
+##	mstscax.dll	0x703BC0	CallComplete
+##	mstscax.dll	0x703BE0	SendComplete
+##	mstscax.dll	0x703C38	m_PacketMgr.GetFreePacket
+##	mstscax.dll	0x703C70	m_PipeCall.MakeCall
+##	mstscax.dll	0x703C98	m_PipeCall.CreateMsg
+##	mstscax.dll	0x703CC8	ReceiveComplete
+##	mstscax.dll	0x703CE8	packetBuf
+##	mstscax.dll	0x703DA0	rpcrt4.dll
+##	mstscax.dll	0x703F78	GetTransportModule
+##	mstscax.dll	0x704010	GetModuleDirectory
+##	mstscax.dll	0x704060	hModule
+##	mstscax.dll	0x704070	GetTransportModuleName
+##	mstscax.dll	0x7040A0	rhttpaa.dll
+##	mstscax.dll	0x704120	RpcAsyncCancelCall_P
+##	mstscax.dll	0x704550	RpcAsyncInitializeHandle_P
+##	mstscax.dll	0x704600	pTsgAuthPacket
+##	mstscax.dll	0x704620	MakePlainAuthPacket
+##	mstscax.dll	0x704648	ppMsgReqPkt
+##	mstscax.dll	0x704660	RpcErrorGetNextRecord_P
+##	mstscax.dll	0x704690	pTsgMsgPacket
+##	mstscax.dll	0x7046B0	pTsgPacket
+##	mstscax.dll	0x7046C8	pCapsToSearch
+##	mstscax.dll	0x7046E8	capsIn
+##	mstscax.dll	0x704758	pReauthPacket
+##	mstscax.dll	0x704778	versionCaps
+##	mstscax.dll	0x7047C8	pMatchingCapabilities
+##	mstscax.dll	0x704838	caps1
+##	mstscax.dll	0x704848	capsOut
+##	mstscax.dll	0x704858	pNumMatchingCapabilities
+##	mstscax.dll	0x704890	caps2
+##	mstscax.dll	0x7048F8	aaUDPClientTunnel
+##	mstscax.dll	0x704938	QueueUserWorkItem
+##	mstscax.dll	0x704960	ppClientTransport
+##	mstscax.dll	0x7049B0	g_clientTransport
+##	mstscax.dll	0x704AF0	completionKey is NULL
+##	mstscax.dll	0x704BB8	CAAUDPClientChannel::SendData
+##	mstscax.dll	0x704BF8	aaBuffer is NULL
+##	mstscax.dll	0x704C20	CAAUDPClientChannel::Shutdown
+##	mstscax.dll	0x7054D0	DTLS Connect using all available sockets failed
+##	mstscax.dll	0x705530	ConnectToServer
+##	mstscax.dll	0x705550	CAAUDPClientChannel::SecureTunnel
+##	mstscax.dll	0x705598	InternalConnect
+##	mstscax.dll	0x7055B8	CDTLSSecurityFilter::Activate
+##	mstscax.dll	0x705E60	CAAUDPClientChannel::OnSendDataComplete
+##	mstscax.dll	0x705F58	QueueUserWorkItem failed
+##	mstscax.dll	0x705F90	CAAUDPClientChannel::HandleReceiveCompleteOnChannelConnected
+##	mstscax.dll	0x706030	Unrecognised state in receive: %d
+##	mstscax.dll	0x706078	ValidatePacket failed
+##	mstscax.dll	0x7060A8	DTLSStartTimer
+##	mstscax.dll	0x7060C8	DTLSStopTimer
+##	mstscax.dll	0x706180	CAAUDPClientChannel::HandleTransportDisconnect
+##	mstscax.dll	0x706280	CAAUDPClientChannel::HandleDTLSHandshake
+##	mstscax.dll	0x7062D8	DoHandshake
+##	mstscax.dll	0x7062F0	CreateTimerQueueTimer
+##	mstscax.dll	0x706320	CAAUDPClientChannel::HandleDTLSDecrypt
+##	mstscax.dll	0x7063D8	bRet
+##	mstscax.dll	0x7063E8	FilterOutgoingData
+##	mstscax.dll	0x706410	DTLS secfilter is in error state
+##	mstscax.dll	0x706458	FilterInComingData
+##	mstscax.dll	0x706480	CAAUDPClientChannel::HandleDTLSEncrypt
+##	mstscax.dll	0x7064D0	m_recvPktMgr.GetFreePacket Failed
+##	mstscax.dll	0x7067D8	pSockOverlap
+##	mstscax.dll	0x7067F8	WSARecv
+##	mstscax.dll	0x706840	WSASend
+##	mstscax.dll	0x706868	pOptValueSize
+##	mstscax.dll	0x706A00	pbIn
+##	mstscax.dll	0x706A10	ResizeBufferForDataTransfer
+##	mstscax.dll	0x706A48	SecIsValidHandle
+##	mstscax.dll	0x706A70	pcbInOut
+##	mstscax.dll	0x706A88	m_ServerName
+##	mstscax.dll	0x706AA8	InitializeCredentials
+##	mstscax.dll	0x706AD8	pSSLCreds
+##	mstscax.dll	0x706AF0	DWordAdd
+##	mstscax.dll	0x706B08	ppCertContext
+##	mstscax.dll	0x707938	LPT1
+##	mstscax.dll	0x707948	LPT8
+##	mstscax.dll	0x707958	LPT7
+##	mstscax.dll	0x707968	COM1
+##	mstscax.dll	0x707978	LPT9
+##	mstscax.dll	0x707988	LPT4
+##	mstscax.dll	0x707998	LPT3
+##	mstscax.dll	0x7079A8	LPT6
+##	mstscax.dll	0x7079B8	LPT5
+##	mstscax.dll	0x7079C8	COM7
+##	mstscax.dll	0x7079D8	COM6
+##	mstscax.dll	0x7079E8	COM9
+##	mstscax.dll	0x7079F8	COM8
+##	mstscax.dll	0x707A08	COM3
+##	mstscax.dll	0x707A18	COM2
+##	mstscax.dll	0x707A28	COM5
+##	mstscax.dll	0x707A38	COM4
+##	mstscax.dll	0x707B90	PrinterName
+##	mstscax.dll	0x707BA8	ClientName
+##	mstscax.dll	0x707BC0	kernel32
+##	mstscax.dll	0x707BE8	TSSessionID
+##	mstscax.dll	0x707C08	PrintServerName
+##	mstscax.dll	0x707C28	PRN%ld
+##	mstscax.dll	0x707C38	FilterQueueType
+##	mstscax.dll	0x708060	DisablePnPDeviceRedirection
+##	mstscax.dll	0x708220	Interfaces
+##	mstscax.dll	0x708278	SetupClasses
+##	mstscax.dll	0x708400	SetupClassGuid
+##	mstscax.dll	0x708420	InterfaceGuid
+##	mstscax.dll	0x708440	Exclude
+##	mstscax.dll	0x708450	InstanceId
+##	mstscax.dll	0x70A0C0	Disconnecting due to RAIL handshake error
+##	mstscax.dll	0x70A118	TS_RAIL_ORDER_HANDSHAKE
+##	mstscax.dll	0x70A168	Invalid
+##	mstscax.dll	0x70A178	TS_RAIL_ORDER_HANDSHAKE_EX
+##	mstscax.dll	0x70D558	Frames Received / Second: %u
+##	mstscax.dll	0x70D638	Frames Rendered / Second: %u
+##	mstscax.dll	0x70D698	MappingId: 0x%I64x
+##	mstscax.dll	0x70D6C0	CV: %u %%
+##	mstscax.dll	0x70D6D8	Windowed
+##	mstscax.dll	0x70D6F0	HARDWARE
+##	mstscax.dll	0x70D720	Client Composition
+##	mstscax.dll	0x718220	CAAAsyncCreateTunnel::Invoke failed
+##	mstscax.dll	0x718268	Transport %d not started
+##	mstscax.dll	0x7182A0	Attempting to create a second shared tunnel is not allowed
+##	mstscax.dll	0x718318	CAAClientAdapter::CreateTunnel
+##	mstscax.dll	0x7183E8	CAAClientAdapter::DoReauth
+##	mstscax.dll	0x7184B0	CAAClientAdapter::AddTunnel
+##	mstscax.dll	0x7184F0	Attempting to create a second tunnel is not allowed
+##	mstscax.dll	0x718558	IAATunnel::CreateChannel
+##	mstscax.dll	0x718590	CAAClientAdapter::CreateReauthChannel
+##	mstscax.dll	0x7185E0	CAAClientAdapter::StartTransport
+##	mstscax.dll	0x718630	Illegal transport type specified: %d
+##	mstscax.dll	0x718680	CreateTunnel
+##	mstscax.dll	0x7186A0	IProvideCredentials::PopulateConnectionSettings
+##	mstscax.dll	0x718700	IProvideChannelDetails::GetChannelDetails
+##	mstscax.dll	0x718778	GetInstanceOfUDPTransport
+##	mstscax.dll	0x718870	CAAClientAdapter
+##	mstscax.dll	0x718FD0	new CAAAsyncCreateResourceChannel
+##	mstscax.dll	0x719018	new CAAChannel
+##	mstscax.dll	0x719038	CAATunnel::CreateChannel
+##	mstscax.dll	0x719070	new CAAAsyncCreateChannel
+##	mstscax.dll	0x7190A8	InitializeCAAChannel
+##	mstscax.dll	0x719140	new CAAAsyncDisconnectTunnel
+##	mstscax.dll	0x7191C8	CAATunnel::ForceShutdown
+##	mstscax.dll	0x719200	CAATunnel::Disconnect
+##	mstscax.dll	0x719230	CAATunnel::DisconnectInternal
+##	mstscax.dll	0x7192A0	CAATunnel::SetSideTransportProperty
+##	mstscax.dll	0x7192E8	pPropValue is null
+##	mstscax.dll	0x719310	CAATunnel
+##	mstscax.dll	0x719360	CAATunnel::AddSink
+##	mstscax.dll	0x71C640	CB_EVENT_MONITOR_READY_RECEIVED
+##	mstscax.dll	0x71C680	CB_EVENT_TEMP_DIRECTORY_RECEIVED
+##	mstscax.dll	0x71C6C8	CB_EVENT_FORMAT_LIST_RECEIVED
+##	mstscax.dll	0x71C708	CB_EVENT_CAPABILITIES_RECEIVED
+##	mstscax.dll	0x71C7A0	CB_EVENT_FILECONTENTS_RESPONSE_RECEIVED
+##	mstscax.dll	0x71C7F0	CB_EVENT_RENDER_FORMAT
+##	mstscax.dll	0x71C820	CB_EVENT_INVALID_DATA_RECEIVED
+##	mstscax.dll	0x71C860	CB_EVENT_FORMAT_DATA_REQUEST_RECEIVED
+##	mstscax.dll	0x71C8B0	CB_EVENT_FORMAT_LIST_RESPONSE_RECEIVED
+##	mstscax.dll	0x71C900	CB_EVENT_FILECONTENTS_REQUEST_RECEIVED
+##	mstscax.dll	0x71C950	CB_EVENT_FORMAT_DATA_RESPONSE_RECEIVED
+##	mstscax.dll	0x71C9A0	CB_STATE_SERVER_INITIATION
+##	mstscax.dll	0x71C9D8	CB_EVENT_CLIPBOARD_TERMINATED
+##	mstscax.dll	0x71CA18	CB_STATE_LOCAL_CLIPBOARD_OWNER
+##	mstscax.dll	0x71CA58	CB_STATE_CLIENT_INITIATION
+##	mstscax.dll	0x71CA90	CB_EVENT_CLIPBOARD_INITIALIZED
+##	mstscax.dll	0x71CAD0	CB_EVENT_RENDER_FILE
+##	mstscax.dll	0x71CB00	CB_EVENT_DATA_PATH_DISCONNECTED
+##	mstscax.dll	0x71CB40	CB_EVENT_DATA_PATH_CONNECTED
+##	mstscax.dll	0x71CB80	CB_STATE_PROCESSING_FORMAT_LIST
+##	mstscax.dll	0x71CBC0	CB_STATE_RECOVERING
+##	mstscax.dll	0x71CBF0	CB_STATE_EXPECTING_FORMAT_LIST_RESPONSE
+##	mstscax.dll	0x71CC40	CB_STATE_SHARED_CLIPBOARD_OWNER
+##	mstscax.dll	0x71CC80	CB_STATE_EXPECTING_FILECONTENTS_RESPONSE
+##	mstscax.dll	0x71DA10	STAGING
+##	mstscax.dll	0x71E5E0	DisableMTSoftSync
+##	mstscax.dll	0x71E648	EnableH264CPUDecode
+##	mstscax.dll	0x71E6F8	UseClxMirrorSurface
+##	mstscax.dll	0x71E720	DisableUDPTransport
+##	mstscax.dll	0x71E748	fClientDisableUDP
+##	mstscax.dll	0x71E7A0	ForceGraphicsCapsVersion
+##	mstscax.dll	0x71E818	SendCorrelationId
+##	mstscax.dll	0x71E8E8	EnableH264MFDecode
+##	mstscax.dll	0x71E9B8	StaticCorrelationId
+##	mstscax.dll	0x71F3B0	Invalid palette PDU
+##	mstscax.dll	0x71F468	no data passed in
+##	mstscax.dll	0x71F4D8	No data to read flags
+##	mstscax.dll	0x71F5A0	TS_BOUND_DELTA_BOTTOM
+##	mstscax.dll	0x71F5D0	TS_BOUND_RIGHT
+##	mstscax.dll	0x71F5F0	OD_OFI_TYPE_DATA
+##	mstscax.dll	0x71F618	TS_BOUND_BOTTOM
+##	mstscax.dll	0x71F638	TS_BOUND_DELTA_TOP
+##	mstscax.dll	0x71F660	TS_BOUND_LEFT
+##	mstscax.dll	0x71F680	TS_BOUND_DELTA_RIGHT
+##	mstscax.dll	0x71F6B0	TS_BOUND_TOP
+##	mstscax.dll	0x71F720	Writing numRep past end of last order
+##	mstscax.dll	0x71F7B0	Reading destination offset past data end
+##	mstscax.dll	0x71F808	Decode past end of buffer
+##	mstscax.dll	0x71F840	Bad offset into lastOrder
+##	mstscax.dll	0x71F878	OD_OFI_TYPE_FIXED
+##	mstscax.dll	0x71F8A0	Writing numReps bytes past end of last order
+##	mstscax.dll	0x71F900	Reading numReps past end of data
+##	mstscax.dll	0x720160	Invalid UHProcessCacheBrushOrder
+##	mstscax.dll	0x7201E8	Bad UHProcessCacheBitmapOrder
+##	mstscax.dll	0x720280	offscreen size invalid
+##	mstscax.dll	0x7202B0	Not enough data to read number of delete bitmaps
+##	mstscax.dll	0x720318	Bad bitmap count
+##	mstscax.dll	0x7203A0	Invalid UHProcessCacheColorTableOrder
+##	mstscax.dll	0x720560	BitmapPersistCacheLocation
+##	mstscax.dll	0x7205B0	bcache%d.bmc
+##	mstscax.dll	0x7205D0	bcache%d%d.bmc
+##	mstscax.dll	0x720678	OffscreenSupportLevel
+##	mstscax.dll	0x7206A8	OffscreenCacheSize
+##	mstscax.dll	0x720FF0	InitializeInstance failed. hr[0x%x]
+##	mstscax.dll	0x721040	IsProtectionEnabled failed. hr[0x%x]
+##	mstscax.dll	0x721090	RdpEdpPolicyManager::IsEndpointManaged
+##	mstscax.dll	0x7210E0	LoadPeerEnterpriseIdData failed. hr[0x%x]
+##	mstscax.dll	0x721140	RdpEdpPolicyManager::IsDataEnterpriseEncrypted
+##	mstscax.dll	0x7211A0	GetClipboardWithEnterpriseInfo failed. hr[0x%x]
+##	mstscax.dll	0x721290	GetProtectionEnabled failed. hr[0x%x]
+##	mstscax.dll	0x7212E0	RdpEdpSrpApi::Initialize failed. hr[0x%x]
+##	mstscax.dll	0x721D68	GetResults failed. hr[0x%x]
+##	mstscax.dll	0x721DA0	RdpEdpPolicyManager::IsClipboardCopyAllowed
+##	mstscax.dll	0x721E00	RequestAccessWithAuditingInfoForWindowAsync failed. hr[0x%x]
+##	mstscax.dll	0x721E80	wil::WaitForCompletionNoThrow failed hr[0x%x]
+##	mstscax.dll	0x721EE0	Create audit info failed. hr[0x%x]
+##	mstscax.dll	0x722778	InternalSendPacket failed
+##	mstscax.dll	0x7227B0	AuthorizeTunnel called in unexpected state %d
+##	mstscax.dll	0x722810	CAAHttpClientTunnel::AuthorizeTunnel
+##	mstscax.dll	0x722860	CAAHttpClientTunnel::CreateResourceChannel
+##	mstscax.dll	0x722B90	CAAHttpClientTunnel::OnAuthenticated
+##	mstscax.dll	0x722BE0	MakeTunnelPacket failed
+##	mstscax.dll	0x722C10	Received cancel request in invalid state %d
+##	mstscax.dll	0x722C70	CAAHttpClientTunnel::CancelTunnelCreateOrAuthorize
+##	mstscax.dll	0x722CD8	CAAHttpClientTunnel::Shutdown
+##	mstscax.dll	0x7230E0	Tunnel is in invalid state %d, failing GetData
+##	mstscax.dll	0x723140	CAAHttpClientTunnel::GetData
+##	mstscax.dll	0x723180	Tunnel is in invalid state %d, failing IsDataAvailable
+##	mstscax.dll	0x7231F0	CAAHttpClientTunnel::IsDataAvailable
+##	mstscax.dll	0x7232A0	CAAHttpClientTunnel::InternalSendPacket
+##	mstscax.dll	0x7232F0	CAAHttpClientTunnel::SendRDPData
+##	mstscax.dll	0x7234D0	CAAHttpClientTunnel::DisconnectChannel
+##	mstscax.dll	0x723520	DisconnectChannel called in invalid state %d
+##	mstscax.dll	0x723580	No buffers are available to read from
+##	mstscax.dll	0x723660	m_packetHelper.GetNextPacket failed
+##	mstscax.dll	0x7236B0	Receive handshake response failed
+##	mstscax.dll	0x723760	CAAHttpClientTunnel::HandleFullPacketRead
+##	mstscax.dll	0x7237B8	Send data failed with error
+##	mstscax.dll	0x7237F0	CAAHttpClientTunnel::HandleSendPacketComplete
+##	mstscax.dll	0x723850	CAAHttpClientTunnel::HandleTunnelCreateSent
+##	mstscax.dll	0x7238B0	CAAHttpClientTunnel::HandleTunnelAuthorizeSent
+##	mstscax.dll	0x723970	StartSCAuthHandShake failed
+##	mstscax.dll	0x7239A8	OnAuthenticated failed
+##	mstscax.dll	0x7239D8	Un supported extended auth %d
+##	mstscax.dll	0x723A18	ParseHandShakeResponse failed
+##	mstscax.dll	0x723A58	HandShake with server failed
+##	mstscax.dll	0x723AA0	CAAHttpClientTunnel::HandleRecvHandShakeResponseComplete
+##	mstscax.dll	0x723B18	ParseTunnelResponse failed
+##	mstscax.dll	0x723B50	Tunnel create failed
+##	mstscax.dll	0x723B80	Receive tunnel response failed
+##	mstscax.dll	0x723BC0	CAAHttpClientTunnel::HandleTunnelCreateResponse
+##	mstscax.dll	0x723C70	b48ab399-022e-47b7-9492-7765d9699199
+##	mstscax.dll	0x723D60	CAAExtendedAuthServerFactory::GetExtendedAuthClient
+##	mstscax.dll	0x723DD0	extAuthType is not AA_EXTENDED_AUTH_TYPE_SC
+##	mstscax.dll	0x723E30	CAAHttpClientTunnel::StartExtendedAuth
+##	mstscax.dll	0x723E80	CAAHttpClientTunnel::HandleExtendedAuthBlobRecvComplete
+##	mstscax.dll	0x723EF0	ParseExtendedAuthPacket failed
+##	mstscax.dll	0x723F30	CAAHttpClientTunnel::HandleExtendedAuthBlobSendComplete
+##	mstscax.dll	0x723FF8	MakeExtendedAuthPacket failed
+##	mstscax.dll	0x724038	Channel data send failed
+##	mstscax.dll	0x724260	CAAHttpClientTunnel::HandleReceiveDataComplete
+##	mstscax.dll	0x7242C0	There is no channel to report data availability
+##	mstscax.dll	0x724370	Read failed
+##	mstscax.dll	0x724390	PAL_System_CryptDecryptLegacy failed
+##	mstscax.dll	0x7244A8	CAAHttpClientTunnel::CopyCreds
+##	mstscax.dll	0x724600	CAAHttpClientTunnel::ReportTunnelStatus
+##	mstscax.dll	0x724690	CAAHttpClientTunnel::GetTransportAuthType
+##	mstscax.dll	0x724720	OOM on BYTE
+##	mstscax.dll	0x724740	Invalid AAAuthScheme %d specified
+##	mstscax.dll	0x724830	Base Core Api resolved to a nullptr
+##	mstscax.dll	0x724880	Base Core Api Properties object resolved to a nullptr
+##	mstscax.dll	0x7248F0	CAAHttpClientTunnel::ObtainWorkspaceId
+##	mstscax.dll	0x724940	Error getting Base Core Api
+##	mstscax.dll	0x724978	CAAHttpClientTunnel
+##	mstscax.dll	0x724A30	CAAHttpClientTunnel::CancelKeepAliveTimer
+##	mstscax.dll	0x724C90	Unable to get the length of the workspace ID
+##	mstscax.dll	0x724CF0	Unable to allocate memory for the workspace ID
+##	mstscax.dll	0x724D50	ReceiveData called in state %d
+##	mstscax.dll	0x724D90	CAAHttpClientChannel::ReceiveData
+##	mstscax.dll	0x724DD8	CAAHttpClientChannel::SendData
+##	mstscax.dll	0x724ED0	Send failed for channel create packet
+##	mstscax.dll	0x724F20	CAAHttpClientChannel::OnSendResult
+##	mstscax.dll	0x7252B0	Reporting read error during channel creation
+##	mstscax.dll	0x725310	HandleChannelResponse failed
+##	mstscax.dll	0x725350	m_packetHelper.ParseClosePacket failed
+##	mstscax.dll	0x7253A0	Received channel response packet in state %d
+##	mstscax.dll	0x725400	CAAHttpClientChannel::OnReadComplete
+##	mstscax.dll	0x7255C8	Channel create failed
+##	mstscax.dll	0x727080	MESessionTopologiesCleared
+##	mstscax.dll	0x7270B8	MEError
+##	mstscax.dll	0x7270C8	MEExtendedType
+##	mstscax.dll	0x7270E8	MEUnknown
+##	mstscax.dll	0x727100	MESessionScrubSampleComplete
+##	mstscax.dll	0x727140	MESessionCapabilitiesChanged
+##	mstscax.dll	0x727180	MESessionEnded
+##	mstscax.dll	0x7271A0	MESessionRateChanged
+##	mstscax.dll	0x7271D0	MESessionStopped
+##	mstscax.dll	0x7271F8	MESessionClosed
+##	mstscax.dll	0x727218	MESessionStarted
+##	mstscax.dll	0x727240	MESessionPaused
+##	mstscax.dll	0x727260	MEIndividualizationCompleted
+##	mstscax.dll	0x7272A0	MEEnablerProgress
+##	mstscax.dll	0x7272C8	MELicenseAcquisitionCompleted
+##	mstscax.dll	0x727308	MEIndividualizationStart
+##	mstscax.dll	0x727340	MENewPresentation
+##	mstscax.dll	0x727368	MELicenseAcquisitionStart
+##	mstscax.dll	0x7273A0	MESessionTopologyStatus
+##	mstscax.dll	0x7273D0	MESessionNotifyPresentationTime
+##	mstscax.dll	0x727410	MEConnectEnd
+##	mstscax.dll	0x727430	MEReconnectStart
+##	mstscax.dll	0x727458	MEBufferingStopped
+##	mstscax.dll	0x727480	MEConnectStart
+##	mstscax.dll	0x7274A0	MEPolicyReport
+##	mstscax.dll	0x7274C0	MEBufferingStarted
+##	mstscax.dll	0x7274E8	MEEnablerCompleted
+##	mstscax.dll	0x727510	MEPolicyError
+##	mstscax.dll	0x727530	MEAudioSessionIconChanged
+##	mstscax.dll	0x727568	MESourceStarted
+##	mstscax.dll	0x727588	MEAudioSessionServerShutdown
+##	mstscax.dll	0x7275D0	MEAudioSessionGroupingParamChanged
+##	mstscax.dll	0x727618	MEAudioSessionVolumeChanged
+##	mstscax.dll	0x727650	MEAudioSessionDeviceRemoved
+##	mstscax.dll	0x727688	MEReconnectEnd
+##	mstscax.dll	0x7276A8	MEAudioSessionNameChanged
+##	mstscax.dll	0x7276E0	MEStreamStopped
+##	mstscax.dll	0x727700	MESourcePaused
+##	mstscax.dll	0x727720	MEUpdatedStream
+##	mstscax.dll	0x727740	MESourceStopped
+##	mstscax.dll	0x727760	MEStreamSeeked
+##	mstscax.dll	0x727780	MENewStream
+##	mstscax.dll	0x727798	MEStreamStarted
+##	mstscax.dll	0x7277B8	MESourceSeeked
+##	mstscax.dll	0x7277D8	MEEndOfPresentationSegment
+##	mstscax.dll	0x727810	MESourceCharacteristicsChanged
+##	mstscax.dll	0x727850	MEStreamTick
+##	mstscax.dll	0x727870	MESourceRateChanged
+##	mstscax.dll	0x727898	MEEndOfStream
+##	mstscax.dll	0x7278B8	MEMediaSample
+##	mstscax.dll	0x7278D8	MEStreamPaused
+##	mstscax.dll	0x7278F8	MEEndOfPresentation
+##	mstscax.dll	0x727920	MEStreamSinkMarker
+##	mstscax.dll	0x727948	MEStreamSinkPrerolled
+##	mstscax.dll	0x727978	MEStreamSinkRateChanged
+##	mstscax.dll	0x7279A8	MEStreamSinkRequestSample
+##	mstscax.dll	0x7279E0	MEStreamSinkStopped
+##	mstscax.dll	0x727A08	MEStreamSinkPaused
+##	mstscax.dll	0x727A30	MESourceRateChangeRequested
+##	mstscax.dll	0x727A68	MEStreamSinkStarted
+##	mstscax.dll	0x727A90	Unknown event type
+##	mstscax.dll	0x727AB8	MEContentProtectionMessage
+##	mstscax.dll	0x727AF0	MEPolicySet
+##	mstscax.dll	0x727B08	MEStreamSinkDeviceChanged
+##	mstscax.dll	0x727B40	MEPolicyChanged
+##	mstscax.dll	0x727B60	MEStreamSinkScrubSampleComplete
+##	mstscax.dll	0x727BA0	MEStreamSinkFormatChanged
+##	mstscax.dll	0x728488	FileName
+##	mstscax.dll	0x7289A0	AsyncFlag
+##	mstscax.dll	0x7289B8	DataObject
+##	mstscax.dll	0x7289D0	ObjectLink
+##	mstscax.dll	0x7289E8	Ole Private Data
+##	mstscax.dll	0x728A10	Link
+##	mstscax.dll	0x728A20	OwnerLink
+##	mstscax.dll	0x728A38	DragContext
+##	mstscax.dll	0x728A50	Office Drawing Shape Format
+##	mstscax.dll	0x728A88	Embed Source
+##	mstscax.dll	0x728AA8	Embedded Object
+##	mstscax.dll	0x728AC8	Link Source
+##	mstscax.dll	0x728AE0	Link Source Descriptor
+##	mstscax.dll	0x728B10	DataObjectAttributes
+##	mstscax.dll	0x728B40	DataObjectAttributesRequiringElevation
+##	mstscax.dll	0x728BB0	Shell Object Offsets
+##	mstscax.dll	0x728BE0	MoreOlePrivateData
+##	mstscax.dll	0x728C08	InShellDragLoop
+##	mstscax.dll	0x728C28	Shell IDList Array
+##	mstscax.dll	0x78A9F8	ServerWW
+##	mstscax.dll	0x78AA0C	pServerW
+##	mstscax.dll	0x78AA20	DomainWW
+##	mstscax.dll	0x78AA34	pDomainW
+##	mstscax.dll	0x78AA48	UserName

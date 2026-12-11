@@ -1,0 +1,3 @@
+# Build artifacts and caches must stay on D: (C: is nearly full).
+[build]
+target-dir = "../rusttsc-build/target"

@@ -1,0 +1,32 @@
+[package]
+name = "rusttsc-cfg"
+description = "rdp file parsing, CLI/registry/policy compatibility layer, experience profiles"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+thiserror = "2"
+tracing = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+rsa = { version = "0.9", features = ["sha2"] }
+sha2 = "0.10"
+signature = "2"
+regex = "1"
+rusttsc-common = { path = "../rusttsc-common" }
+rusttsc-security = { path = "../rusttsc-security" }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.52"
+
+[features]
+default = []
+registry = []
+
+[lints]
+workspace = true

@@ -1,0 +1,79 @@
+﻿
+
+Table of contents 
+
+Exit editor mode
+
+Ask Learn
+
+Ask Learn
+
+Reading mode
+
+Table of contents
+
+Read in English
+
+Add
+
+Add to Plans
+
+Edit
+
+Copy Markdown
+
+Print
+
+Note
+
+Access to this page requires authorization. You can try signing in or changing directories.
+
+Access to this page requires authorization. You can try changing directories.
+
+3.1.8 MPPC-Based Bulk Data Compression
+
+Feedback
+
+Summarize this article for me
+
+RDP uses a modified form of the Microsoft Point-to-Point
+Compression (MPPC) Protocol to perform bulk compression of the PDU
+contents. This protocol is described in [RFC2118].
+There are two forms of bulk compression used at the server and client:
+
+RDP 4.0: Based on the original MPPC Protocol, with an 8,192 byte
+history buffer (section 3.1.8.4.1).
+
+RDP 5.0: A modified version of RDP 4.0 that uses a 65,536 byte
+history buffer and implements rearranged Huffman style encoding for the
+bitstream formats (section 3.1.8.4.2).
+
+Both the server and client can operate as the sender of
+compressed data. Server-to-client compression can be used for fast-path output
+data (section 2.2.9.1.2.1),
+slow-path output data (section 2.2.9.1.1) or
+virtual channel data (section 2.2.6.1).
+Client-to-server compression can currently only be used for virtual channel
+data.
+
+The client advertises the maximum compression type it
+supports in the Client Info PDU
+(section 2.2.1.11). In response the server selects a compression type within
+the range advertised by the client. This compression type is then used when
+performing all subsequent server-to-client and client-to-server bulk compression.
+
+The compression type usage is indicated on a per-PDU basis
+by compression flags which are set in the header flags associated with each
+PDU. Besides being used to indicate the compression type, the compression flags
+are also used to communicate compression state changes which are required to
+maintain state synchronization. The header used to transmit the compression
+flags will depend on the type of data payload, such as fast-path output data
+(section 2.2.9.1.2.1), virtual channel data (section 2.2.6.1) or slow-path data
+(section 2.2.9.1.1).
+
+Additional resources
+
+Last updated on 
+ 2026-11-24
+
+

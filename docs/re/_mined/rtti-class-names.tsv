@@ -1,0 +1,3 @@
+# MSVC RTTI 名字（.?AV=类）
+.?AVResultException@wil@@	mstsc_exe A 0x001663B0 | mstscax_dll A 0x0074E0B0
+.?AVexception@@	mstsc_exe A 0x001663E0 | mstscax_dll A 0x0074E0E0
