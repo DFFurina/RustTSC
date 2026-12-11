@@ -1,10 +1,13 @@
-//! 运行逻辑：把命令行参数变成连接计划，并按需要驱动一次真实连接。
+//! 运行逻辑：把命令行参数变成会话配置，并用真实 TCP 驱动一次连接。
 
 use std::time::{Duration, Instant};
 
+use rusttsc_client::tcp::TcpTransport;
+use rusttsc_client::{Client, ConnectParams, FrameSink, NullSink, Transport};
 use rusttsc_common::time::format_ms;
 use rusttsc_core::bandwidth::{ExperienceTier, TierPolicy};
 use rusttsc_core::handshake::Handshake;
+use rusttsc_core::state::Stage;
 use rusttsc_core::wire_types::SessionCfg;
 use rusttsc_core::{ChannelDef, SecurityProtocol};
 use tracing_subscriber::EnvFilter;
@@ -48,14 +51,10 @@ pub fn session_cfg(c: &Cli) -> SessionCfg {
     };
     // 体验档位决定 PERF_* 开关；命令行显式开关优先。
     let tier = match c.conn_type {
-        ConnType::Auto => ExperienceTier::Auto,
+        ConnType::Auto => ExperienceTier::Lan,
         ConnType::Fixed(n) => ExperienceTier::from_connection_type(n as u32),
     };
-    let mut pol = TierPolicy::for_tier(if tier == ExperienceTier::Auto {
-        ExperienceTier::Lan
-    } else {
-        tier
-    });
+    let mut pol = TierPolicy::for_tier(tier);
     if c.no_background {
         pol.wallpaper = false;
     }
@@ -82,6 +81,19 @@ pub fn session_cfg(c: &Cli) -> SessionCfg {
     }
     cfg.perf_flags = pol.perf_flags();
     cfg
+}
+
+/// 把命令行翻译成拨号参数。口令只放在这里，永不进日志。
+pub fn connect_params(c: &Cli) -> ConnectParams {
+    ConnectParams {
+        host: c.host.clone(),
+        port: c.port,
+        username: c.user.clone(),
+        domain: c.domain.clone(),
+        password: c.password.clone(),
+        gateway: c.gateway.clone(),
+        proxy: c.proxy.clone(),
+    }
 }
 
 /// 按安全策略排协议优先级。
@@ -122,7 +134,7 @@ fn channels_for(c: &Cli) -> Vec<ChannelDef> {
     v
 }
 
-/// 编解码偏好对应的目标帧率说明。
+/// 编解码偏好对应的说明文本。
 fn codec_note(c: &Cli) -> &'static str {
     match c.codec {
         CodecPref::Auto => "auto (egfx > remotefx > nsc > progressive > bitmap)",
@@ -140,7 +152,7 @@ pub fn print_plan(c: &Cli) -> Result<()> {
     let h = Handshake::new(cfg);
     let plan = h.plan().map_err(|e| CliError::Plan(e.to_string()))?;
     println!("RustTSC connection plan");
-    println!("  target      {}:{}", c.host, c.port);
+    println!("  target      {}", connect_params(c).endpoint());
     if let Some(f) = &c.rdp_file {
         println!("  rdp file    {f}");
     }
@@ -181,8 +193,14 @@ pub struct RunReport {
     pub stages: Vec<(&'static str, Duration)>,
     /// 计划里的字节总数。
     pub plan_bytes: usize,
-    /// 是否真的连上了服务端。
-    pub connected: bool,
+    /// 到达的连接阶段。
+    pub stage: Stage,
+    /// 上下行字节。
+    pub bytes_in: u64,
+    /// 上行字节。
+    pub bytes_out: u64,
+    /// 是否达到 Ready 之前的最远阶段。
+    pub negotiated: bool,
     /// 失败原因（未失败为 None）。
     pub failure: Option<String>,
 }
@@ -195,8 +213,11 @@ impl RunReport {
         for (tag, d) in &self.stages {
             s.push_str(&format!("  {:<22} {:>8}\n", tag, format_ms(*d)));
         }
+        s.push_str(&format!("  {:<22} {:>8}\n", "stage", self.stage.name()));
         s.push_str(&format!("  {:<22} {:>8}\n", "plan bytes", self.plan_bytes));
-        s.push_str(&format!("  {:<22} {:>8}\n", "connected", self.connected));
+        s.push_str(&format!("  {:<22} {:>8}\n", "bytes out", self.bytes_out));
+        s.push_str(&format!("  {:<22} {:>8}\n", "bytes in", self.bytes_in));
+        s.push_str(&format!("  {:<22} {:>8}\n", "negotiated", self.negotiated));
         if let Some(f) = &self.failure {
             s.push_str(&format!("  failure: {f}\n"));
         }
@@ -204,102 +225,118 @@ impl RunReport {
     }
 }
 
+/// 统计下行字节的 sink，不解析负载。
+struct MeterSink;
+
+impl FrameSink for MeterSink {
+    fn on_update(&mut self, _flags: u8, _data: &[u8]) {}
+}
+
 /// 驱动一次真实连接尝试。
 ///
-/// 用 `rusttsc-core` 的会话状态机 + 标准库 TCP：
-/// 发 X.224 CR，读服务端 Connection Confirm，并核对协商结果。
-pub fn connect_once(c: &Cli) -> Result<RunReport> {
-    use std::io::{Read, Write};
-    use std::net::{TcpStream, ToSocketAddrs};
-
+/// 用 `rusttsc-client` 的会话驱动 + 标准库 TCP：
+/// 发 X.224 CR → 读 Connection Confirm → 推进状态机 → 报告阶段与指标。
+pub fn connect_once(c: &Cli, attempts: usize) -> Result<RunReport> {
     let mut stages = Vec::new();
     let cfg = session_cfg(c);
 
     let t0 = Instant::now();
-    let plan = Handshake::new(cfg)
+    let plan_bytes = Handshake::new(cfg.clone())
         .plan()
-        .map_err(|e| CliError::Plan(e.to_string()))?;
-    let plan_bytes = plan.concat_bytes().len();
+        .map_err(|e| CliError::Plan(e.to_string()))?
+        .concat_bytes()
+        .len();
     stages.push(("build plan", t0.elapsed()));
 
-    let (host, port) = c.target();
-    let t1 = Instant::now();
-    let addrs = (host.as_str(), port)
-        .to_socket_addrs()
-        .map_err(|e| CliError::Net(format!("dns: {e}")))?;
-    let addr = addrs
-        .into_iter()
-        .next()
-        .ok_or_else(|| CliError::Net("dns: no address".into()))?;
-    stages.push(("resolve", t1.elapsed()));
-
+    let params = connect_params(c);
     let timeout = Duration::from_secs(c.timeout_sec.max(1));
+    let read_timeout = Duration::from_millis(400);
+
+    let t1 = Instant::now();
+    let (t, outcome) = TcpTransport::dial(&params, timeout, read_timeout)
+        .map_err(|e| CliError::Net(format!("{}: {e}", params.endpoint())))?;
+    stages.push(("resolve", outcome.resolve));
+    stages.push(("tcp connect", outcome.connect));
+    tracing::info!(addr = %outcome.addr, "transport established");
+
+    let mut client = Client::new(t, cfg);
     let t2 = Instant::now();
-    let mut sock = TcpStream::connect_timeout(&addr, timeout)
-        .map_err(|e| CliError::Net(format!("connect {addr}: {e}")))?;
-    sock.set_read_timeout(Some(timeout)).ok();
-    sock.set_nodelay(true).ok();
-    stages.push(("tcp connect", t2.elapsed()));
+    client
+        .connect(Some("RustTSC"))
+        .map_err(|e| CliError::Session(e.to_string()))?;
+    stages.push(("send x224 cr", t2.elapsed()));
 
-    // 第一步：发 X.224 Connection Request。
-    let cr = plan
-        .step_bytes(rusttsc_core::state::Stage::X224CrSent)
-        .ok_or_else(|| CliError::Plan("plan has no X.224 CR".into()))?;
+    // 反复 drive 直到进入终态、到 Ready 之前的可判定阶段、或 attempts 用尽。
     let t3 = Instant::now();
-    sock.write_all(cr).map_err(CliError::Io)?;
-    sock.flush().ok();
-    stages.push(("send x224 cr", t3.elapsed()));
-
-    // 第二步：读 Connection Confirm（TPKT 头 4 字节 + 体）。
-    let t4 = Instant::now();
-    let mut hdr = [0u8; 4];
-    let read_res = sock.read_exact(&mut hdr);
-    stages.push(("read x224 cc", t4.elapsed()));
-    match read_res {
-        Ok(()) => {
-            if hdr[0] != 3 {
+    let mut sink = MeterSink;
+    let deadline = Instant::now() + timeout;
+    let mut last_stage = client_stage(&client);
+    for _ in 0..attempts {
+        if Instant::now() >= deadline {
+            break;
+        }
+        match client.drive(&mut sink) {
+            Ok(0) => {
+                // 暂无数据：等一个读超时周期再看一次。
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Ok(_) => {}
+            Err(e) => {
+                stages.push(("drive", t3.elapsed()));
                 return Ok(RunReport {
                     stages,
                     plan_bytes,
-                    connected: false,
-                    failure: Some(format!("unexpected first byte {:#04x}", hdr[0])),
+                    stage: client_stage(&client),
+                    bytes_in: client.stats().bytes_in,
+                    bytes_out: client.stats().bytes_out,
+                    negotiated: false,
+                    failure: Some(e.to_string()),
                 });
             }
-            let len = u16::from_le_bytes([hdr[2], hdr[3]]) as usize;
-            let mut body = vec![0u8; len.saturating_sub(4)];
-            if !body.is_empty() {
-                sock.read_exact(&mut body).map_err(CliError::Io)?;
-            }
-            let mut all = hdr.to_vec();
-            all.extend_from_slice(&body);
-            // 用核心状态机解析，确认协商结果。
-            let mut sess = rusttsc_core::Session::new(session_cfg(c));
-            sess.start(None).ok();
-            let mut buf = all;
-            let (_actions, events) = sess
-                .on_bytes(&mut buf)
-                .map_err(|e| CliError::Session(e.to_string()))?;
-            let negotiated = events
-                .iter()
-                .any(|e| matches!(e, rusttsc_core::SessionEvent::StageChanged(_)));
-            Ok(RunReport {
-                stages,
-                plan_bytes,
-                connected: negotiated,
-                failure: if negotiated {
-                    None
-                } else {
-                    Some("no negotiation result in Connection Confirm".into())
-                },
-            })
         }
-        Err(e) => Ok(RunReport {
-            stages,
-            plan_bytes,
-            connected: false,
-            failure: Some(format!("read: {e}")),
-        }),
+        let s = client_stage(&client);
+        if s != last_stage {
+            tracing::info!(stage = s.name(), "stage advanced");
+            last_stage = s;
+        }
+        // 走到 X224CcReceived 就说明协商响应已到，可以停手报告。
+        if matches!(s, Stage::X224CcReceived) {
+            break;
+        }
+        if s.is_terminal() {
+            break;
+        }
     }
+    stages.push(("drive", t3.elapsed()));
+
+    let stage = client_stage(&client);
+    let stats = client.stats();
+    let negotiated = !matches!(
+        stage,
+        Stage::Idle | Stage::X224CrSent | Stage::Failed | Stage::Closed
+    );
+    let failure = if negotiated {
+        None
+    } else {
+        Some(format!("no negotiation result, stuck at {}", stage.name()))
+    };
+    let _ = client.disconnect();
+
+    Ok(RunReport {
+        stages,
+        plan_bytes,
+        stage,
+        bytes_in: stats.bytes_in,
+        bytes_out: stats.bytes_out,
+        negotiated,
+        failure,
+    })
+}
+
+/// 取客户端当前阶段。
+fn client_stage(client: &Client<TcpTransport>) -> Stage {
+    // 通过公开 API 拿到阶段：Session 的阶段由 client 暴露。
+    client.stage()
 }
 
 /// 主运行入口。
@@ -312,26 +349,49 @@ pub fn run(c: Cli) -> Result<()> {
         std::fs::metadata(f).map_err(|e| CliError::RdpFile(format!("{f}: {e}")))?;
     }
 
+    if c.dump_cr {
+        let cfg = session_cfg(&c);
+        let plan = Handshake::new(cfg)
+            .plan()
+            .map_err(|e| CliError::Plan(e.to_string()))?;
+        let cr = plan
+            .step_bytes(Stage::X224CrSent)
+            .ok_or_else(|| CliError::Plan("no X.224 CR in plan".into()))?;
+        println!(
+            "x224 cr ({} bytes): {}",
+            cr.len(),
+            rusttsc_common::util::hex(cr)
+        );
+        return Ok(());
+    }
+
     if c.dump_plan {
         print_plan(&c)?;
         return Ok(());
     }
 
-    let report = connect_once(&c)?;
+    let attempts = 200;
+    let report = connect_once(&c, attempts)?;
     print!("{}", report.describe());
     if c.metrics {
         eprintln!(
-            "metrics: plan_bytes={} connected={}",
-            report.plan_bytes, report.connected
+            "metrics: stage={} plan_bytes={} in={} out={} negotiated={}",
+            report.stage.name(),
+            report.plan_bytes,
+            report.bytes_in,
+            report.bytes_out,
+            report.negotiated
         );
     }
-    if !report.connected {
+    if !report.negotiated {
         return Err(CliError::Net(
             report
                 .failure
                 .unwrap_or_else(|| "connection not established".into()),
         ));
     }
+    let _ = NullSink;
+    let _ = <TcpTransport as Transport>::POLL_ORDER;
     Ok(())
 }
 
@@ -389,7 +449,6 @@ mod tests {
     fn experience_flags_follow_tier() {
         let c = cli(&["rusttsc", "h", "/type:1"]);
         let cfg = session_cfg(&c);
-        // 调制解调器档：禁用壁纸与主题。
         assert_ne!(cfg.perf_flags & 0x0000_0001, 0);
         assert_ne!(cfg.perf_flags & 0x0000_0008, 0);
     }
@@ -404,9 +463,6 @@ mod tests {
     #[test]
     fn fps_and_cache_overrides_are_applied() {
         let c = cli(&["rusttsc", "h", "/fps:15", "/cache:1024"]);
-        let cfg = session_cfg(&c);
-        let _ = cfg.perf_flags;
-        // fps/cache 不体现在 perf_flags 上，但不应 panic；这里只验证解析链路通。
         assert_eq!(c.fps, Some(15));
         assert_eq!(c.cache_kb, Some(1024));
     }
@@ -424,8 +480,16 @@ mod tests {
         let c = cli(&["rusttsc", "h", "/p:hunter2"]);
         let cfg = session_cfg(&c);
         let plan = Handshake::new(cfg).plan().expect("plan");
-        let text = plan.describe();
-        assert!(!text.contains("hunter2"));
+        assert!(!plan.describe().contains("hunter2"));
+    }
+
+    #[test]
+    fn connect_params_carry_gateway_and_proxy() {
+        let c = cli(&["rusttsc", "h:3390", "/g:gw", "/proxy:socks5://1.2.3.4:1080"]);
+        let p = connect_params(&c);
+        assert_eq!(p.port, 3390);
+        assert_eq!(p.gateway.as_deref(), Some("gw"));
+        assert!(p.has_proxy());
     }
 
     #[test]
@@ -433,12 +497,16 @@ mod tests {
         let r = RunReport {
             stages: vec![("resolve", Duration::from_millis(3))],
             plan_bytes: 128,
-            connected: false,
+            stage: Stage::Failed,
+            bytes_in: 9,
+            bytes_out: 7,
+            negotiated: false,
             failure: Some("boom".into()),
         };
         let s = r.describe();
         assert!(s.contains("resolve"));
         assert!(s.contains("boom"));
+        assert!(s.contains("Failed"));
     }
 
     #[test]

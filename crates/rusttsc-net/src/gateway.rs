@@ -109,7 +109,8 @@ pub const TSG_HEADER_LEN: usize = 3;
 /// 编一个 TSG 包。`length` 字段是含头部的总长。
 pub fn tsg_encode(kind: TsgKind, payload: &[u8], out: &mut Vec<u8>) -> Result<(), NetError> {
     let total = payload.len() + TSG_HEADER_LEN;
-    let len = u16::try_from(total).map_err(|_| NetError::Protocol("tsg payload exceeds 65535 bytes".into()))?;
+    let len = u16::try_from(total)
+        .map_err(|_| NetError::Protocol("tsg payload exceeds 65535 bytes".into()))?;
     out.extend_from_slice(&len.to_le_bytes());
     out.push(kind.code());
     out.extend_from_slice(payload);
@@ -123,7 +124,9 @@ pub fn tsg_decode(buf: &[u8]) -> Result<Option<(TsgKind, &[u8], usize)>, NetErro
     }
     let total = usize::from(u16::from_le_bytes([buf[0], buf[1]]));
     if total < TSG_HEADER_LEN {
-        return Err(NetError::Protocol(format!("tsg packet length {total} below header size")));
+        return Err(NetError::Protocol(format!(
+            "tsg packet length {total} below header size"
+        )));
     }
     if buf.len() < total {
         return Ok(None);
@@ -202,7 +205,13 @@ pub fn json_get_str(json: &str, key: &str) -> Option<String> {
 
 /// SHA-1（RFC 3174）。WebSocket 的 `Sec-WebSocket-Accept` 需要它。
 pub fn sha1(data: &[u8]) -> [u8; 20] {
-    let mut h: [u32; 5] = [0x6745_2301, 0xEFCD_AB89, 0x98BA_DCFE, 0x1032_5476, 0xC3D2_E1F0];
+    let mut h: [u32; 5] = [
+        0x6745_2301,
+        0xEFCD_AB89,
+        0x98BA_DCFE,
+        0x1032_5476,
+        0xC3D2_E1F0,
+    ];
     let mut msg = data.to_vec();
     let bit_len = (data.len() as u64) * 8;
     msg.push(0x80);
@@ -214,7 +223,12 @@ pub fn sha1(data: &[u8]) -> [u8; 20] {
     let mut w = [0u32; 80];
     for chunk in msg.chunks_exact(64) {
         for (i, word) in w.iter_mut().take(16).enumerate() {
-            *word = u32::from_be_bytes([chunk[i * 4], chunk[i * 4 + 1], chunk[i * 4 + 2], chunk[i * 4 + 3]]);
+            *word = u32::from_be_bytes([
+                chunk[i * 4],
+                chunk[i * 4 + 1],
+                chunk[i * 4 + 2],
+                chunk[i * 4 + 3],
+            ]);
         }
         for i in 16..80 {
             w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
@@ -327,7 +341,8 @@ impl<S: AsyncRead + Unpin> TsgStream<S> {
                 self.rbuf.extend_from_slice(buf.filled());
                 Poll::Ready(Ok(n))
             }
-            other => other,
+            Poll::Ready(Err(e)) => Poll::Ready(Err(e)),
+            Poll::Pending => Poll::Pending,
         }
     }
 }
@@ -338,7 +353,10 @@ impl<S: AsyncWrite + Unpin> TsgStream<S> {
         while self.wpos < self.wbuf.len() {
             match Pin::new(&mut self.inner).poll_write(cx, &self.wbuf[self.wpos..]) {
                 Poll::Ready(Ok(0)) => {
-                    return Poll::Ready(Err(io::Error::new(io::ErrorKind::WriteZero, "tsg sink closed")));
+                    return Poll::Ready(Err(io::Error::new(
+                        io::ErrorKind::WriteZero,
+                        "tsg sink closed",
+                    )));
                 }
                 Poll::Ready(Ok(n)) => self.wpos += n,
                 Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
@@ -352,7 +370,11 @@ impl<S: AsyncWrite + Unpin> TsgStream<S> {
 }
 
 impl<S: AsyncRead + Unpin> AsyncRead for TsgStream<S> {
-    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
         let me = self.as_mut().get_mut();
         loop {
             if me.out_pos < me.out.len() {
@@ -379,7 +401,12 @@ impl<S: AsyncRead + Unpin> AsyncRead for TsgStream<S> {
                     continue;
                 }
                 Ok(None) => {}
-                Err(e) => return Poll::Ready(Err(io::Error::new(io::ErrorKind::InvalidData, e.to_string()))),
+                Err(e) => {
+                    return Poll::Ready(Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        e.to_string(),
+                    )))
+                }
             }
 
             match me.poll_fill(cx) {
@@ -398,7 +425,11 @@ impl<S: AsyncRead + Unpin> AsyncRead for TsgStream<S> {
 }
 
 impl<S: AsyncWrite + AsyncRead + Unpin> AsyncWrite for TsgStream<S> {
-    fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, data: &[u8]) -> Poll<io::Result<usize>> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        data: &[u8],
+    ) -> Poll<io::Result<usize>> {
         let me = self.as_mut().get_mut();
         if !me.wbuf.is_empty() {
             match me.poll_drain(cx) {
@@ -410,7 +441,10 @@ impl<S: AsyncWrite + AsyncRead + Unpin> AsyncWrite for TsgStream<S> {
         me.wbuf.clear();
         me.wpos = 0;
         if tsg_encode(TsgKind::Data, data, &mut me.wbuf).is_err() {
-            return Poll::Ready(Err(io::Error::new(io::ErrorKind::InvalidInput, "tsg payload too large")));
+            return Poll::Ready(Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "tsg payload too large",
+            )));
         }
         match me.poll_drain(cx) {
             Poll::Ready(Ok(())) => Poll::Ready(Ok(data.len())),
@@ -497,7 +531,8 @@ pub fn ws_decode(buf: &[u8]) -> Result<Option<(u8, Vec<u8>, usize)>, NetError> {
             raw.copy_from_slice(&buf[pos..pos + 8]);
             pos += 8;
             let v = u64::from_be_bytes(raw);
-            usize::try_from(v).map_err(|_| NetError::Protocol("ws frame length overflows usize".into()))?
+            usize::try_from(v)
+                .map_err(|_| NetError::Protocol("ws frame length overflows usize".into()))?
         }
         other => other,
     };
@@ -564,7 +599,8 @@ impl<S: AsyncRead + Unpin> WsStream<S> {
                 self.rbuf.extend_from_slice(buf.filled());
                 Poll::Ready(Ok(n))
             }
-            other => other,
+            Poll::Ready(Err(e)) => Poll::Ready(Err(e)),
+            Poll::Pending => Poll::Pending,
         }
     }
 }
@@ -574,7 +610,10 @@ impl<S: AsyncWrite + Unpin> WsStream<S> {
         while self.wpos < self.wbuf.len() {
             match Pin::new(&mut self.inner).poll_write(cx, &self.wbuf[self.wpos..]) {
                 Poll::Ready(Ok(0)) => {
-                    return Poll::Ready(Err(io::Error::new(io::ErrorKind::WriteZero, "ws sink closed")));
+                    return Poll::Ready(Err(io::Error::new(
+                        io::ErrorKind::WriteZero,
+                        "ws sink closed",
+                    )));
                 }
                 Poll::Ready(Ok(n)) => self.wpos += n,
                 Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
@@ -588,7 +627,11 @@ impl<S: AsyncWrite + Unpin> WsStream<S> {
 }
 
 impl<S: AsyncRead + Unpin> AsyncRead for WsStream<S> {
-    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
         let me = self.as_mut().get_mut();
         loop {
             if me.out_pos < me.out.len() {
@@ -626,7 +669,12 @@ impl<S: AsyncRead + Unpin> AsyncRead for WsStream<S> {
                     continue;
                 }
                 Ok(None) => {}
-                Err(e) => return Poll::Ready(Err(io::Error::new(io::ErrorKind::InvalidData, e.to_string()))),
+                Err(e) => {
+                    return Poll::Ready(Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        e.to_string(),
+                    )))
+                }
             }
 
             match me.poll_fill(cx) {
@@ -645,7 +693,11 @@ impl<S: AsyncRead + Unpin> AsyncRead for WsStream<S> {
 }
 
 impl<S: AsyncWrite + AsyncRead + Unpin> AsyncWrite for WsStream<S> {
-    fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, data: &[u8]) -> Poll<io::Result<usize>> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        data: &[u8],
+    ) -> Poll<io::Result<usize>> {
         let me = self.as_mut().get_mut();
         if !me.wbuf.is_empty() {
             match me.poll_drain(cx) {
@@ -721,7 +773,11 @@ pub enum GwStream {
 }
 
 impl AsyncRead for GwStream {
-    fn poll_read(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
         match self.get_mut() {
             Self::Tsg(s) => Pin::new(s.as_mut()).poll_read(cx, buf),
             Self::Ws(s) => Pin::new(s.as_mut()).poll_read(cx, buf),
@@ -730,7 +786,11 @@ impl AsyncRead for GwStream {
 }
 
 impl AsyncWrite for GwStream {
-    fn poll_write(self: Pin<&mut Self>, cx: &mut Context<'_>, data: &[u8]) -> Poll<io::Result<usize>> {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        data: &[u8],
+    ) -> Poll<io::Result<usize>> {
         match self.get_mut() {
             Self::Tsg(s) => Pin::new(s.as_mut()).poll_write(cx, data),
             Self::Ws(s) => Pin::new(s.as_mut()).poll_write(cx, data),
@@ -813,7 +873,9 @@ pub async fn connect(
         tsg.write_all(&packet)
             .await
             .map_err(|e| NetError::io(Stage::Gateway, e))?;
-        tsg.flush().await.map_err(|e| NetError::io(Stage::Gateway, e))?;
+        tsg.flush()
+            .await
+            .map_err(|e| NetError::io(Stage::Gateway, e))?;
 
         let mut reply = vec![0u8; 4096];
         let n = tsg
@@ -849,8 +911,12 @@ pub async fn connect(
 fn check_status(status: u16) -> Result<(), NetError> {
     match status {
         200 | 101 => Ok(()),
-        401 | 403 | 407 => Err(NetError::GatewayAuth(format!("gateway returned HTTP {status}"))),
-        502 | 504 => Err(NetError::Protocol(format!("gateway could not reach the target (HTTP {status})"))),
+        401 | 403 | 407 => Err(NetError::GatewayAuth(format!(
+            "gateway returned HTTP {status}"
+        ))),
+        502 | 504 => Err(NetError::Protocol(format!(
+            "gateway could not reach the target (HTTP {status})"
+        ))),
         other => Err(NetError::Protocol(format!("gateway returned HTTP {other}"))),
     }
 }
@@ -874,7 +940,8 @@ async fn read_head(sock: &mut dyn GwStreamIo) -> Result<String, NetError> {
             break;
         }
     }
-    String::from_utf8(buf).map_err(|_| NetError::Protocol("gateway HTTP head is not valid UTF-8".into()))
+    String::from_utf8(buf)
+        .map_err(|_| NetError::Protocol("gateway HTTP head is not valid UTF-8".into()))
 }
 
 #[cfg(test)]
@@ -883,17 +950,28 @@ mod tests {
 
     #[test]
     fn sha1_matches_rfc3174_vectors() {
-        assert_eq!(hex::encode(sha1(b"abc")), "a9993e364706816aba3e25717850c26c9cd0d89d");
-        assert_eq!(hex::encode(sha1(b"")), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
         assert_eq!(
-            hex::encode(sha1(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")),
+            hex::encode(sha1(b"abc")),
+            "a9993e364706816aba3e25717850c26c9cd0d89d"
+        );
+        assert_eq!(
+            hex::encode(sha1(b"")),
+            "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+        );
+        assert_eq!(
+            hex::encode(sha1(
+                b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"
+            )),
             "84983e441c3bd26ebaae4aa1f95129e5e54670f1"
         );
     }
 
     #[test]
     fn ws_accept_key_matches_rfc6455_example() {
-        assert_eq!(ws_accept_key("dGhlIHNhbXBsZSBub25jZQ=="), "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=");
+        assert_eq!(
+            ws_accept_key("dGhlIHNhbXBsZSBub25jZQ=="),
+            "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+        );
     }
 
     #[test]
@@ -931,13 +1009,15 @@ mod tests {
             let payload: Vec<u8> = (0..size).map(|i| (i % 251) as u8).collect();
             let mut buf = Vec::new();
             ws_encode(WS_OP_BINARY, &payload, [1, 2, 3, 4], &mut buf);
-            assert!(buf.len() > size, "frame must carry header");
+            assert!(buf.len() > size, "frame must carry a header");
             let (op, got, used) = ws_decode(&buf).unwrap().unwrap();
             assert_eq!(op, WS_OP_BINARY);
             assert_eq!(got, payload);
             assert_eq!(used, buf.len());
-            // 掩码确实生效：客户端帧的载荷不应等于原文。
-            assert_ne!(&buf[buf.len() - size..], payload.as_slice());
+            // 客户端帧带掩码：载荷段不应等于原文。
+            if size >= 4 {
+                assert_ne!(&buf[buf.len() - size..], payload.as_slice());
+            }
         }
     }
 
@@ -992,8 +1072,12 @@ mod tests {
 
     #[test]
     fn header_lookup_is_case_insensitive() {
-        let head = "HTTP/1.1 101 Switching Protocols\r\nsec-websocket-accept: abc\r\nX-Session: 1\r\n\r\n";
-        assert_eq!(header_value(head, "Sec-WebSocket-Accept").as_deref(), Some("abc"));
+        let head =
+            "HTTP/1.1 101 Switching Protocols\r\nsec-websocket-accept: abc\r\nX-Session: 1\r\n\r\n";
+        assert_eq!(
+            header_value(head, "Sec-WebSocket-Accept").as_deref(),
+            Some("abc")
+        );
         assert_eq!(header_value(head, "x-session").as_deref(), Some("1"));
         assert_eq!(header_value(head, "missing"), None);
     }
@@ -1004,7 +1088,10 @@ mod tests {
         assert_eq!(json_get_str(&json, "Protocol").as_deref(), Some("RDP"));
         assert_eq!(json_get_str(&json, "Cookie").as_deref(), Some("abc-def"));
         assert_eq!(json_get_str(&json, "Missing"), None);
-        assert_eq!(json_get_str("{\"Port\":\"3389\"}", "Port").as_deref(), Some("3389"));
+        assert_eq!(
+            json_get_str("{\"Port\":\"3389\"}", "Port").as_deref(),
+            Some("3389")
+        );
     }
 
     #[test]

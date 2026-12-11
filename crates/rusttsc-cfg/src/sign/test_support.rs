@@ -25,6 +25,7 @@ fn name() -> Vec<u8> {
 /// 用给定私钥生成一张最小自签证书的 DER。
 pub fn make_self_signed(key: &RsaPrivateKey) -> Vec<u8> {
     let spki_inner = key.to_public_key().to_pkcs1_der().unwrap();
+    let spki_inner: &[u8] = spki_inner.as_bytes();
     let alg = Der::seq(&[Der::oid(OID_RSA), Der::null()].concat());
     let mut bits = vec![0x00u8];
     bits.extend_from_slice(&spki_inner);
@@ -40,7 +41,10 @@ pub fn make_self_signed(key: &RsaPrivateKey) -> Vec<u8> {
     );
     let tbs = Der::seq(
         &[
-            Der::int_u(2),           // v3
+            // version [0] EXPLICIT：必须是 A0 包住 INTEGER 2，不能直接写 INTEGER。
+            // 少了这层包裹，serial 的位置整体左移，按固定偏移解析的 X.509 读取器会
+            // 报 "expected tag 0x02, got 0x30"。
+            Der::ctx(0, &Der::int_u(2)),
             Der::int_u(0x1234_5678), // serial
             alg.clone(),
             name.clone(),

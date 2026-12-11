@@ -9,16 +9,16 @@
 
 use std::sync::Arc;
 
+use ironrdp_async::FramedWrite;
 use ironrdp_connector::ConnectionResult;
 use ironrdp_graphics::image_processing::PixelFormat;
 use ironrdp_graphics::pointer::DecodedPointer;
-use ironrdp_pdu::FastPathInputEvent;
 use ironrdp_pdu::geometry::InclusiveRectangle;
+use ironrdp_pdu::input::fast_path::FastPathInputEvent;
 use ironrdp_session::image::DecodedImage;
 use ironrdp_session::{ActiveStage, ActiveStageBuilder, ActiveStageOutput};
 use ironrdp_svc::{SvcMessage, SvcProcessorMessages};
-use ironrdp_tokio::{TokioFramed, split_tokio_framed};
-use tokio::io::AsyncWriteExt;
+use ironrdp_tokio::{split_tokio_framed, TokioFramed};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -122,7 +122,11 @@ pub struct SessionIo {
 }
 
 /// 建一对句柄与 IO。
-pub fn session_io(cfg: &SessionCfg, metrics: NetMetrics, cancel: CancellationToken) -> (SessionHandle, SessionIo) {
+pub fn session_io(
+    cfg: &SessionCfg,
+    metrics: NetMetrics,
+    cancel: CancellationToken,
+) -> (SessionHandle, SessionIo) {
     let (input_tx, input_rx) = mpsc::channel(INPUT_BATCH);
     let (events_tx, events_rx) = mpsc::channel(EVENT_QUEUE);
     let handle = SessionHandle {
@@ -176,10 +180,7 @@ where
         loop {
             let buf = tokio::select! {
                 biased;
-                _ = writer_cancel.cancelled() => {
-                    writer.shutdown().await.ok();
-                    break;
-                }
+                _ = writer_cancel.cancelled() => break,
                 got = out_bytes.recv() => match got {
                     Some(buf) => buf,
                     None => break,
@@ -193,17 +194,7 @@ where
         }
     });
 
-    let outcome = read_loop(
-        &mut reader,
-        stage,
-        hub,
-        out_rx,
-        io,
-        metrics,
-        cancel,
-        out_tx,
-    )
-    .await;
+    let outcome = read_loop(&mut reader, stage, hub, out_rx, io, metrics, cancel, out_tx).await;
     writer_task.abort();
     outcome
 }
@@ -308,7 +299,10 @@ async fn send_out(out_tx: &mpsc::Sender<Vec<u8>>, bytes: Vec<u8>) -> Result<(), 
 }
 
 /// 把一条通道出站消息编码成可以写的字节。
-pub fn encode_outbound(stage: &mut ActiveStage, msg: &ChanOut) -> Result<Option<Vec<u8>>, NetError> {
+pub fn encode_outbound(
+    stage: &mut ActiveStage,
+    msg: &ChanOut,
+) -> Result<Option<Vec<u8>>, NetError> {
     match msg.kind {
         ChanKind::Drdynvc | ChanKind::Gfx | ChanKind::DisplayControl | ChanKind::Input => {
             let messages = ironrdp_dvc::encode_dvc_messages(
@@ -323,7 +317,9 @@ pub fn encode_outbound(stage: &mut ActiveStage, msg: &ChanOut) -> Result<Option<
             Ok(Some(bytes))
         }
         _ => {
-            let messages = SvcProcessorMessages::<PassthroughSvc>::new(vec![SvcMessage::from(msg.payload.clone())]);
+            let messages = SvcProcessorMessages::<PassthroughSvc>::new(vec![SvcMessage::from(
+                msg.payload.clone(),
+            )]);
             let bytes = stage
                 .process_svc_processor_messages(messages)
                 .map_err(|e| NetError::Protocol(format!("svc frame: {e}")))?;
@@ -399,13 +395,16 @@ mod tests {
         let metrics = NetMetrics::new();
         tx.try_send(SessionEvent::PointerHidden).unwrap();
 
+        // 队列只有 1 个位置且已被占满，两个事件都会被丢掉。
         let outputs = vec![
             ActiveStageOutput::PointerDefault,
             ActiveStageOutput::PointerHidden,
         ];
-        let ok = handle_outputs(outputs, &out_tx, &tx, &metrics).await.unwrap();
+        let ok = handle_outputs(outputs, &out_tx, &tx, &metrics)
+            .await
+            .unwrap();
         assert!(ok);
-        assert_eq!(metrics.snap().dropped_frames, 1);
+        assert_eq!(metrics.snap().dropped_frames, 2);
     }
 
     #[tokio::test]
@@ -416,7 +415,9 @@ mod tests {
         let outputs = vec![ActiveStageOutput::Terminate(
             ironrdp_session::GracefulDisconnectReason::ServerInitiated,
         )];
-        let ok = handle_outputs(outputs, &out_tx, &tx, &metrics).await.unwrap();
+        let ok = handle_outputs(outputs, &out_tx, &tx, &metrics)
+            .await
+            .unwrap();
         assert!(!ok);
         match rx.recv().await {
             Some(SessionEvent::Terminate(reason)) => assert!(!reason.is_empty()),

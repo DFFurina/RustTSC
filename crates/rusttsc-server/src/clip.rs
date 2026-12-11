@@ -6,13 +6,11 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use ironrdp::cliprdr::backend::{
-    ClipboardMessage, CliprdrBackend, CliprdrBackendFactory, FormatDataRequest, FormatDataResponse,
-    OwnedFormatDataResponse,
-};
+use ironrdp::cliprdr::backend::{ClipboardMessage, CliprdrBackend, CliprdrBackendFactory};
 use ironrdp::cliprdr::pdu::{
-    ClipboardFormat, ClipboardFormatId, ClipboardGeneralCapabilityFlags, FileContentsRequest, FileContentsResponse,
-    FileDescriptor, LockDataId,
+    ClipboardFormat, ClipboardFormatId, ClipboardGeneralCapabilityFlags, FileContentsRequest,
+    FileContentsResponse, FileDescriptor, FormatDataRequest, FormatDataResponse, LockDataId,
+    OwnedFormatDataResponse,
 };
 use ironrdp_server::{CliprdrServerFactory, ServerEvent, ServerEventSender};
 use tokio::sync::mpsc::UnboundedSender;
@@ -55,13 +53,18 @@ impl ClipFactory {
     pub fn stats(&self) -> Arc<ClipStats> {
         Arc::clone(&self.stats)
     }
+
+    /// 绑定事件发送端（内部可变，多个连接共用一个工厂实例）。
+    pub fn attach_sender(&self, sender: UnboundedSender<ServerEvent>) {
+        if let Ok(mut g) = self.sender.lock() {
+            *g = Some(sender);
+        }
+    }
 }
 
 impl ServerEventSender for ClipFactory {
     fn set_sender(&mut self, sender: UnboundedSender<ServerEvent>) {
-        if let Ok(mut g) = self.sender.lock() {
-            *g = Some(sender);
-        }
+        self.attach_sender(sender);
     }
 }
 
@@ -108,11 +111,17 @@ impl ClipBackend {
     }
 }
 
-impl CliprdrBackend for ClipBackend {
-    fn send_clipboard_message(&self, message: ClipboardMessage) {
-        self.emit(message);
+impl ironrdp::core::AsAny for ClipBackend {
+    fn as_any(&self) -> &dyn core::any::Any {
+        self
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn core::any::Any {
+        self
+    }
+}
+
+impl CliprdrBackend for ClipBackend {
     fn temporary_directory(&self) -> &str {
         // 只有文件列表传输会用它；当前未实现文件列表。
         "C:\\Windows\\Temp"
@@ -139,7 +148,10 @@ impl CliprdrBackend for ClipBackend {
         self.emit(ClipboardMessage::SendInitiateCopy(formats));
     }
 
-    fn on_process_negotiated_capabilities(&mut self, _capabilities: ClipboardGeneralCapabilityFlags) {
+    fn on_process_negotiated_capabilities(
+        &mut self,
+        _capabilities: ClipboardGeneralCapabilityFlags,
+    ) {
         debug!("cliprdr capabilities negotiated");
     }
 
@@ -152,7 +164,9 @@ impl CliprdrBackend for ClipBackend {
             .iter()
             .any(|f| f.id == ClipboardFormatId::CF_UNICODETEXT)
         {
-            self.emit(ClipboardMessage::SendInitiatePaste(ClipboardFormatId::CF_UNICODETEXT));
+            self.emit(ClipboardMessage::SendInitiatePaste(
+                ClipboardFormatId::CF_UNICODETEXT,
+            ));
             self.pending_text = true;
             self.stats.received.fetch_add(1, Ordering::Relaxed);
         } else {
@@ -164,21 +178,33 @@ impl CliprdrBackend for ClipBackend {
     fn on_format_data_request(&mut self, request: FormatDataRequest) {
         if request.format != ClipboardFormatId::CF_UNICODETEXT || !(self.enabled && self.text) {
             self.stats.unsupported.fetch_add(1, Ordering::Relaxed);
-            self.emit(ClipboardMessage::SendFormatData(OwnedFormatDataResponse::new_error()));
+            self.emit(ClipboardMessage::SendFormatData(
+                OwnedFormatDataResponse::new_error(),
+            ));
             return;
         }
         match crate::clip::read_text() {
             Ok(Some(text)) => {
-                let data: Vec<u8> = text.encode_utf16().chain(std::iter::once(0)).flat_map(u16::to_le_bytes).collect();
+                let data: Vec<u8> = text
+                    .encode_utf16()
+                    .chain(std::iter::once(0))
+                    .flat_map(u16::to_le_bytes)
+                    .collect();
                 self.stats.sent.fetch_add(1, Ordering::Relaxed);
-                self.emit(ClipboardMessage::SendFormatData(OwnedFormatDataResponse::new_data(data)));
+                self.emit(ClipboardMessage::SendFormatData(
+                    OwnedFormatDataResponse::new_data(data),
+                ));
             }
             Ok(None) => {
-                self.emit(ClipboardMessage::SendFormatData(OwnedFormatDataResponse::new_error()));
+                self.emit(ClipboardMessage::SendFormatData(
+                    OwnedFormatDataResponse::new_error(),
+                ));
             }
             Err(e) => {
                 warn!(error = %e, "read local clipboard failed");
-                self.emit(ClipboardMessage::SendFormatData(OwnedFormatDataResponse::new_error()));
+                self.emit(ClipboardMessage::SendFormatData(
+                    OwnedFormatDataResponse::new_error(),
+                ));
             }
         }
     }
@@ -247,7 +273,9 @@ pub fn write_text(text: &str) -> crate::Result<()> {
     #[cfg(not(windows))]
     {
         let _ = text;
-        Err(crate::ServerError::Unsupported("clipboard requires Windows".into()))
+        Err(crate::ServerError::Unsupported(
+            "clipboard requires Windows".into(),
+        ))
     }
 }
 
@@ -265,7 +293,11 @@ mod tests {
     #[test]
     fn utf16_encoding_has_terminator() {
         let text = "hi";
-        let data: Vec<u8> = text.encode_utf16().chain(std::iter::once(0)).flat_map(u16::to_le_bytes).collect();
+        let data: Vec<u8> = text
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .flat_map(u16::to_le_bytes)
+            .collect();
         assert_eq!(data.len(), 6);
         assert_eq!(u16::from_le_bytes([data[0], data[1]]), b'h' as u16);
         assert_eq!(u16::from_le_bytes([data[4], data[5]]), 0);

@@ -3,8 +3,8 @@
 //! GUI 性能 HUD 与自适应码率都从这里读。全部是原子计数，读侧无锁；
 //! 解码耗时由上层（rusttsc-graphics / gui）回调 [`NetMetrics::on_decode_us`] 上报。
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
 /// 指标快照（给 HUD 用的一帧读数）。
@@ -57,13 +57,17 @@ impl NetMetrics {
 
     /// 计一次上行。
     pub fn on_tx(&self, bytes: usize) {
-        self.inner.tx_bytes.fetch_add(bytes as u64, Ordering::Relaxed);
+        self.inner
+            .tx_bytes
+            .fetch_add(bytes as u64, Ordering::Relaxed);
         self.inner.tx_pdus.fetch_add(1, Ordering::Relaxed);
     }
 
     /// 计一次下行。
     pub fn on_rx(&self, bytes: usize) {
-        self.inner.rx_bytes.fetch_add(bytes as u64, Ordering::Relaxed);
+        self.inner
+            .rx_bytes
+            .fetch_add(bytes as u64, Ordering::Relaxed);
         self.inner.rx_pdus.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -95,7 +99,9 @@ impl NetMetrics {
         if self.inner.rtt_samples.load(Ordering::Relaxed) == 0 {
             return None;
         }
-        Some(Duration::from_micros(self.inner.rtt_ewma_us.load(Ordering::Relaxed)))
+        Some(Duration::from_micros(
+            self.inner.rtt_ewma_us.load(Ordering::Relaxed),
+        ))
     }
 
     /// 平均解码耗时。无样本返回 `None`。
@@ -149,7 +155,12 @@ impl MetricsSnap {
     pub fn one_line(&self) -> String {
         format!(
             "tx={}B rx={}B pdu_tx={} pdu_rx={} drop={} rtt={}us decode={}us",
-            self.tx_bytes, self.rx_bytes, self.tx_pdus, self.rx_pdus, self.dropped_frames, self.avg_rtt_us,
+            self.tx_bytes,
+            self.rx_bytes,
+            self.tx_pdus,
+            self.rx_pdus,
+            self.dropped_frames,
+            self.avg_rtt_us,
             self.avg_decode_us
         )
     }

@@ -9,26 +9,27 @@ use std::ffi::c_void;
 
 use rusttsc_common::{Frame, Size};
 use tracing::debug;
-use windows::core::Interface;
-use windows::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
+use windows::core::{Interface, BOOL};
+use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE_HARDWARE, D3D_FEATURE_LEVEL_11_0};
 use windows::Win32::Graphics::Direct3D11::{
-    D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION,
-    D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING, D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext,
-    ID3D11Texture2D,
+    D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D,
+    D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ, D3D11_SDK_VERSION,
+    D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Dxgi::{
-    CreateDXGIFactory1, DXGI_ERROR_ACCESS_LOST, DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTDUPL_FRAME_INFO, IDXGIFactory1,
-    IDXGIOutput1, IDXGIResource,
+    CreateDXGIFactory1, IDXGIFactory1, IDXGIOutput1, IDXGIResource, DXGI_ERROR_ACCESS_LOST,
+    DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTDUPL_FRAME_INFO,
 };
 use windows::Win32::Graphics::Gdi::{
-    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, CreateCompatibleBitmap, CreateCompatibleDC,
-    DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, GetWindowDC, HDC, ReleaseDC, SRCCOPY, SelectObject,
+    BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits,
+    GetWindowDC, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, CAPTUREBLT,
+    DIB_RGB_COLORS, HDC, SRCCOPY,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetSystemMetrics, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, IsWindowVisible,
-    PW_RENDERFULLCONTENT, SM_CXSCREEN, SM_CYSCREEN,
+    EnumWindows, GetSystemMetrics, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
+    IsWindowVisible, PW_RENDERFULLCONTENT, SM_CXSCREEN, SM_CYSCREEN,
 };
 
 use crate::capture::{Captured, FrameSource};
@@ -37,6 +38,10 @@ use crate::error::{Result, ServerError};
 
 // PrintWindow 在 windows 0.101 里被归到 Win32::Storage::Xps，这里直接声明 user32 的符号。
 windows::core::link!("user32.dll" "system" fn PrintWindow(hwnd: HWND, hdc: HDC, flags: u32) -> i32);
+
+/// GDI 句柄只在采集线程内使用；句柄本身是进程级资源，跨线程传递是安全的，
+/// 但 windows crate 把 HDC 表示成裸指针，需要显式声明。
+unsafe impl Send for GdiSource {}
 
 /// 主显示器尺寸。
 pub fn primary_size() -> Size {
@@ -166,7 +171,11 @@ impl FrameSource for GdiSource {
         unsafe {
             let blit_ok = match self.window {
                 Some(hwnd) => {
-                    let flags = if self.print_full { PW_RENDERFULLCONTENT } else { 0 };
+                    let flags = if self.print_full {
+                        PW_RENDERFULLCONTENT
+                    } else {
+                        0
+                    };
                     if PrintWindow(hwnd, self.mem, flags) != 0 {
                         true
                     } else {
@@ -192,7 +201,18 @@ impl FrameSource for GdiSource {
                         }
                     }
                 }
-                None => BitBlt(self.mem, 0, 0, w, h, Some(self.screen), 0, 0, SRCCOPY | CAPTUREBLT).is_ok(),
+                None => BitBlt(
+                    self.mem,
+                    0,
+                    0,
+                    w,
+                    h,
+                    Some(self.screen),
+                    0,
+                    0,
+                    SRCCOPY | CAPTUREBLT,
+                )
+                .is_ok(),
             };
             if !blit_ok {
                 return Err(ServerError::Capture("bitblt/printwindow failed".into()));
@@ -258,8 +278,8 @@ impl DxgiSource {
     /// 打开 Desktop Duplication；无 GPU / 无交互桌面 / 无输出时返回 Err。
     pub fn open() -> Result<Box<dyn FrameSource>> {
         unsafe {
-            let factory: IDXGIFactory1 =
-                CreateDXGIFactory1().map_err(|e| ServerError::Unsupported(format!("dxgi factory: {e}")))?;
+            let factory: IDXGIFactory1 = CreateDXGIFactory1()
+                .map_err(|e| ServerError::Unsupported(format!("dxgi factory: {e}")))?;
             let adapter = factory
                 .EnumAdapters1(0)
                 .map_err(|e| ServerError::Unsupported(format!("dxgi adapter: {e}")))?;
@@ -269,8 +289,10 @@ impl DxgiSource {
             let desc = output
                 .GetDesc()
                 .map_err(|e| ServerError::Unsupported(format!("dxgi output desc: {e}")))?;
-            let width = (desc.DesktopCoordinates.right - desc.DesktopCoordinates.left).max(1) as u32;
-            let height = (desc.DesktopCoordinates.bottom - desc.DesktopCoordinates.top).max(1) as u32;
+            let width =
+                (desc.DesktopCoordinates.right - desc.DesktopCoordinates.left).max(1) as u32;
+            let height =
+                (desc.DesktopCoordinates.bottom - desc.DesktopCoordinates.top).max(1) as u32;
 
             let mut dev: Option<ID3D11Device> = None;
             D3D11CreateDevice(
@@ -285,7 +307,8 @@ impl DxgiSource {
                 None,
             )
             .map_err(|e| ServerError::Unsupported(format!("d3d11 device: {e}")))?;
-            let device = dev.ok_or_else(|| ServerError::Unsupported("d3d11 device missing".into()))?;
+            let device =
+                dev.ok_or_else(|| ServerError::Unsupported("d3d11 device missing".into()))?;
             let context = device
                 .GetImmediateContext()
                 .map_err(|e| ServerError::Unsupported(format!("d3d11 context: {e}")))?;
@@ -302,15 +325,22 @@ impl DxgiSource {
                 MipLevels: 1,
                 ArraySize: 1,
                 Format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                SampleDesc: windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                SampleDesc: windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
                 Usage: D3D11_USAGE_STAGING,
                 BindFlags: 0,
-                CPUAccessFlags: windows::Win32::Graphics::Direct3D11::D3D11_CPU_ACCESS_READ.0 as u32,
+                CPUAccessFlags: windows::Win32::Graphics::Direct3D11::D3D11_CPU_ACCESS_READ.0
+                    as u32,
                 MiscFlags: 0,
             };
-            let staging = device
-                .CreateTexture2D(&raw const td, None)
+            let mut staging: Option<ID3D11Texture2D> = None;
+            device
+                .CreateTexture2D(&raw const td, None, Some(&mut staging))
                 .map_err(|e| ServerError::Unsupported(format!("staging texture: {e}")))?;
+            let staging = staging
+                .ok_or_else(|| ServerError::Unsupported("staging texture missing".into()))?;
 
             debug!(width, height, "dxgi duplication ready");
             let size = Size::new(width, height);
@@ -345,7 +375,8 @@ impl FrameSource for DxgiSource {
                 }
                 Err(e) => return Err(ServerError::Capture(format!("acquire frame: {e}"))),
             }
-            let res = res.ok_or_else(|| ServerError::Capture("acquire frame returned no resource".into()))?;
+            let res = res
+                .ok_or_else(|| ServerError::Capture("acquire frame returned no resource".into()))?;
             let tex: ID3D11Texture2D = res
                 .cast()
                 .map_err(|e| ServerError::Capture(format!("cast texture: {e}")))?;

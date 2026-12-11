@@ -4,7 +4,9 @@
 //! 所以这里按配置逐项开关，默认给 RemoteFX + NSCodec + 原始位图。
 //! 具体选哪个由客户端能力协商决定，协商结果由 ironrdp-server 内部传给编码器。
 
-use ironrdp::pdu::rdp::capability_sets::{BitmapCodecs, Codec, CodecProperty, NsCodec, RemoteFxContainer};
+use ironrdp::pdu::rdp::capability_sets::{
+    BitmapCodecs, Codec, CodecProperty, NsCodec, RemoteFxContainer,
+};
 use tracing::debug;
 
 use crate::config::CodecCfg;
@@ -94,7 +96,10 @@ mod tests {
             .iter()
             .any(|c| matches!(c.property, CodecProperty::NsCodec(_)));
         assert!(has_rfx && has_nsc);
-        assert_eq!(names(&cfg), vec!["remotefx", "image-remotefx", "nscodec", "bitmap-rle"]);
+        assert_eq!(
+            names(&cfg),
+            vec!["remotefx", "image-remotefx", "nscodec", "bitmap-rle"]
+        );
     }
 
     #[test]

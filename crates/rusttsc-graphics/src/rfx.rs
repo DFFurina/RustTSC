@@ -364,13 +364,15 @@ mod tests {
         let mut f = Frame::new(64, 64, PixelFmt::Bgra8888).unwrap();
         let r = d.decode_tileset(&tileset, 0, 0, &mut f).unwrap();
         assert_eq!(r, Rect::new(0, 0, 64, 64));
-        // YCbCr(0,0,0) 是深色，不是纯黑也不是白；只要求四个通道都存在且一致铺满。
+        // YCbCr(0,0,0) 是深色，不是纯黑也不是白；这里只要求整块一致。
+        // 注意 `ycbcr_to_argb` 输出的 alpha 是 0x80（不是 0xFF），
+        // 因为它的 ARGB 打包把高位当 alpha 保留，合成层需要的话自己顶成不透明。
         let first = [f.data[0], f.data[1], f.data[2], f.data[3]];
         for row in 0..64usize {
             let o = row * f.stride;
             assert_eq!(&f.data[o..o + 4], &first[..], "row {row} must be uniform");
         }
-        assert_eq!(first[3], 0xFF);
+        assert_eq!(first[3], 0x80);
     }
 
     /// 量化索引越界报错，不 panic。

@@ -549,9 +549,16 @@ mod tests {
 
     #[test]
     fn merge_joins_horizontal_blocks() {
-        let rects = vec![Rect::new(0, 0, 16, 16), Rect::new(16, 0, 16, 16), Rect::new(0, 16, 16, 16)];
+        let rects = vec![
+            Rect::new(0, 0, 16, 16),
+            Rect::new(16, 0, 16, 16),
+            Rect::new(0, 16, 16, 16),
+        ];
         let merged = merge_blocks(&rects);
-        assert_eq!(merged, vec![Rect::new(0, 0, 32, 16), Rect::new(0, 16, 16, 16)]);
+        assert_eq!(
+            merged,
+            vec![Rect::new(0, 0, 32, 16), Rect::new(0, 16, 16, 16)]
+        );
     }
 
     #[test]
@@ -600,7 +607,9 @@ mod tests {
             backend: CaptureBackend::Auto,
             ..CaptureCfg::default()
         };
-        let r = open_with(&cfg, || Err(ServerError::Unsupported("probe failed".into())));
+        let r = open_with(&cfg, || {
+            Err(ServerError::Unsupported("probe failed".into()))
+        });
         match r {
             Ok(src) => assert_eq!(src.backend(), "gdi"),
             Err(e) => {

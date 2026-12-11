@@ -4,13 +4,16 @@
 
 use ironrdp_server::{KeyboardEvent, MouseEvent};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY,
-    KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, KEYEVENTF_UNICODE, MOUSEINPUT, MOUSE_EVENT_FLAGS, MOUSEEVENTF_ABSOLUTE,
-    MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP,
-    MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN,
-    MOUSEEVENTF_XUP, SendInput, VIRTUAL_KEY,
+    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS,
+    KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, KEYEVENTF_UNICODE,
+    MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
+    MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN,
+    MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN, MOUSEEVENTF_XUP, MOUSEINPUT,
+    MOUSE_EVENT_FLAGS, VIRTUAL_KEY,
 };
-use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN, XBUTTON1, XBUTTON2};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN, XBUTTON1, XBUTTON2,
+};
 
 use crate::error::{Result, ServerError};
 
@@ -53,9 +56,13 @@ pub fn send_mouse(event: &MouseEvent) -> Result<()> {
         MouseEvent::Button5Pressed => mouse_input(0, 0, MOUSEEVENTF_XDOWN.0, u32::from(XBUTTON2)),
         MouseEvent::Button5Released => mouse_input(0, 0, MOUSEEVENTF_XUP.0, u32::from(XBUTTON2)),
         // 垂直滚轮：协议值本身就是 120 的倍数，直接透传。
-        MouseEvent::VerticalScroll { value } => mouse_input(0, 0, MOUSEEVENTF_WHEEL.0, i32::from(value) as u32),
+        MouseEvent::VerticalScroll { value } => {
+            mouse_input(0, 0, MOUSEEVENTF_WHEEL.0, i32::from(value) as u32)
+        }
         // 横向滚轮：只用横向分量。
-        MouseEvent::Scroll { x, .. } => mouse_input(0, 0, MOUSEEVENTF_HWHEEL.0, clamp_i16(x) as u32),
+        MouseEvent::Scroll { x, .. } => {
+            mouse_input(0, 0, MOUSEEVENTF_HWHEEL.0, clamp_i16(x) as u32)
+        }
     };
     send(&[input])
 }
@@ -162,7 +169,10 @@ mod tests {
         let i = key_input(0x48, true, false);
         let ki = unsafe { i.Anonymous.ki };
         assert_eq!(ki.wScan, 0x48);
-        assert_eq!(ki.dwFlags, KEYBD_EVENT_FLAGS(KEYEVENTF_SCANCODE.0 | KEYEVENTF_EXTENDEDKEY.0));
+        assert_eq!(
+            ki.dwFlags,
+            KEYBD_EVENT_FLAGS(KEYEVENTF_SCANCODE.0 | KEYEVENTF_EXTENDEDKEY.0)
+        );
         assert_eq!(ki.wVk, VIRTUAL_KEY(0));
     }
 
@@ -170,7 +180,10 @@ mod tests {
     fn release_key_sets_flag() {
         let i = key_input(0x1e, false, true);
         let ki = unsafe { i.Anonymous.ki };
-        assert_eq!(ki.dwFlags, KEYBD_EVENT_FLAGS(KEYEVENTF_SCANCODE.0 | KEYEVENTF_KEYUP.0));
+        assert_eq!(
+            ki.dwFlags,
+            KEYBD_EVENT_FLAGS(KEYEVENTF_SCANCODE.0 | KEYEVENTF_KEYUP.0)
+        );
     }
 
     #[test]

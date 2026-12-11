@@ -7,12 +7,14 @@
 pub mod error;
 pub mod events;
 pub mod sink;
+pub mod tcp;
 pub mod transport;
 
 pub use error::ClientError;
 pub use events::{ClientEvent, InputCommand};
 pub use sink::{FrameSink, NullSink};
-pub use transport::{ConnectParams, Transport};
+pub use tcp::{DialOutcome, TcpTransport};
+pub use transport::{poll_order, ConnectParams, Transport};
 
 use rusttsc_core::input::InputEvent;
 use rusttsc_core::state::{Session, SessionEvent};
@@ -74,6 +76,11 @@ impl<T: Transport> Client<T> {
     /// 是否已进入可用状态。
     pub fn is_ready(&self) -> bool {
         self.ready
+    }
+
+    /// 当前连接序列阶段。
+    pub fn stage(&self) -> rusttsc_core::state::Stage {
+        self.sess.stage()
     }
 
     /// 已协商出的客户端能力集（供服务端侧复用）。

@@ -28,6 +28,7 @@ ironrdp-tokio = "0.10"
 ironrdp-svc = "0.8"
 ironrdp-dvc = "0.8"
 ironrdp-input = "0.7"
+ironrdp-graphics = "0.9"
 
 # TLS：rustls + ring（不用 aws-lc-rs，Windows 上不额外依赖 cmake/nasm）
 ironrdp-tls = { version = "0.2", default-features = false, features = ["rustls-no-provider"] }
@@ -57,6 +58,10 @@ alloc-count = ["rusttsc-common/alloc-count"]
 [[example]]
 name = "dial"
 path = "examples/dial.rs"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread","net","time","sync","macros","io-util"] }
+url = "2"
 
 [lints]
 workspace = true

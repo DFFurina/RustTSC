@@ -9,8 +9,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use rustls::client::WebPkiServerVerifier;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::client::WebPkiServerVerifier;
 use rustls::pki_types::ServerName;
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -123,7 +123,7 @@ impl<S> TlsConn<S> {
     }
 }
 
-impl<S: AsyncRead + Unpin> AsyncRead for TlsConn<S> {
+impl<S: AsyncRead + AsyncWrite + Unpin> AsyncRead for TlsConn<S> {
     fn poll_read(
         mut self: std::pin::Pin<&mut Self>,
         cx: &mut std::task::Context<'_>,
@@ -137,7 +137,7 @@ impl<S: AsyncRead + Unpin> AsyncRead for TlsConn<S> {
     }
 }
 
-impl<S: AsyncWrite + Unpin> AsyncWrite for TlsConn<S> {
+impl<S: AsyncWrite + AsyncRead + Unpin> AsyncWrite for TlsConn<S> {
     fn poll_write(
         mut self: std::pin::Pin<&mut Self>,
         cx: &mut std::task::Context<'_>,
@@ -174,7 +174,11 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for TlsConn<S> {
 }
 
 /// 对 `stream` 做 TLS 握手。
-pub async fn upgrade<S>(stream: S, host: &str, opts: &TlsOpts) -> Result<(TlsConn<S>, TlsInfo), NetError>
+pub async fn upgrade<S>(
+    stream: S,
+    host: &str,
+    opts: &TlsOpts,
+) -> Result<(TlsConn<S>, TlsInfo), NetError>
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
@@ -196,7 +200,11 @@ where
     }
 }
 
-async fn upgrade_rustls<S>(stream: S, host: &str, opts: &TlsOpts) -> Result<(TlsConn<S>, TlsInfo), NetError>
+async fn upgrade_rustls<S>(
+    stream: S,
+    host: &str,
+    opts: &TlsOpts,
+) -> Result<(TlsConn<S>, TlsInfo), NetError>
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
@@ -213,7 +221,11 @@ where
 }
 
 #[cfg(feature = "native-tls")]
-async fn upgrade_native<S>(stream: S, host: &str, opts: &TlsOpts) -> Result<(TlsConn<S>, TlsInfo), NetError>
+async fn upgrade_native<S>(
+    stream: S,
+    host: &str,
+    opts: &TlsOpts,
+) -> Result<(TlsConn<S>, TlsInfo), NetError>
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
@@ -227,7 +239,9 @@ where
         builder.danger_accept_invalid_certs(true);
         builder.danger_accept_invalid_hostnames(true);
     }
-    let connector = builder.build().map_err(|e| NetError::TlsCert(e.to_string()))?;
+    let connector = builder
+        .build()
+        .map_err(|e| NetError::TlsCert(e.to_string()))?;
     let connector = tokio_native_tls::TlsConnector::from(connector);
     let tls = connector
         .connect(host, stream)
@@ -241,7 +255,10 @@ where
         .flatten()
         .and_then(|c| c.to_der().ok());
     let (spki, fingerprint) = match leaf {
-        Some(der) => (subject_public_key_der(&der)?.to_vec(), fingerprint_hex(&der)),
+        Some(der) => (
+            subject_public_key_der(&der)?.to_vec(),
+            fingerprint_hex(&der),
+        ),
         None => (Vec::new(), String::new()),
     };
     Ok((
@@ -295,12 +312,23 @@ fn classify_tls_error(e: &std::io::Error) -> NetError {
 }
 
 fn server_name(host: &str) -> Result<ServerName<'static>, NetError> {
-    ServerName::try_from(host.to_owned()).map_err(|e| NetError::Config(format!("invalid server name {host}: {e}")))
+    ServerName::try_from(host.to_owned())
+        .map_err(|e| NetError::Config(format!("invalid server name {host}: {e}")))
+}
+
+/// 取 rustls 的默认密码学提供者。
+///
+/// 这个构建明确只用 ring：后量子套件需要 aws-lc-rs，而 aws-lc-sys 在 Windows 上要
+/// cmake + nasm。ring 的 `default_provider` 被标注了 deprecation（就是缺 PQ 套件），
+/// 这里显式接受。
+#[allow(deprecated)]
+pub fn provider() -> Arc<rustls::crypto::CryptoProvider> {
+    Arc::new(rustls::crypto::ring::default_provider())
 }
 
 /// 建 rustls 配置。策略决定用哪个 verifier。
 pub fn build_rustls_config(opts: &TlsOpts, host: &str) -> Result<rustls::ClientConfig, NetError> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = provider();
     let versions: &[&rustls::SupportedProtocolVersion] = if opts.require_tls13 {
         &[&rustls::version::TLS13]
     } else {
@@ -346,7 +374,9 @@ pub fn native_roots() -> Result<rustls::RootCertStore, NetError> {
     let mut roots = rustls::RootCertStore::empty();
     let (added, _ignored) = roots.add_parsable_certificates(loaded.certs);
     if added == 0 {
-        return Err(NetError::TlsCert("platform trust store has no usable roots".into()));
+        return Err(NetError::TlsCert(
+            "platform trust store has no usable roots".into(),
+        ));
     }
     Ok(roots)
 }
@@ -360,7 +390,9 @@ struct TofuVerifier {
 
 impl std::fmt::Debug for TofuVerifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("TofuVerifier").field("host", &self.host).finish()
+        f.debug_struct("TofuVerifier")
+            .field("host", &self.host)
+            .finish()
     }
 }
 
@@ -396,9 +428,11 @@ impl ServerCertVerifier for TofuVerifier {
                 }
                 Ok(ServerCertVerified::assertion())
             }
-            TofuVerdict::FingerprintMismatch | TofuVerdict::HostMismatch => Err(
-                rustls::Error::InvalidCertificate(rustls::CertificateError::ApplicationVerificationFailure),
-            ),
+            TofuVerdict::FingerprintMismatch | TofuVerdict::HostMismatch => {
+                Err(rustls::Error::InvalidCertificate(
+                    rustls::CertificateError::ApplicationVerificationFailure,
+                ))
+            }
         }
     }
 
@@ -485,7 +519,12 @@ pub enum TofuVerdict {
 }
 
 /// Tofu 决策（纯函数，便于单测）。
-pub fn tofu_decide(host: &str, fp_hex: &str, names: &[String], stored: Option<&str>) -> TofuVerdict {
+pub fn tofu_decide(
+    host: &str,
+    fp_hex: &str,
+    names: &[String],
+    stored: Option<&str>,
+) -> TofuVerdict {
     match stored {
         Some(known) => {
             if known.eq_ignore_ascii_case(fp_hex) {
@@ -595,7 +634,8 @@ fn tbs_range(cert: &[u8]) -> Option<(usize, usize)> {
 /// 提取 `subjectPublicKey`：`SubjectPublicKeyInfo` 里 BIT STRING 的内容，
 /// 去掉开头表示 unused bits 的那一个字节。MS-CSSP 的 pubKeyAuth 绑定用这段字节。
 pub fn subject_public_key_der(cert_der: &[u8]) -> Result<&[u8], NetError> {
-    let (start, end) = tbs_range(cert_der).ok_or_else(|| NetError::TlsCert("malformed certificate".into()))?;
+    let (start, end) =
+        tbs_range(cert_der).ok_or_else(|| NetError::TlsCert("malformed certificate".into()))?;
     let kids = children(cert_der, start, end);
     // [0] version 可选：`[0]? serial signature issuer validity subject spki`
     let skip = usize::from(kids.first().is_some_and(|(tag, _, _, _)| *tag == 0xa0));
@@ -603,7 +643,9 @@ pub fn subject_public_key_der(cert_der: &[u8]) -> Result<&[u8], NetError> {
         .get(skip + 5)
         .ok_or_else(|| NetError::TlsCert("certificate has no SubjectPublicKeyInfo".into()))?;
     if tag != 0x30 {
-        return Err(NetError::TlsCert("SubjectPublicKeyInfo is not a SEQUENCE".into()));
+        return Err(NetError::TlsCert(
+            "SubjectPublicKeyInfo is not a SEQUENCE".into(),
+        ));
     }
 
     // SubjectPublicKeyInfo ::= SEQUENCE { algorithm AlgorithmIdentifier, subjectPublicKey BIT STRING }
@@ -612,7 +654,9 @@ pub fn subject_public_key_der(cert_der: &[u8]) -> Result<&[u8], NetError> {
         .get(1)
         .ok_or_else(|| NetError::TlsCert("SubjectPublicKeyInfo has no subjectPublicKey".into()))?;
     if bit_tag != 0x03 || bit_len < 1 {
-        return Err(NetError::TlsCert("subjectPublicKey is not a BIT STRING".into()));
+        return Err(NetError::TlsCert(
+            "subjectPublicKey is not a BIT STRING".into(),
+        ));
     }
     let _ = tlv_start;
     // 第一个内容字节是 unused bits，必须为 0；后面才是公钥字节。
@@ -626,7 +670,8 @@ pub fn subject_public_key_der(cert_der: &[u8]) -> Result<&[u8], NetError> {
 
 /// 取证书里的 SAN（dNSName 与 iPAddress）与 CN。
 pub fn san_names(cert_der: &[u8]) -> Result<Vec<String>, NetError> {
-    let (start, end) = tbs_range(cert_der).ok_or_else(|| NetError::TlsCert("malformed certificate".into()))?;
+    let (start, end) =
+        tbs_range(cert_der).ok_or_else(|| NetError::TlsCert("malformed certificate".into()))?;
     let kids = children(cert_der, start, end);
     let mut names = Vec::new();
 
@@ -643,12 +688,8 @@ pub fn san_names(cert_der: &[u8]) -> Result<Vec<String>, NetError> {
         if *tag != 0xa3 {
             continue;
         }
-        for (ext_tag, ext_content, ext_len, _) in children(cert_der, *content, content + len) {
-            if ext_tag != 0x30 {
-                continue;
-            }
-            names.extend(read_san_extension(cert_der, ext_content, ext_content + ext_len));
-        }
+        // [3] 里是 SEQUENCE OF Extension，直接把内容范围交给 SAN 解析。
+        names.extend(read_san_extension(cert_der, *content, content + len));
     }
 
     Ok(names)
@@ -671,9 +712,9 @@ fn read_cn(der: &[u8], start: usize, end: usize) -> Vec<String> {
                 continue;
             }
             let kv = children(der, rdn_content, rdn_content + rdn_len);
-            let is_cn = kv
-                .first()
-                .is_some_and(|(_, oid_start, oid_len, _)| &der[*oid_start..*oid_start + *oid_len] == &OID_CN[2..]);
+            let is_cn = kv.first().is_some_and(|(_, oid_start, oid_len, _)| {
+                &der[*oid_start..*oid_start + *oid_len] == &OID_CN[2..]
+            });
             if is_cn {
                 if let Some((_, val_start, val_len, _)) = kv.get(1) {
                     if let Ok(text) = std::str::from_utf8(&der[*val_start..*val_start + *val_len]) {
@@ -686,20 +727,60 @@ fn read_cn(der: &[u8], start: usize, end: usize) -> Vec<String> {
     out
 }
 
+/// 在给定范围里找 SAN 扩展（OID 2.5.29.17），并解析其中的 GeneralName。
+///
+/// 输入可以是 Extension 内容、`SEQUENCE OF Extension` 的内容，
+/// 也可以再多一层包裹的 SEQUENCE；这里逐层剥到看得见 OID 为止。
 fn read_san_extension(der: &[u8], start: usize, end: usize) -> Vec<String> {
     let mut out = Vec::new();
-    let kids = children(der, start, end);
-    let is_san = kids
-        .first()
-        .is_some_and(|(_, oid_start, oid_len, _)| &der[*oid_start..*oid_start + *oid_len] == &OID_SAN[2..]);
-    if !is_san {
-        return out;
+    let mut scope = children(der, start, end);
+
+    for _ in 0..4 {
+        if is_san_oid(der, scope.first()) {
+            emit_san_names(der, &scope, &mut out);
+            return out;
+        }
+
+        // 按 `SEQUENCE OF Extension` 逐个试。
+        let mut found = false;
+        for (tag, content, len, _) in &scope {
+            if *tag != 0x30 {
+                continue;
+            }
+            let inner = children(der, *content, content + len);
+            if is_san_oid(der, inner.first()) {
+                emit_san_names(der, &inner, &mut out);
+                found = true;
+            }
+        }
+        if found {
+            return out;
+        }
+
+        // 里面还不是 OID：只有单个 SEQUENCE 时再剥一层。
+        if scope.len() == 1 && scope[0].0 == 0x30 {
+            let (_, content, len, _) = scope[0];
+            scope = children(der, content, content + len);
+            continue;
+        }
+        break;
     }
-    let Some((_, value_start, value_len, _)) = kids.iter().find(|(tag, _, _, _)| *tag == 0x04).copied() else {
-        return out;
+    out
+}
+
+fn is_san_oid(der: &[u8], node: Option<&(u8, usize, usize, usize)>) -> bool {
+    node.is_some_and(|(tag, oid_start, oid_len, _)| {
+        *tag == 0x06 && der[*oid_start..*oid_start + *oid_len] == OID_SAN[2..]
+    })
+}
+
+fn emit_san_names(der: &[u8], kids: &[(u8, usize, usize, usize)], out: &mut Vec<String>) {
+    let Some((_, value_start, _, _)) = kids.iter().find(|(tag, _, _, _)| *tag == 0x04).copied()
+    else {
+        return;
     };
     let Some((_, list_start, list_len, _)) = tlv(der, value_start) else {
-        return out;
+        return;
     };
     for (tag, content, len, _) in children(der, list_start, list_start + list_len) {
         let bytes = &der[content..content + len];
@@ -709,18 +790,26 @@ fn read_san_extension(der: &[u8], start: usize, end: usize) -> Vec<String> {
                     out.push(text.to_owned());
                 }
             }
-            0x87 if len == 4 => out.push(format!("{}.{}.{}.{}", bytes[0], bytes[1], bytes[2], bytes[3])),
+            0x87 if len == 4 => out.push(format!(
+                "{}.{}.{}.{}",
+                bytes[0], bytes[1], bytes[2], bytes[3]
+            )),
             0x87 if len == 16 => {
                 let mut parts = [0u16; 8];
                 for (i, part) in parts.iter_mut().enumerate() {
                     *part = u16::from_be_bytes([bytes[i * 2], bytes[i * 2 + 1]]);
                 }
-                out.push(parts.iter().map(|p| format!("{p:x}")).collect::<Vec<_>>().join(":"));
+                out.push(
+                    parts
+                        .iter()
+                        .map(|p| format!("{p:x}"))
+                        .collect::<Vec<_>>()
+                        .join(":"),
+                );
             }
             _ => {}
         }
     }
-    out
 }
 
 /// Tofu 指纹库：一行一条 `host sha256hex`。
@@ -836,7 +925,10 @@ mod tests {
         let key = [0xde, 0xad, 0xbe, 0xef];
         let spki = seq(&[
             seq(&[
-                tlv(0x06, &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01]),
+                tlv(
+                    0x06,
+                    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01],
+                ),
                 tlv(0x05, &[]),
             ]),
             tlv(0x03, &[0x00, 0xde, 0xad, 0xbe, 0xef]),
@@ -854,7 +946,10 @@ mod tests {
             spki.clone(),
             tlv(0xa3, &seq(&[san_ext])),
         ]);
-        (seq(&[tbs, seq(&[]), tlv(0x03, &[0x00, 0x00])]), key.to_vec())
+        (
+            seq(&[tbs, seq(&[]), tlv(0x03, &[0x00, 0x00])]),
+            key.to_vec(),
+        )
     }
 
     #[test]
@@ -900,7 +995,10 @@ mod tests {
     #[test]
     fn tofu_decision_covers_four_outcomes() {
         let names = vec!["rdp.example".to_owned()];
-        assert_eq!(tofu_decide("rdp.example", "aa", &names, None), TofuVerdict::StoreAndTrust);
+        assert_eq!(
+            tofu_decide("rdp.example", "aa", &names, None),
+            TofuVerdict::StoreAndTrust
+        );
         assert_eq!(
             tofu_decide("rdp.example", "aa", &names, Some("AA")),
             TofuVerdict::Trusted
@@ -994,7 +1092,10 @@ mod tests {
         let bad = std::io::Error::new(std::io::ErrorKind::InvalidData, "bad certificate");
         assert!(matches!(classify_tls_error(&bad), NetError::TlsCert(_)));
         let version = std::io::Error::other("peer sent invalid protocol version");
-        assert!(matches!(classify_tls_error(&version), NetError::TlsVersion(_)));
+        assert!(matches!(
+            classify_tls_error(&version),
+            NetError::TlsVersion(_)
+        ));
         let other = std::io::Error::other("timed out in tls");
         match classify_tls_error(&other) {
             NetError::Io { stage, .. } => assert_eq!(stage, Stage::Tls),

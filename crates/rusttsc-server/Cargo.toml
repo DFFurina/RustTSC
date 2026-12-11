@@ -16,14 +16,19 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 clap = { version = "4", features = ["derive"] }
 bytes = "1"
+# ironrdp-server 的处理器 trait（显示/输入/剪贴板）用 anyhow::Result 与 async-trait 声明，
+# 实现这些 trait 必须用到同样的类型；两者本来就在 ironrdp-server 的依赖里，不新增代码。
+anyhow = "1"
+async-trait = "0.1"
 # rustls provider 固定 ring：不引入 aws-lc-rs，避免额外 C 工具链与体积。
 rustls = { version = "0.23", default-features = false, features = ["ring","logging","std","tls12"] }
 tokio-rustls = "0.26"
 rcgen = { version = "0.14", default-features = false, features = ["crypto","pem","ring"] }
-# ironrdp：pdu 用于能力集裁剪，cliprdr 用于剪贴板后端类型。
-ironrdp = { version = "0.17", default-features = false, features = ["pdu","cliprdr"] }
-# 服务端骨架：连接序列、能力协商、编码器与 PDU 收发。nscodec 让老客户端也能走压缩路径。
-ironrdp-server = { version = "0.13", features = ["helper","nscodec"] }
+# ironrdp：pdu 用于能力集裁剪，cliprdr 用于剪贴板后端类型，rdpsnd 用于音频格式，core 用于 AsAny。
+ironrdp = { version = "0.17", default-features = false, features = ["core","pdu","cliprdr","rdpsnd"] }
+# 服务端骨架：连接序列、能力协商、编码器与 PDU 收发。nscodec 让老客户端也能走压缩路径；
+# 关掉默认的 qoi/qoiz/rayon，减少依赖与后台线程池。
+ironrdp-server = { version = "0.13", default-features = false, features = ["helper","nscodec"] }
 rusttsc-common = { path = "../rusttsc-common", version = "0.1.0" }
 rusttsc-core = { path = "../rusttsc-core", version = "0.1.0" }
 
@@ -41,8 +46,10 @@ windows = { version = "0.101", features = [
     "Win32_Security_Authorization",
     "Win32_Storage_FileSystem",
     "Win32_System_Console",
+    "Win32_System_DataExchange",
     "Win32_System_Environment",
     "Win32_System_Memory",
+    "Win32_System_Ole",
     "Win32_System_ProcessStatus",
     "Win32_System_RemoteDesktop",
     "Win32_System_SystemInformation",

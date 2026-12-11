@@ -13,8 +13,8 @@ use ironrdp_core::DecodeResult;
 use ironrdp_pdu::PduHint;
 use sha2::{Digest, Sha256};
 use sspi::{
-    AuthIdentity, BufferType, ClientRequestFlags, CredentialUse, DataRepresentation, EncryptionFlags, SecurityBuffer,
-    SecurityBufferRef, SecurityStatus, Sspi, SspiImpl, Username,
+    AuthIdentity, BufferType, ClientRequestFlags, CredentialUse, DataRepresentation,
+    EncryptionFlags, SecurityBuffer, SecurityBufferRef, SecurityStatus, Sspi, SspiImpl, Username,
 };
 
 use crate::error::{NetError, Stage};
@@ -117,7 +117,8 @@ impl TsRequest {
 
     /// 解 DER。字段缺失按 `None` 处理，类型不对直接报协议错。
     pub fn decode(buf: &[u8]) -> Result<Self, NetError> {
-        let (tag, content, len) = read_tlv(buf, 0).ok_or_else(|| NetError::Protocol("tsrequest: truncated".into()))?;
+        let (tag, content, len) =
+            read_tlv(buf, 0).ok_or_else(|| NetError::Protocol("tsrequest: truncated".into()))?;
         if tag != 0x30 {
             return Err(NetError::Protocol("tsrequest: not a SEQUENCE".into()));
         }
@@ -125,8 +126,8 @@ impl TsRequest {
         let mut pos = content;
         let end = content + len;
         while pos < end {
-            let (ctag, ccontent, clen) =
-                read_tlv(buf, pos).ok_or_else(|| NetError::Protocol("tsrequest: bad field".into()))?;
+            let (ctag, ccontent, clen) = read_tlv(buf, pos)
+                .ok_or_else(|| NetError::Protocol("tsrequest: bad field".into()))?;
             let field = &buf[ccontent..ccontent + clen];
             match ctag {
                 0xa0 => req.version = read_int_field(field)?,
@@ -266,7 +267,11 @@ pub struct NlaConfig {
 
 impl NlaConfig {
     /// 建配置。
-    pub fn new(user: impl Into<String>, password: impl Into<String>, host: impl Into<String>) -> Self {
+    pub fn new(
+        user: impl Into<String>,
+        password: impl Into<String>,
+        host: impl Into<String>,
+    ) -> Self {
         Self {
             user: user.into(),
             domain: None,
@@ -361,7 +366,10 @@ impl NtlmSsp {
     /// 推进一次 NTLM。`token` 为 `None` 表示发起。
     fn step(&mut self, token: Option<&[u8]>) -> Result<(Vec<u8>, SecurityStatus), NetError> {
         let mut output = vec![SecurityBuffer::new(Vec::new(), BufferType::Token)];
-        let mut input = vec![SecurityBuffer::new(token.unwrap_or(&[]).to_vec(), BufferType::Token)];
+        let mut input = vec![SecurityBuffer::new(
+            token.unwrap_or(&[]).to_vec(),
+            BufferType::Token,
+        )];
 
         let status = {
             let mut builder = self
@@ -380,12 +388,14 @@ impl NtlmSsp {
             if token.is_some() {
                 builder = builder.with_input(&mut input);
             }
-            self.ntlm
+            let mut generator = self
+                .ntlm
                 .initialize_security_context_impl(&mut builder)
-                .map_err(|e| NetError::NlaCredential(format!("ntlm initialize context: {e}")))?
+                .map_err(|e| NetError::NlaCredential(format!("ntlm initialize context: {e}")))?;
+            let resolved = generator
                 .resolve_to_result()
-                .map_err(|e| NetError::NlaCredential(format!("ntlm resolve: {e}")))?
-                .status
+                .map_err(|e| NetError::NlaCredential(format!("ntlm resolve: {e}")))?;
+            resolved.status
         };
 
         if matches!(
@@ -444,14 +454,21 @@ impl NtlmSsp {
         self.ntlm
             .decrypt_message(&mut buffers)
             .map_err(|e| NetError::NlaCredential(format!("ntlm unseal: {e}")))?;
-        Ok(SecurityBufferRef::find_buffer_mut(&mut buffers, BufferType::Data)
-            .map_err(|e| NetError::NlaCredential(format!("ntlm unseal data: {e}")))?
-            .data()
-            .to_vec())
+        Ok(
+            SecurityBufferRef::find_buffer_mut(&mut buffers, BufferType::Data)
+                .map_err(|e| NetError::NlaCredential(format!("ntlm unseal data: {e}")))?
+                .data()
+                .to_vec(),
+        )
     }
 
     /// 算本端 pubKeyAuth。
-    fn client_pub_key_auth(&mut self, version: u32, nonce: &[u8], spki: &[u8]) -> Result<Vec<u8>, NetError> {
+    fn client_pub_key_auth(
+        &mut self,
+        version: u32,
+        nonce: &[u8],
+        spki: &[u8],
+    ) -> Result<Vec<u8>, NetError> {
         if version >= 5 {
             self.wrap(&client_binding_hash(nonce, spki))
         } else {
@@ -500,18 +517,24 @@ impl PduHint for EarlyUserAuthHint {
 /// 在已建好的 TLS 流上跑完 CredSSP。
 ///
 /// `spki` 是服务端证书的 SubjectPublicKeyInfo DER（[`crate::tls::TlsInfo::spki`]）。
-pub async fn perform<S>(framed: &mut Framed<S>, cfg: &NlaConfig, spki: &[u8]) -> Result<NlaOutcome, NetError>
+pub async fn perform<S>(
+    framed: &mut Framed<S>,
+    cfg: &NlaConfig,
+    spki: &[u8],
+) -> Result<NlaOutcome, NetError>
 where
     S: FramedRead + FramedWrite,
 {
     if spki.is_empty() {
         return Err(NetError::NlaPubKeyBind(
-            "no SubjectPublicKeyInfo from the server certificate; pubKeyAuth cannot be bound".into(),
+            "no SubjectPublicKeyInfo from the server certificate; pubKeyAuth cannot be bound"
+                .into(),
         ));
     }
 
     let mut nonce = vec![0u8; NONCE_LEN];
-    getrandom::fill(&mut nonce).map_err(|e| NetError::Protocol(format!("no system entropy: {e}")))?;
+    getrandom::fill(&mut nonce)
+        .map_err(|e| NetError::Protocol(format!("no system entropy: {e}")))?;
 
     let mut ssp = NtlmSsp::new(cfg)?;
     let mut version = MAX_VERSION;
@@ -771,7 +794,9 @@ fn read_int_field(field: &[u8]) -> Result<u32, NetError> {
         _ => return Err(NetError::Protocol("tsrequest: empty INTEGER".into())),
     };
     if payload.len() > 5 {
-        return Err(NetError::Protocol("tsrequest: INTEGER wider than 5 bytes".into()));
+        return Err(NetError::Protocol(
+            "tsrequest: INTEGER wider than 5 bytes".into(),
+        ));
     }
     let mut value = 0u32;
     for byte in payload {
@@ -783,30 +808,40 @@ fn read_int_field(field: &[u8]) -> Result<u32, NetError> {
 fn read_octet_field(field: &[u8]) -> Result<Vec<u8>, NetError> {
     match read_tlv(field, 0) {
         Some((0x04, content, len)) => Ok(field[content..content + len].to_vec()),
-        _ => Err(NetError::Protocol("tsrequest: expected OCTET STRING".into())),
+        _ => Err(NetError::Protocol(
+            "tsrequest: expected OCTET STRING".into(),
+        )),
     }
 }
 
 fn read_nego_tokens(field: &[u8]) -> Result<Vec<Vec<u8>>, NetError> {
     let mut tokens = Vec::new();
-    let (tag, content, len) = read_tlv(field, 0)
-        .ok_or_else(|| NetError::Protocol("tsrequest: bad NegoData".into()))?;
+    let (tag, content, len) =
+        read_tlv(field, 0).ok_or_else(|| NetError::Protocol("tsrequest: bad NegoData".into()))?;
     if tag != 0x30 {
-        return Err(NetError::Protocol("tsrequest: NegoData is not a SEQUENCE".into()));
+        return Err(NetError::Protocol(
+            "tsrequest: NegoData is not a SEQUENCE".into(),
+        ));
     }
     let mut pos = content;
     let end = content + len;
     while pos < end {
-        let (tag, inner, inner_len) =
-            read_tlv(field, pos).ok_or_else(|| NetError::Protocol("tsrequest: bad nego token".into()))?;
+        let (tag, inner, inner_len) = read_tlv(field, pos)
+            .ok_or_else(|| NetError::Protocol("tsrequest: bad nego token".into()))?;
         if tag != 0x30 {
-            return Err(NetError::Protocol("tsrequest: nego token is not a SEQUENCE".into()));
+            return Err(NetError::Protocol(
+                "tsrequest: nego token is not a SEQUENCE".into(),
+            ));
         }
         let body = &field[inner..inner + inner_len];
         let token = match read_tlv(body, 0) {
             Some((0xa0, c, l)) => read_octet_field(&body[c..c + l])?,
             Some((0x04, c, l)) => body[c..c + l].to_vec(),
-            _ => return Err(NetError::Protocol("tsrequest: nego token has no OCTET STRING".into())),
+            _ => {
+                return Err(NetError::Protocol(
+                    "tsrequest: nego token has no OCTET STRING".into(),
+                ))
+            }
         };
         tokens.push(token);
         pos = inner + inner_len;
@@ -841,7 +876,9 @@ mod tests {
         assert_eq!(der, vec![0x30, 0x05, 0xa0, 0x03, 0x02, 0x01, 0x02]);
 
         // 手写：SEQUENCE { [0] INTEGER 2, [5] OCTET STRING {AA BB} }
-        let der = TsRequest::with_nonce(2, Some(vec![0xaa, 0xbb])).encode().unwrap();
+        let der = TsRequest::with_nonce(2, Some(vec![0xaa, 0xbb]))
+            .encode()
+            .unwrap();
         assert_eq!(
             der,
             vec![0x30, 0x0b, 0xa0, 0x03, 0x02, 0x01, 0x02, 0xa5, 0x04, 0x04, 0x02, 0xaa, 0xbb]
@@ -853,13 +890,20 @@ mod tests {
 
     #[test]
     fn ts_request_decodes_error_code_and_version() {
+        // SEQUENCE { [0] INTEGER 6, [4] INTEGER 0xC000006D }
         let der = vec![
-            0x30, 0x0c, 0xa0, 0x03, 0x02, 0x01, 0x06, 0xa4, 0x05, 0x02, 0x03, 0xc0, 0x00, 0x6d,
+            0x30, 0x0d, 0xa0, 0x03, 0x02, 0x01, 0x06, 0xa4, 0x06, 0x02, 0x04, 0xc0, 0x00, 0x00,
+            0x6d,
         ];
         let req = TsRequest::decode(&der).unwrap();
         assert_eq!(req.version, 6);
         assert_eq!(req.error_code, Some(0xC000_006D));
-        assert_eq!(ntstatus_text(req.error_code.unwrap()), "STATUS_LOGON_FAILURE");
+        assert_eq!(
+            ntstatus_text(req.error_code.unwrap()),
+            "STATUS_LOGON_FAILURE"
+        );
+        // 重新编码必须还是同一个 NTSTATUS。
+        assert_eq!(req.encode().unwrap(), der);
     }
 
     #[test]
@@ -872,7 +916,9 @@ mod tests {
 
     #[test]
     fn hint_reports_size_only_when_complete() {
-        let der = TsRequest::with_nonce(6, Some(vec![0u8; NONCE_LEN])).encode().unwrap();
+        let der = TsRequest::with_nonce(6, Some(vec![0u8; NONCE_LEN]))
+            .encode()
+            .unwrap();
         assert_eq!(der_total_len(&der).unwrap(), Some((true, der.len())));
         assert_eq!(der_total_len(&der[..1]).unwrap(), None);
         assert!(der_total_len(&[0x31, 0x00]).is_err());
@@ -890,7 +936,10 @@ mod tests {
     #[test]
     fn binding_hash_matches_ms_cssp_formula() {
         let magic_len_ok = CLIENT_SERVER_MAGIC.len() == 38 && SERVER_CLIENT_MAGIC.len() == 38;
-        assert!(magic_len_ok, "magic strings must be 38 bytes including the trailing NUL");
+        assert!(
+            magic_len_ok,
+            "magic strings must be 38 bytes including the trailing NUL"
+        );
         assert!(CLIENT_SERVER_MAGIC.ends_with(b"\0"));
         assert!(SERVER_CLIENT_MAGIC.ends_with(b"\0"));
 

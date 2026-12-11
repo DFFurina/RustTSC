@@ -36,3 +36,8 @@ desktop.ini
 /_scratch/
 .env
 .env.*
+# 本地抓包与临时分析产物
+_*.txt
+_*.etl
+_rdp/
+.netsh/

@@ -68,15 +68,17 @@ impl InputMapper {
         if self.desktop.w == 0 || self.desktop.h == 0 {
             return (x, y);
         }
-        let mx = (u32::from(x) * self.screen.w / self.desktop.w).min(self.screen.w.saturating_sub(1));
-        let my = (u32::from(y) * self.screen.h / self.desktop.h).min(self.screen.h.saturating_sub(1));
+        let mx =
+            (u32::from(x) * self.screen.w / self.desktop.w).min(self.screen.w.saturating_sub(1));
+        let my =
+            (u32::from(y) * self.screen.h / self.desktop.h).min(self.screen.h.saturating_sub(1));
         (mx as u16, my as u16)
     }
 }
 
 /// 输入处理器：注入 + 唤醒采集。
 pub struct WinInput {
-    mapper: InputMapper,
+    mapper: Arc<std::sync::Mutex<InputMapper>>,
     hub: Option<Arc<Hub>>,
     stats: Arc<InputStats>,
     enabled: bool,
@@ -84,12 +86,24 @@ pub struct WinInput {
 
 impl WinInput {
     /// 新建；`enabled=false` 时只统计不注入。
-    pub fn new(mapper: InputMapper, hub: Option<Arc<Hub>>, stats: Arc<InputStats>, enabled: bool) -> Self {
+    pub fn new(
+        mapper: Arc<std::sync::Mutex<InputMapper>>,
+        hub: Option<Arc<Hub>>,
+        stats: Arc<InputStats>,
+        enabled: bool,
+    ) -> Self {
         Self {
             mapper,
             hub,
             stats,
             enabled,
+        }
+    }
+
+    fn map(&self, x: u16, y: u16) -> (u16, u16) {
+        match self.mapper.lock() {
+            Ok(m) => m.map(x, y),
+            Err(_) => (x, y),
         }
     }
 
@@ -122,7 +136,7 @@ impl RdpServerInputHandler for WinInput {
         // 绝对坐标要换算回物理屏幕；相对坐标与滚轮原样透传。
         let mapped = match event {
             MouseEvent::Move { x, y } => {
-                let (mx, my) = self.mapper.map(x, y);
+                let (mx, my) = self.map(x, y);
                 MouseEvent::Move { x: mx, y: my }
             }
             other => other,
@@ -142,7 +156,9 @@ pub fn inject_keyboard(event: &KeyboardEvent) -> crate::Result<()> {
     #[cfg(not(windows))]
     {
         let _ = event;
-        Err(crate::ServerError::Unsupported("input injection requires Windows".into()))
+        Err(crate::ServerError::Unsupported(
+            "input injection requires Windows".into(),
+        ))
     }
 }
 
@@ -155,7 +171,9 @@ pub fn inject_mouse(event: &MouseEvent) -> crate::Result<()> {
     #[cfg(not(windows))]
     {
         let _ = event;
-        Err(crate::ServerError::Unsupported("input injection requires Windows".into()))
+        Err(crate::ServerError::Unsupported(
+            "input injection requires Windows".into(),
+        ))
     }
 }
 

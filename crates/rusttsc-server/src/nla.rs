@@ -58,7 +58,7 @@ pub fn validator(cfg: &Config) -> Option<Arc<ExactMatchCredentialValidator>> {
     let creds = Credentials {
         username: cfg.auth.user.clone(),
         password: cfg.auth.password.clone().unwrap_or_default(),
-        domain: cfg.auth.domain.clone(),
+        domain: Some(cfg.auth.domain.clone()),
     };
     Some(Arc::new(ExactMatchCredentialValidator::new(creds)))
 }
@@ -72,7 +72,9 @@ pub fn verify_account(domain: &str, user: &str, pass: &str) -> Result<()> {
     #[cfg(not(windows))]
     {
         let _ = (domain, user, pass);
-        Err(ServerError::Unsupported("account verification requires Windows".into()))
+        Err(ServerError::Unsupported(
+            "account verification requires Windows".into(),
+        ))
     }
 }
 
@@ -117,7 +119,10 @@ mod tests {
         let cfg = Config::default();
         assert!(validator(&cfg).is_none());
         let id = identity();
-        assert!(matches!(security(&cfg, &id).expect("sec"), RdpServerSecurity::Tls(_)));
+        assert!(matches!(
+            security(&cfg, &id).expect("sec"),
+            RdpServerSecurity::Tls(_)
+        ));
     }
 
     #[test]

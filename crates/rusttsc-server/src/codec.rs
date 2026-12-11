@@ -144,7 +144,11 @@ impl CodecStats {
     /// 平均每帧字节数。
     pub fn avg_frame_bytes(&self) -> u64 {
         let s = self.snap();
-        if s.frames == 0 { 0 } else { s.bytes / s.frames }
+        if s.frames == 0 {
+            0
+        } else {
+            s.bytes / s.frames
+        }
     }
 }
 
@@ -240,6 +244,13 @@ impl FrameSet {
     /// 字节池。
     pub fn bytes(&self) -> &BytePool {
         &self.bytes
+    }
+
+    /// 源池与目标池的 (复用, 新分配) 次数。
+    pub fn pool_stats(&self) -> ((u64, u64), (u64, u64)) {
+        let (r1, a1, _) = self.src.stats().snap();
+        let (r2, a2, _) = self.dst.stats().snap();
+        ((r1, a1), (r2, a2))
     }
 }
 

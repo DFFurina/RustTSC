@@ -1,279 +1,295 @@
-#![allow(unsafe_code)]
-//! 依赖探针：验证 ironrdp-server / windows / rcgen / windows-service 的实际 API 形态。
-//! 验证完成后删除。
+//! 命令行入口：前台运行、服务控制、自检。
+//!
+//! 日志用一个极小的 tracing 订阅器直接写 stderr（或 `--log-file`），
+//! 不引入额外依赖，也不落任何文件除非显式指定。
 
-use ironrdp::pdu::rdp::capability_sets::{server_codecs_capabilities, BitmapCodecs};
+use std::io::Write;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use clap::{Parser, Subcommand};
+use tracing::field::{Field, Visit};
+use tracing::span;
+use tracing::{Event, Level, Metadata, Subscriber};
+
+use rusttsc_server::config::Config;
+use rusttsc_server::error::{Result, ServerError};
+use rusttsc_server::{capture, selftest, service, tls};
+
+#[derive(Parser, Debug)]
+#[command(name = "rusttsc-server", version, about = "RustTSC Windows RDP server")]
+struct Cli {
+    /// 配置文件路径，缺省用 %ProgramData%\RustTSC\server.json
+    #[arg(long, global = true)]
+    config: Option<PathBuf>,
+    /// 监听地址覆盖
+    #[arg(long)]
+    bind: Option<String>,
+    /// 端口覆盖
+    #[arg(long)]
+    port: Option<u16>,
+    /// 关闭 TLS（仅调试）
+    #[arg(long)]
+    no_tls: bool,
+    /// 前台运行（服务模式之外的默认行为）
+    #[arg(long)]
+    foreground: bool,
+    /// 日志级别：error/warn/info/debug/trace
+    #[arg(long, default_value = "info")]
+    log_level: String,
+    /// 日志文件；缺省写 stderr
+    #[arg(long)]
+    log_file: Option<PathBuf>,
+    /// 写入默认配置后退出
+    #[arg(long)]
+    init_config: bool,
+    /// 生成（或复用）自签证书并打印指纹后退出
+    #[arg(long)]
+    gen_cert: bool,
+    #[command(subcommand)]
+    cmd: Option<Cmd>,
+}
+
+#[derive(Subcommand, Debug)]
+enum Cmd {
+    /// 安装 Windows 服务
+    Install,
+    /// 卸载 Windows 服务
+    Uninstall,
+    /// 启动 Windows 服务
+    Start,
+    /// 停止 Windows 服务
+    Stop,
+    /// 查询 Windows 服务状态
+    Status,
+    /// 自检与实测
+    Selftest {
+        /// gpu / capture / pipeline / input / idle / all
+        what: String,
+        /// 计时迭代次数
+        #[arg(long, default_value_t = 30)]
+        frames: usize,
+        /// 空闲采样秒数
+        #[arg(long, default_value_t = 10)]
+        secs: u64,
+    },
+}
 
 fn main() {
-    let codecs: BitmapCodecs = server_codecs_capabilities(&[]).expect("codecs");
-    println!("codecs: {}", codecs.0.len());
+    let cli = Cli::parse();
+    let level = parse_level(&cli.log_level);
+    init_logging(level, cli.log_file.clone());
 
-    let ck = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).expect("cert");
-    println!("cert pem bytes: {}", ck.cert.pem().len());
-    println!("key pem bytes: {}", ck.signing_key.serialize_pem().len());
-
-    probe_win();
-    probe_audio();
-    probe_dxgi();
-    probe_service();
-    probe_cliprdr();
+    if let Err(e) = run(cli) {
+        eprintln!("ERROR {e}");
+        std::process::exit(1);
+    }
 }
 
-// PrintWindow 在 windows 0.101 里被放到 Win32::Storage::Xps 下，直接声明为 user32 的符号。
-windows::core::link!("user32.dll" "system" fn PrintWindow(
-    hwnd: windows::Win32::Foundation::HWND,
-    hdc: windows::Win32::Graphics::Gdi::HDC,
-    flags: u32
-) -> i32);
+fn run(cli: Cli) -> Result<()> {
+    let path = cli.config.clone().unwrap_or_else(Config::default_path);
 
-fn probe_win() {
-    use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM};
-    use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
-    use windows::Win32::Graphics::Gdi::{
-        BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC,
-        GetDIBits, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, CAPTUREBLT,
-        DIB_RGB_COLORS, SRCCOPY,
-    };
-    use windows::Win32::System::Environment::CreateEnvironmentBlock;
-    use windows::Win32::System::RemoteDesktop::{
-        WTSEnumerateSessionsW, WTSFreeMemory, WTSGetActiveConsoleSessionId, WTSQueryUserToken,
-        WTS_SESSION_INFOW,
-    };
-    use windows::Win32::System::Threading::{
-        CreateProcessAsUserW, CREATE_NO_WINDOW, CREATE_UNICODE_ENVIRONMENT, PROCESS_INFORMATION,
-        STARTUPINFOW,
-    };
-    use windows::Win32::UI::Input::KeyboardAndMouse::{
-        SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_MOVE, MOUSEINPUT,
-    };
-    use windows::Win32::UI::WindowsAndMessaging::{
-        GetForegroundWindow, GetSystemMetrics, GetWindowRect, SM_CXSCREEN, SM_CYSCREEN, SW_SHOW,
-    };
+    if cli.init_config {
+        Config::write_default(&path)?;
+        println!("wrote {}", path.display());
+        return Ok(());
+    }
 
-    unsafe {
-        let w = GetSystemMetrics(SM_CXSCREEN);
-        let h = GetSystemMetrics(SM_CYSCREEN);
-        println!("screen: {w}x{h}");
+    let mut cfg = Config::load(&path)?;
+    if let Some(b) = &cli.bind {
+        cfg.bind = b.clone();
+    }
+    if let Some(p) = cli.port {
+        cfg.port = p;
+    }
+    if cli.no_tls {
+        cfg.tls.enabled = false;
+        cfg.nla.enabled = false;
+        cfg.nla.required = false;
+    }
+    rusttsc_server::session::check_capture_cfg(&cfg)?;
 
-        let hwnd = HWND(std::ptr::null_mut());
-        let sdc = GetDC(Some(hwnd));
-        let mdc = CreateCompatibleDC(Some(sdc));
-        let bmp = CreateCompatibleBitmap(sdc, 8, 8);
-        let old = SelectObject(mdc, bmp.into());
-        let ok = BitBlt(mdc, 0, 0, 8, 8, Some(sdc), 0, 0, SRCCOPY | CAPTUREBLT);
-        println!("bitblt ok: {}", ok.is_ok());
+    if cli.gen_cert {
+        let id = tls::ensure(&cfg.tls)?;
+        println!("cert={}", id.cert.display());
+        println!("key={}", id.key.display());
+        println!("sha256={}", id.fingerprint);
+        return Ok(());
+    }
 
-        let mut bi = BITMAPINFO::default();
-        bi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
-        bi.bmiHeader.biWidth = 8;
-        bi.bmiHeader.biHeight = -8;
-        bi.bmiHeader.biPlanes = 1;
-        bi.bmiHeader.biBitCount = 32;
-        bi.bmiHeader.biCompression = BI_RGB.0;
-        let mut buf = vec![0u8; 8 * 8 * 4];
-        let lines = GetDIBits(
-            mdc,
-            bmp,
-            0,
-            8,
-            Some(buf.as_mut_ptr().cast()),
-            &mut bi,
-            DIB_RGB_COLORS,
-        );
-        println!("getdibits lines: {lines}");
+    match &cli.cmd {
+        Some(Cmd::Install) | Some(Cmd::Uninstall) | Some(Cmd::Start) | Some(Cmd::Stop)
+        | Some(Cmd::Status) => {
+            let cmd = match cli.cmd {
+                Some(Cmd::Install) => service::ServiceCmd::Install,
+                Some(Cmd::Uninstall) => service::ServiceCmd::Uninstall,
+                Some(Cmd::Start) => service::ServiceCmd::Start,
+                Some(Cmd::Stop) => service::ServiceCmd::Stop,
+                _ => service::ServiceCmd::Status,
+            };
+            return service::control(&cfg.service, cmd);
+        }
+        Some(Cmd::Selftest { what, frames, secs }) => {
+            let cmd = selftest::Cmd::parse(what)
+                .ok_or_else(|| ServerError::cfg(format!("unknown selftest `{what}`")))?;
+            return selftest::run(cmd, *frames, *secs);
+        }
+        None => {}
+    }
 
-        let _ = PrintWindow(hwnd, mdc, PW_RENDERFULLCONTENT);
+    if !cli.foreground && cfg.service.name.is_empty() {
+        return Err(ServerError::cfg("service.name must not be empty"));
+    }
 
-        let fg = GetForegroundWindow();
-        let mut rc = windows::Win32::Foundation::RECT::default();
-        let _ = GetWindowRect(fg, &mut rc);
-        let mut ext = windows::Win32::Foundation::RECT::default();
-        let _ = DwmGetWindowAttribute(
-            fg,
-            DWMWA_EXTENDED_FRAME_BOUNDS,
-            (&raw mut ext).cast::<core::ffi::c_void>(),
-            std::mem::size_of::<windows::Win32::Foundation::RECT>() as u32,
-        );
-        println!("win rect {} {} {}", rc.left, rc.top, rc.right - rc.left);
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .map_err(|e| ServerError::Io(std::io::Error::other(e)))?;
+    rt.block_on(serve(cfg))
+}
 
-        let inp = INPUT {
-            r#type: INPUT_MOUSE,
-            Anonymous: INPUT_0 {
-                mi: MOUSEINPUT {
-                    dx: 1,
-                    dy: 1,
-                    mouseData: 0,
-                    dwFlags: MOUSEEVENTF_MOVE,
-                    time: 0,
-                    dwExtraInfo: 0,
-                },
-            },
+/// 前台主循环。
+async fn serve(cfg: Config) -> Result<()> {
+    let suppressed = Arc::new(AtomicBool::new(false));
+    let hub = capture::Hub::open(&cfg.capture, Arc::clone(&suppressed))?;
+    let listener = rusttsc_server::listener::Listener::bind(cfg, hub).await?;
+    let local = listener.local_addr();
+    tracing::info!(%local, "foreground server started");
+    let stop = listener.stop_receiver();
+    let run = listener.run();
+    tokio::pin!(run);
+    let mut stop = stop;
+    tokio::select! {
+        r = &mut run => r,
+        _ = tokio::signal::ctrl_c() => {
+            tracing::info!("ctrl-c received, shutting down");
+            Ok(())
+        }
+        _ = stop.changed() => Ok(()),
+    }
+}
+
+fn parse_level(s: &str) -> Level {
+    match s.to_ascii_lowercase().as_str() {
+        "error" => Level::ERROR,
+        "warn" | "warning" => Level::WARN,
+        "debug" => Level::DEBUG,
+        "trace" => Level::TRACE,
+        _ => Level::INFO,
+    }
+}
+
+/// 极简 stderr / 文件日志订阅器。
+struct Logger {
+    level: Level,
+    out: Mutex<Box<dyn Write + Send>>,
+}
+
+impl Subscriber for Logger {
+    fn enabled(&self, metadata: &Metadata<'_>) -> bool {
+        metadata.level() <= &self.level
+    }
+
+    fn new_span(&self, _: &span::Attributes<'_>) -> span::Id {
+        span::Id::from_u64(1)
+    }
+
+    fn record(&self, _: &span::Id, _: &span::Record<'_>) {}
+
+    fn record_follows_from(&self, _: &span::Id, _: &span::Id) {}
+
+    fn event(&self, event: &Event<'_>) {
+        let mut f = Fields::default();
+        event.record(&mut f);
+        let line = if f.extra.is_empty() {
+            format!("{} {}\n", event.metadata().level(), f.msg)
+        } else {
+            format!(
+                "{} {} {}\n",
+                event.metadata().level(),
+                f.msg,
+                f.extra.join(" ")
+            )
         };
-        println!(
-            "sendinput: {}",
-            SendInput(&[inp], std::mem::size_of::<INPUT>() as i32)
-        );
-
-        SelectObject(mdc, old);
-        let _ = DeleteObject(bmp.into());
-        let _ = DeleteDC(mdc);
-        ReleaseDC(Some(hwnd), sdc);
-
-        let mut sessions: *mut WTS_SESSION_INFOW = std::ptr::null_mut();
-        let mut cnt = 0u32;
-        if WTSEnumerateSessionsW(None, 0, 1, &mut sessions, &mut cnt).is_ok() {
-            println!("wts sessions: {cnt}");
-            WTSFreeMemory(sessions.cast());
+        if let Ok(mut out) = self.out.lock() {
+            let _ = out.write_all(line.as_bytes());
+            let _ = out.flush();
         }
-        println!("active console session: {}", WTSGetActiveConsoleSessionId());
-
-        let mut token = HANDLE::default();
-        println!(
-            "wts query user token ok: {}",
-            WTSQueryUserToken(0, &mut token).is_ok()
-        );
-
-        let mut env: *mut core::ffi::c_void = std::ptr::null_mut();
-        let mut desktop: Vec<u16> = "winsta0\\default\0".encode_utf16().collect();
-        let mut si = STARTUPINFOW::default();
-        si.cb = std::mem::size_of::<STARTUPINFOW>() as u32;
-        si.lpDesktop = windows::core::PWSTR(desktop.as_mut_ptr());
-        let mut pi = PROCESS_INFORMATION::default();
-        let mut cmd: Vec<u16> = "cmd.exe\0".encode_utf16().collect();
-        let r = CreateProcessAsUserW(
-            Some(token),
-            None,
-            Some(windows::core::PWSTR(cmd.as_mut_ptr())),
-            None,
-            None,
-            false,
-            CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
-            Some(env),
-            None,
-            &si,
-            &mut pi,
-        );
-        println!("create process as user ok: {}", r.is_ok());
-        if r.is_ok() {
-            let _ = CloseHandle(pi.hProcess);
-            let _ = CloseHandle(pi.hThread);
-        }
-        let _ = CreateEnvironmentBlock(&mut env, Some(token), false);
-        let _ = (LPARAM(0), SW_SHOW);
     }
+
+    fn enter(&self, _: &span::Id) {}
+
+    fn exit(&self, _: &span::Id) {}
 }
 
-const PW_RENDERFULLCONTENT: u32 = 2;
-
-fn probe_audio() {
-    use windows::Win32::Media::Audio::{
-        waveOutClose, waveOutOpen, waveOutPrepareHeader, waveOutWrite, CALLBACK_NULL, WAVEFORMATEX,
-        WAVEHDR, WAVE_MAPPER,
-    };
-    unsafe {
-        let fmt = WAVEFORMATEX {
-            wFormatTag: 1,
-            nChannels: 2,
-            nSamplesPerSec: 44100,
-            nAvgBytesPerSec: 44100 * 4,
-            nBlockAlign: 4,
-            wBitsPerSample: 16,
-            cbSize: 0,
-        };
-        let mut h = windows::Win32::Media::Audio::HWAVEOUT::default();
-        let r = waveOutOpen(Some(&mut h), WAVE_MAPPER, &fmt, None, None, CALLBACK_NULL);
-        println!("waveOutOpen: {}", r == 0);
-        let mut hdr = WAVEHDR::default();
-        let _ = waveOutPrepareHeader(h, &mut hdr, std::mem::size_of::<WAVEHDR>() as u32);
-        let _ = waveOutWrite(h, &mut hdr, std::mem::size_of::<WAVEHDR>() as u32);
-        let _ = waveOutClose(h);
-    }
+/// 事件字段收集器：`message` 单独取，其余按 `k=v` 拼接。
+#[derive(Default)]
+struct Fields {
+    msg: String,
+    extra: Vec<String>,
 }
 
-fn probe_dxgi() {
-    use windows::core::Interface;
-    use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE_HARDWARE, D3D_FEATURE_LEVEL_11_0};
-    use windows::Win32::Graphics::Direct3D11::{
-        D3D11CreateDevice, ID3D11Device, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_SDK_VERSION,
-    };
-    use windows::Win32::Graphics::Dxgi::{
-        CreateDXGIFactory1, IDXGIFactory1, IDXGIOutput1, DXGI_ERROR_UNSUPPORTED,
-    };
-    unsafe {
-        let factory: Result<IDXGIFactory1, _> = CreateDXGIFactory1();
-        println!("dxgi factory: {}", factory.is_ok());
-        if let Ok(f) = factory {
-            if let Ok(ad) = f.EnumAdapters1(0) {
-                let desc = ad.GetDesc1().unwrap_or_default();
-                println!("adapter flags: {:#x}", desc.Flags);
-                if let Ok(out) = ad.EnumOutputs(0) {
-                    let _ = out.GetDesc();
-                    let out1: IDXGIOutput1 = out.cast().unwrap();
-                    let mut dev: Option<ID3D11Device> = None;
-                    let hr = D3D11CreateDevice(
-                        None,
-                        D3D_DRIVER_TYPE_HARDWARE,
-                        windows::Win32::Foundation::HMODULE(std::ptr::null_mut()),
-                        D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-                        Some(&[D3D_FEATURE_LEVEL_11_0]),
-                        D3D11_SDK_VERSION,
-                        Some(&mut dev),
-                        None,
-                        None,
-                    );
-                    println!("d3d11 device: {:?}", hr);
-                    match out1.DuplicateOutput(dev.as_ref().unwrap()) {
-                        Ok(d) => {
-                            println!("duplication ok");
-                            probe_acquire(&d);
-                        }
-                        Err(e) => println!(
-                            "duplication err: {:#x} unsupported={}",
-                            e.code().0,
-                            e.code().0 == DXGI_ERROR_UNSUPPORTED.0
-                        ),
-                    }
-                }
-            }
+impl Visit for Fields {
+    fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "message" {
+            self.msg = format!("{value:?}").trim_matches('"').to_owned();
+        } else {
+            self.extra.push(format!("{}={:?}", field.name(), value));
+        }
+    }
+
+    fn record_str(&mut self, field: &Field, value: &str) {
+        if field.name() == "message" {
+            self.msg = value.to_owned();
+        } else {
+            self.extra.push(format!("{}={}", field.name(), value));
+        }
+    }
+
+    fn record_u64(&mut self, field: &Field, value: u64) {
+        if field.name() == "message" {
+            self.msg = value.to_string();
+        } else {
+            self.extra.push(format!("{}={}", field.name(), value));
+        }
+    }
+
+    fn record_i64(&mut self, field: &Field, value: i64) {
+        if field.name() == "message" {
+            self.msg = value.to_string();
+        } else {
+            self.extra.push(format!("{}={}", field.name(), value));
+        }
+    }
+
+    fn record_bool(&mut self, field: &Field, value: bool) {
+        if field.name() == "message" {
+            self.msg = value.to_string();
+        } else {
+            self.extra.push(format!("{}={}", field.name(), value));
         }
     }
 }
 
-fn probe_acquire(d: &windows::Win32::Graphics::Dxgi::IDXGIOutputDuplication) {
-    use windows::Win32::Graphics::Dxgi::{
-        IDXGIResource, DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTDUPL_FRAME_INFO,
+/// 安装订阅器；写文件失败就退回 stderr。
+fn init_logging(level: Level, path: Option<PathBuf>) {
+    let out: Box<dyn Write + Send> = match path.as_ref() {
+        Some(p) => match std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(p)
+        {
+            Ok(f) => Box::new(f),
+            Err(_) => Box::new(std::io::stderr()),
+        },
+        None => Box::new(std::io::stderr()),
     };
-    unsafe {
-        let mut info = DXGI_OUTDUPL_FRAME_INFO::default();
-        let mut res: Option<IDXGIResource> = None;
-        let r = d.AcquireNextFrame(200, &mut info, &mut res);
-        println!(
-            "acquire: ok={} timeout={}",
-            r.is_ok(),
-            r.as_ref()
-                .err()
-                .map(|e| e.code().0 == DXGI_ERROR_WAIT_TIMEOUT.0)
-                .unwrap_or(false)
-        );
-        if r.is_ok() {
-            let _ = d.ReleaseFrame();
-        }
-    }
-}
-
-fn probe_service() {
-    use windows_service::service::{ServiceAccess, ServiceState};
-    use windows_service::service_manager::{ServiceManager, ServiceManagerAccess};
-    println!(
-        "service enums: {:?} {:?}",
-        ServiceState::Stopped,
-        ServiceAccess::QUERY_STATUS
-    );
-    let m = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT);
-    println!("sc manager: {}", m.is_ok());
-}
-
-fn probe_cliprdr() {
-    use ironrdp::cliprdr::backend::ClipboardMessage;
-    let _ = std::mem::size_of::<ClipboardMessage>();
+    let logger = Logger {
+        level,
+        out: Mutex::new(out),
+    };
+    let _ = tracing::subscriber::set_global_default(logger);
+    tracing::debug!(path = ?path, "logging ready");
 }

@@ -14,6 +14,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter", "ansi"] }
 rusttsc-common = { path = "../rusttsc-common" }
 rusttsc-core = { path = "../rusttsc-core" }
+rusttsc-client = { path = "../rusttsc-client" }
 
 [lints]
 workspace = true

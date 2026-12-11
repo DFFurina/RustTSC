@@ -796,11 +796,10 @@ mod tests {
         s.queue_input(InputEvent::mouse_move(1, 2));
         let b = s.flush_input().expect("fastpath bytes");
         // 头 3 字节 + 一条鼠标事件（eventCode|flags 1 + pointerFlags 2 + x 2 + y 2）
-        assert!(b.len() > 0, "fastpath input must produce bytes");
-        assert_eq!(
-            &b[..3],
-            &[b.len() as u8 & 0x7F, ((b.len() >> 7) & 0x7F), 0x00]
-        );
+        assert!(!b.is_empty(), "fastpath input must produce bytes");
+        let l0 = b.len() as u8;
+        let l1 = ((b.len() >> 7) & 0x7F) as u8;
+        assert_eq!(&b[..3], &[l0 & 0x7F, l1, 0x00]);
     }
 
     #[test]

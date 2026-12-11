@@ -7,13 +7,13 @@
 //! 出方向按优先级分三条有界队列（hi/mid/lo），写侧用 `biased` select 先取高优先级。
 //! 队列满时丢包并计数，不阻塞会话循环。
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 
-use ironrdp_core::{Encode, EncodeResult, WriteCursor, impl_as_any};
+use ironrdp_core::{impl_as_any, Encode, EncodeResult, WriteCursor};
 use ironrdp_dvc::{DvcEncode, DvcMessage, DvcProcessor};
-use ironrdp_pdu::PduResult;
 use ironrdp_pdu::gcc::ChannelName;
+use ironrdp_pdu::PduResult;
 use ironrdp_svc::{SvcClientProcessor, SvcMessage, SvcProcessor};
 use tokio::sync::mpsc;
 
@@ -292,7 +292,7 @@ impl ChanOutRx {
 }
 
 /// 网络侧持有的通道中枢。
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct ChanHub {
     inbound: Arc<[Option<mpsc::Sender<ChanIn>>; CHAN_SLOTS]>,
     stats: ChanStats,
@@ -304,7 +304,8 @@ impl ChanHub {
     pub fn new(cfg: ChanCfg) -> (Self, ChanEnds, ChanOutRx) {
         let stats = ChanStats::new();
         let mut receivers: Vec<(ChanKind, mpsc::Receiver<ChanIn>)> = Vec::with_capacity(CHAN_SLOTS);
-        let mut outbound: [Option<mpsc::Sender<ChanIn>>; CHAN_SLOTS] = std::array::from_fn(|_| None);
+        let mut outbound: [Option<mpsc::Sender<ChanIn>>; CHAN_SLOTS] =
+            std::array::from_fn(|_| None);
 
         for kind in all_kinds() {
             let (tx, rx) = mpsc::channel(cfg.queue);
@@ -348,21 +349,25 @@ impl ChanHub {
 
     /// 收一条通道数据。队列满时丢掉并计数，不阻塞。
     pub fn inbound(&self, in_msg: ChanIn) -> Result<(), NetError> {
-        let Some(sender) = self.inbound[in_msg.kind.index()].as_ref() else {
-            return Err(NetError::Config(format!("channel {} not registered", in_msg.kind.name())));
+        let kind = in_msg.kind;
+        let Some(sender) = self.inbound[kind.index()].as_ref() else {
+            return Err(NetError::Config(format!(
+                "channel {} not registered",
+                kind.name()
+            )));
         };
         match sender.try_send(in_msg) {
             Ok(()) => {
-                self.stats.bump(in_msg.kind, 0);
+                self.stats.bump(kind, 0);
                 Ok(())
             }
             Err(mpsc::error::TrySendError::Full(_)) => {
-                self.stats.bump(in_msg.kind, 2);
+                self.stats.bump(kind, 2);
                 Ok(())
             }
             Err(mpsc::error::TrySendError::Closed(_)) => Err(NetError::Disconnected(format!(
                 "channel {} endpoint closed",
-                in_msg.kind.name()
+                kind.name()
             ))),
         }
     }
@@ -391,7 +396,9 @@ impl ChanEnds {
     /// 按种类选队列。
     pub async fn send(&self, msg: ChanOut) -> Result<(), NetError> {
         if let Err(e) = self.pick(msg.kind).send(msg).await {
-            return Err(NetError::Disconnected(format!("channel outbound closed: {e}")));
+            return Err(NetError::Disconnected(format!(
+                "channel outbound closed: {e}"
+            )));
         }
         Ok(())
     }
@@ -557,7 +564,8 @@ pub fn frag_split(payload: &[u8], chunk: usize) -> Result<Vec<Vec<u8>>, NetError
     }
     let chunk = chunk.clamp(FRAG_HEADER + 1, FRAG_MAX);
     let body = chunk - FRAG_HEADER;
-    let total = u32::try_from(payload.len()).map_err(|_| NetError::Config("payload too large".into()))?;
+    let total =
+        u32::try_from(payload.len()).map_err(|_| NetError::Config("payload too large".into()))?;
     let header = total.to_le_bytes();
 
     let mut out = Vec::with_capacity(payload.len().div_ceil(body));
@@ -597,7 +605,7 @@ impl FragBuf {
         self.buf.is_empty()
     }
 
-    /// 喂一片。凑齐一条消息时返回它。
+    /// 喂一片。凑齐一条消息时返回它，返回的切片在下一条消息开始前一直有效。
     pub fn feed(&mut self, part: &[u8]) -> Result<Option<&[u8]>, NetError> {
         if part.len() < FRAG_HEADER {
             return Err(NetError::Protocol(format!(
@@ -607,19 +615,26 @@ impl FragBuf {
         let total = u32::from_le_bytes([part[0], part[1], part[2], part[3]]) as usize;
         if total > FRAG_MAX {
             self.reset();
-            return Err(NetError::Protocol(format!("channel message of {total} bytes is too large")));
+            return Err(NetError::Protocol(format!(
+                "channel message of {total} bytes is too large"
+            )));
         }
-        let fresh = self.expect.is_none();
-        if fresh {
+        if self.expect.is_none() {
+            // 新消息：复用缓冲区。
+            self.buf.clear();
             self.expect = Some(total);
         } else if self.expect != Some(total) {
             self.reset();
-            return Err(NetError::Protocol("channel fragment header changed mid-message".into()));
+            return Err(NetError::Protocol(
+                "channel fragment header changed mid-message".into(),
+            ));
         }
         self.buf.extend_from_slice(&part[FRAG_HEADER..]);
         if self.buf.len() > total {
             self.reset();
-            return Err(NetError::Protocol("channel message longer than its declared length".into()));
+            return Err(NetError::Protocol(
+                "channel message longer than its declared length".into(),
+            ));
         }
         if self.buf.len() == total {
             self.expect = None;
@@ -630,9 +645,17 @@ impl FragBuf {
 }
 
 /// 把一条完整消息编码成静态通道 PDU。
-pub fn encode_static_chan(payload: Vec<u8>, channel_id: u16, initiator_id: u16) -> Result<Vec<u8>, NetError> {
-    ironrdp_svc::client_encode_svc_messages(vec![SvcMessage::from(payload)], channel_id, initiator_id)
-        .map_err(|e| NetError::Protocol(format!("encode channel pdu: {e}")))
+pub fn encode_static_chan(
+    payload: Vec<u8>,
+    channel_id: u16,
+    initiator_id: u16,
+) -> Result<Vec<u8>, NetError> {
+    ironrdp_svc::client_encode_svc_messages(
+        vec![SvcMessage::from(payload)],
+        channel_id,
+        initiator_id,
+    )
+    .map_err(|e| NetError::Protocol(format!("encode channel pdu: {e}")))
 }
 
 /// 静态通道名列表，建连接器时按顺序挂。
@@ -647,7 +670,10 @@ pub fn dvc_channel_kinds() -> &'static [ChanKind] {
 
 /// 通道号不合法时给出统一的错误。
 pub fn bad_channel(kind: ChanKind) -> NetError {
-    NetError::Protocol(format!("channel {} is not registered on this session", kind.name()))
+    NetError::Protocol(format!(
+        "channel {} is not registered on this session",
+        kind.name()
+    ))
 }
 
 /// 供日志用的阶段名。
@@ -666,7 +692,10 @@ mod tests {
             assert_eq!(name.len(), 8);
             assert_eq!(name[7], 0, "{} must be NUL terminated", kind.name());
             assert_eq!(ChanKind::from_static_name(kind.name()), kind);
-            assert_eq!(ChanKind::from_static_name(&kind.name().to_ascii_uppercase()), kind);
+            assert_eq!(
+                ChanKind::from_static_name(&kind.name().to_ascii_uppercase()),
+                kind
+            );
         }
         for kind in DVC_CHANNELS {
             let name = kind.dvc_name().expect("dvc name");
@@ -717,7 +746,10 @@ mod tests {
 
     #[tokio::test]
     async fn full_queue_drops_and_counts_instead_of_blocking() {
-        let (hub, _ends, _out) = ChanHub::new(ChanCfg { queue: 2, chunk: 1024 });
+        let (hub, _ends, _out) = ChanHub::new(ChanCfg {
+            queue: 2,
+            chunk: 1024,
+        });
         for i in 0..5u8 {
             hub.inbound(ChanIn {
                 kind: ChanKind::Gfx,
@@ -734,7 +766,10 @@ mod tests {
 
     #[tokio::test]
     async fn outbound_priority_is_respected() {
-        let (hub, ends, mut out) = ChanHub::new(ChanCfg { queue: 8, chunk: 1024 });
+        let (hub, ends, mut out) = ChanHub::new(ChanCfg {
+            queue: 8,
+            chunk: 1024,
+        });
         ends.send(ChanOut {
             kind: ChanKind::Gfx,
             chan_id: 0,
@@ -772,7 +807,10 @@ mod tests {
 
     #[tokio::test]
     async fn fragmented_send_splits_large_messages() {
-        let (_hub, ends, mut out) = ChanHub::new(ChanCfg { queue: 64, chunk: 128 });
+        let (_hub, ends, mut out) = ChanHub::new(ChanCfg {
+            queue: 64,
+            chunk: 128,
+        });
         let payload: Vec<u8> = (0..1000u32).map(|i| (i % 7) as u8).collect();
         let n = ends
             .send_fragmented(
@@ -807,7 +845,10 @@ mod tests {
         assert!(parts.len() > 1);
         for part in &parts {
             assert!(part.len() <= 256);
-            assert_eq!(u32::from_le_bytes([part[0], part[1], part[2], part[3]]) as usize, payload.len());
+            assert_eq!(
+                u32::from_le_bytes([part[0], part[1], part[2], part[3]]) as usize,
+                payload.len()
+            );
         }
         let mut buf = FragBuf::default();
         let mut done = 0;
@@ -818,7 +859,10 @@ mod tests {
             }
         }
         assert_eq!(done, 1);
-        assert!(buf.is_empty());
+        // 返回的切片在下一条消息开始前一直有效，缓冲区在那时被复用。
+        assert_eq!(buf.len(), payload.len());
+        let next = frag_split(b"again", 64).unwrap();
+        assert_eq!(buf.feed(&next[0]).unwrap(), Some(&b"again"[..]));
     }
 
     #[test]

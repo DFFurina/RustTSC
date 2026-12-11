@@ -188,7 +188,9 @@ impl NetError {
     pub fn stage(&self) -> Option<Stage> {
         match self {
             Self::Dns { .. } => Some(Stage::Dns),
-            Self::ConnectTimeout { stage, .. } | Self::Io { stage, .. } | Self::Cancelled { stage } => Some(*stage),
+            Self::ConnectTimeout { stage, .. }
+            | Self::Io { stage, .. }
+            | Self::Cancelled { stage } => Some(*stage),
             Self::TlsCert(_) | Self::TlsVersion(_) => Some(Stage::Tls),
             Self::NlaCredential(_) | Self::NlaPubKeyBind(_) => Some(Stage::Nla),
             Self::GatewayAuth(_) => Some(Stage::Gateway),
@@ -201,7 +203,10 @@ impl NetError {
     /// 换一条连接就能好转的（重连模块只看这个）。
     pub fn retryable(&self) -> bool {
         match self {
-            Self::Dns { .. } | Self::ConnectTimeout { .. } | Self::Proxy(_) | Self::Disconnected(_) => true,
+            Self::Dns { .. }
+            | Self::ConnectTimeout { .. }
+            | Self::Proxy(_)
+            | Self::Disconnected(_) => true,
             Self::Io { stage, .. } => !matches!(stage, Stage::Post),
             _ => false,
         }
@@ -233,9 +238,13 @@ pub fn classify_connector(e: &ConnectorError) -> NetError {
         ConnectorErrorKind::AccessDenied => NetError::NlaCredential("access denied".to_owned()),
         ConnectorErrorKind::Credssp(inner) => NetError::NlaCredential(inner.to_string()),
         ConnectorErrorKind::Negotiation(failure) => NetError::TlsVersion(failure.to_string()),
-        ConnectorErrorKind::Encode(_) | ConnectorErrorKind::Decode(_) => NetError::Protocol(e.to_string()),
+        ConnectorErrorKind::Encode(_) | ConnectorErrorKind::Decode(_) => {
+            NetError::Protocol(e.to_string())
+        }
         ConnectorErrorKind::Reason(reason) => NetError::Protocol(reason.clone()),
-        ConnectorErrorKind::General | ConnectorErrorKind::Custom => NetError::Protocol(e.to_string()),
+        ConnectorErrorKind::General | ConnectorErrorKind::Custom => {
+            NetError::Protocol(e.to_string())
+        }
         _ => NetError::Protocol(e.to_string()),
     }
 }
@@ -245,7 +254,10 @@ pub fn is_eof(e: &std::io::Error) -> bool {
     use std::io::ErrorKind;
     matches!(
         e.kind(),
-        ErrorKind::UnexpectedEof | ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted | ErrorKind::BrokenPipe
+        ErrorKind::UnexpectedEof
+            | ErrorKind::ConnectionReset
+            | ErrorKind::ConnectionAborted
+            | ErrorKind::BrokenPipe
     )
 }
 
@@ -273,7 +285,10 @@ mod tests {
             Stage::Proxy,
             Stage::Post,
         ] {
-            assert!(t.of(stage) >= Duration::from_secs(5), "stage {stage} too tight");
+            assert!(
+                t.of(stage) >= Duration::from_secs(5),
+                "stage {stage} too tight"
+            );
         }
     }
 
@@ -302,7 +317,10 @@ mod tests {
     #[test]
     fn connector_error_mapping_keeps_credential_signal() {
         let denied = ConnectorError::new("CredSSP", ConnectorErrorKind::AccessDenied);
-        assert!(matches!(classify_connector(&denied), NetError::NlaCredential(_)));
+        assert!(matches!(
+            classify_connector(&denied),
+            NetError::NlaCredential(_)
+        ));
 
         let decode = ConnectorError::decode(ironrdp_core::DecodeError::new(
             "test",

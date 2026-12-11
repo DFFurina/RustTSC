@@ -207,6 +207,8 @@ pub struct Cli {
     pub metrics: bool,
     /// 每阶段超时，秒。
     pub timeout_sec: u64,
+    /// 打印一帧 X.224 Connection Request 的十六进制字节。
+    pub dump_cr: bool,
 }
 
 impl Default for Cli {
@@ -247,6 +249,7 @@ impl Default for Cli {
             dump_plan: false,
             metrics: false,
             timeout_sec: 10,
+            dump_cr: false,
         }
     }
 }
@@ -417,6 +420,7 @@ impl Cli {
                     })?;
                 }
                 "dump-plan" => c.dump_plan = true,
+                "dump-cr" => c.dump_cr = true,
                 "metrics" => c.metrics = true,
                 "timeout" => c.timeout_sec = parse_u32("timeout", &need!("timeout"))? as u64,
                 other => return Err(ArgError::Unknown(other.to_string())),

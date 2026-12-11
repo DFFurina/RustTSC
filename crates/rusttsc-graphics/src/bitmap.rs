@@ -2,8 +2,10 @@
 //!
 //! 契约：
 //! - 输出写进调用方给的 `&mut Frame`，热路径零分配。
-//! - 每次解码复用一个 `BitmapScratch`（内部缓冲），跨帧持有即零分配。
-//! - RLE 算法按 MS-RDPBCGR 3.1.9 的压缩指令集实现，与 FreeRDP interleaved.c 对齐。
+//! - 每次解码复用一个 `BitmapScratch`，跨帧持有即零分配。
+//! - RLE 压缩指令集按 [MS-RDPBCGR] 3.1.9 实现：背景 run 在第一行取黑、
+//!   其余行取上一行对应像素；`insert_fg` 状态跨行保留（一次背景 run
+//!   紧跟一次前景 run 时，前景 run 的第一个像素取 `fg` 而不是与上一行异或）。
 
 use crate::error::{GfxError, GfxResult};
 use rusttsc_common::frame::Frame;
@@ -64,12 +66,23 @@ impl BitDepth {
         }
     }
 
-    /// 未压缩时一行字节数（按位取整）。
+    /// 未压缩时一行字节数（向上取整）。
     pub const fn row_bytes(self, w: u32) -> usize {
         (w as usize * self.bits() as usize).div_ceil(8)
     }
 
-    /// 是否走 interleaved RLE。8bpp 及位打包深度只走未压缩路径。
+    /// 原始像素所占字节数：位打包深度返回 0。
+    pub const fn bpp_bytes(self) -> usize {
+        match self {
+            Self::Bpp8 => 1,
+            Self::Bpp15 | Self::Bpp16 => 2,
+            Self::Bpp20 | Self::Bpp24 => 3,
+            Self::Bpp32 => 4,
+            Self::Bpp1 | Self::Bpp4 => 0,
+        }
+    }
+
+    /// 是否走 interleaved RLE。位打包深度与 8bpp 只走未压缩路径。
     pub const fn is_rle_capable(self) -> bool {
         matches!(self, Self::Bpp15 | Self::Bpp16 | Self::Bpp24 | Self::Bpp32)
     }
@@ -80,7 +93,7 @@ pub const BITMAP_COMPRESSION: u16 = 0x0001;
 /// 没有压缩头，载荷紧跟 TS_BITMAP_DATA。
 pub const NO_BITMAP_COMPRESSION_HDR: u16 = 0x0400;
 
-/// 每次解码复用的缓冲，跨帧持有即零分配。
+/// 每次解码复用的缓冲。
 #[derive(Debug)]
 pub struct BitmapScratch {
     /// RLE 解出的一行原始像素（含溢出余量）。
@@ -114,7 +127,7 @@ impl BitmapScratch {
         }
     }
 
-    /// 装调色板，`pal` 为 BGRA 四元组序列，最多 256 项。
+    /// 装调色板，`pal` 为 BGRA 四元组序列，最多 256 项，不足部分补黑。
     pub fn set_palette(&mut self, pal: &[u8]) {
         let n = pal.len().min(self.pal.len());
         self.pal[..n].copy_from_slice(&pal[..n]);
@@ -171,11 +184,6 @@ impl<'a> Rd<'a> {
         Ok(u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
     }
 
-    /// 读 i32（小端）。
-    pub(crate) fn i32(&mut self) -> GfxResult<i32> {
-        Ok(self.u32()? as i32)
-    }
-
     /// 借用 n 字节。
     pub(crate) fn take(&mut self, n: usize) -> GfxResult<&'a [u8]> {
         if self.rem() < n {
@@ -189,6 +197,11 @@ impl<'a> Rd<'a> {
     /// 跳过 n 字节。
     pub(crate) fn skip(&mut self, n: usize) -> GfxResult<()> {
         self.take(n).map(|_| ())
+    }
+
+    /// 读 i32（小端）。
+    pub(crate) fn i32(&mut self) -> GfxResult<i32> {
+        Ok(self.u32()? as i32)
     }
 
     /// 已读位置。
@@ -220,8 +233,6 @@ pub(crate) trait DepthMode: Copy {
     fn write(dst: &mut [u8], pos: usize, v: Self::Px) -> GfxResult<()>;
     /// 取行缓冲里某位置的像素。
     fn at(src: &[u8], pos: usize) -> Self::Px;
-    /// 把像素转成 BGRA 写进 out 的前 4 字节。
-    fn blit(v: Self::Px, out: &mut [u8], pal: &[u8]);
 }
 
 /// 8bpp。
@@ -238,15 +249,11 @@ impl DepthMode for M8 {
         rd.u8()
     }
     fn write(dst: &mut [u8], pos: usize, v: u8) -> GfxResult<()> {
-        let d = dst.get_mut(pos).ok_or(GfxError::trunc(1, 0))?;
-        *d = v;
+        *dst.get_mut(pos).ok_or(GfxError::trunc(1, 0))? = v;
         Ok(())
     }
     fn at(src: &[u8], pos: usize) -> u8 {
         src[pos]
-    }
-    fn blit(v: u8, out: &mut [u8], pal: &[u8]) {
-        pixel::pal8_row_to_bgra(&[v], out, 1, pal);
     }
 }
 
@@ -264,15 +271,13 @@ impl DepthMode for M15 {
         rd.u16()
     }
     fn write(dst: &mut [u8], pos: usize, v: u16) -> GfxResult<()> {
-        let d = dst.get_mut(pos..pos + 2).ok_or(GfxError::trunc(2, 0))?;
-        d.copy_from_slice(&v.to_le_bytes());
+        dst.get_mut(pos..pos + 2)
+            .ok_or(GfxError::trunc(2, 0))?
+            .copy_from_slice(&v.to_le_bytes());
         Ok(())
     }
     fn at(src: &[u8], pos: usize) -> u16 {
         u16::from_le_bytes([src[pos], src[pos + 1]])
-    }
-    fn blit(v: u16, out: &mut [u8], _pal: &[u8]) {
-        pixel::rgb555_row_to_bgra(&v.to_le_bytes(), out, 1);
     }
 }
 
@@ -290,15 +295,13 @@ impl DepthMode for M16 {
         rd.u16()
     }
     fn write(dst: &mut [u8], pos: usize, v: u16) -> GfxResult<()> {
-        let d = dst.get_mut(pos..pos + 2).ok_or(GfxError::trunc(2, 0))?;
-        d.copy_from_slice(&v.to_le_bytes());
+        dst.get_mut(pos..pos + 2)
+            .ok_or(GfxError::trunc(2, 0))?
+            .copy_from_slice(&v.to_le_bytes());
         Ok(())
     }
     fn at(src: &[u8], pos: usize) -> u16 {
         u16::from_le_bytes([src[pos], src[pos + 1]])
-    }
-    fn blit(v: u16, out: &mut [u8], _pal: &[u8]) {
-        pixel::rgb565_to_bgra(&v.to_le_bytes(), out, 1);
     }
 }
 
@@ -317,15 +320,13 @@ impl DepthMode for M24 {
         Ok(u32::from_le_bytes([s[0], s[1], s[2], 0]))
     }
     fn write(dst: &mut [u8], pos: usize, v: u32) -> GfxResult<()> {
-        let d = dst.get_mut(pos..pos + 3).ok_or(GfxError::trunc(3, 0))?;
-        d.copy_from_slice(&v.to_le_bytes()[..3]);
+        dst.get_mut(pos..pos + 3)
+            .ok_or(GfxError::trunc(3, 0))?
+            .copy_from_slice(&v.to_le_bytes()[..3]);
         Ok(())
     }
     fn at(src: &[u8], pos: usize) -> u32 {
         u32::from_le_bytes([src[pos], src[pos + 1], src[pos + 2], 0])
-    }
-    fn blit(v: u32, out: &mut [u8], _pal: &[u8]) {
-        pixel::bgr888_row_to_bgra(&v.to_le_bytes()[..3], out, 1);
     }
 }
 
@@ -343,21 +344,17 @@ impl DepthMode for M32 {
         rd.u32()
     }
     fn write(dst: &mut [u8], pos: usize, v: u32) -> GfxResult<()> {
-        let d = dst.get_mut(pos..pos + 4).ok_or(GfxError::trunc(4, 0))?;
-        d.copy_from_slice(&v.to_le_bytes());
+        dst.get_mut(pos..pos + 4)
+            .ok_or(GfxError::trunc(4, 0))?
+            .copy_from_slice(&v.to_le_bytes());
         Ok(())
     }
     fn at(src: &[u8], pos: usize) -> u32 {
         u32::from_le_bytes([src[pos], src[pos + 1], src[pos + 2], src[pos + 3]])
     }
-    fn blit(v: u32, out: &mut [u8], _pal: &[u8]) {
-        let t = v.to_le_bytes();
-        out[..3].copy_from_slice(&t[..3]);
-        out[3] = 0xFF;
-    }
 }
 
-/// 按位深分派到底层像素模式。每个分支自带作用域，避免同名类型冲突。
+/// 按位深分派到具体模式。每个分支自带作用域，避免同名类型冲突。
 macro_rules! dispatch {
     ($depth:expr, $m:ident, $body:expr) => {
         match $depth {
@@ -461,87 +458,113 @@ fn order_run(code: u8, h: u8, rd: &mut Rd<'_>) -> GfxResult<usize> {
     })
 }
 
+/// 一行的解码状态：`fg` 与 `insert_fg` 要跨行保留。
+#[derive(Debug, Clone, Copy)]
+struct RowState<Px> {
+    /// 当前前景像素。
+    fg: Px,
+    /// 下一次背景 run 是否要先补一个前景像素（一次 BG run 紧跟一次 FG run 时）。
+    ins: bool,
+    /// `raw` 里有没有上一行的数据。
+    hav: bool,
+}
+
+/// 一种像素模式下的一行解码状态。
+type ModeState<M> = RowState<<M as DepthMode>::Px>;
+
 /// 解 RLE 的一行，原始像素写进 `raw`（至少 `w + OVERRUN_PX` 像素空间）。
 ///
-/// `first` 表示这是位图第一行：背景取黑而非上一行。
-fn rle_row<M: DepthMode>(rd: &mut Rd<'_>, raw: &mut [u8], w: usize, first: bool) -> GfxResult<()> {
+/// 写入在行边界处截断：一条 run 跨过行尾时多余的部分被丢掉，
+/// 与 FreeRDP 在 `row_delta` 处停住的行为一致，也避免了越界读写。
+fn rle_row<M: DepthMode>(
+    rd: &mut Rd<'_>,
+    raw: &mut [u8],
+    w: usize,
+    st: &mut ModeState<M>,
+) -> GfxResult<()> {
     let row_delta = w * M::BYTES;
     let mut pos = 0usize;
-    let mut fg = M::WHITE;
-    let mut insert_fg = false;
+    let mut guard = 0usize;
+    // 每轮至少推进一个像素，否则输入异常。
+    let max_iters = (w.max(1)) * 4 + 64;
 
     while pos < row_delta {
+        guard += 1;
+        if guard > max_iters {
+            return Err(GfxError::field("rle", "row did not terminate"));
+        }
         let header = rd.u8()?;
         let code = order_code(header);
         let mut run = order_run(code, header, rd)?;
+        let before = pos;
 
-        if code == C_REGULAR_BG_RUN || code == C_MEGA_BG_RUN {
-            if first {
-                if insert_fg {
-                    M::write(raw, pos, fg)?;
-                    pos += M::BYTES;
-                    run = run.saturating_sub(1);
+        // 取「上一行对应位置」的像素；没有上一行时给黑。
+        macro_rules! above {
+            () => {
+                if st.hav && pos >= row_delta {
+                    M::at(raw, pos - row_delta)
+                } else {
+                    M::BLACK
                 }
-                for _ in 0..run {
-                    M::write(raw, pos, M::BLACK)?;
-                    pos += M::BYTES;
-                }
-            } else {
-                if insert_fg {
-                    let above = M::at(raw, pos - row_delta);
-                    M::write(raw, pos, above ^ fg)?;
-                    pos += M::BYTES;
-                    run = run.saturating_sub(1);
-                }
-                for _ in 0..run {
-                    let above = M::at(raw, pos - row_delta);
-                    M::write(raw, pos, above)?;
-                    pos += M::BYTES;
-                }
-            }
-            insert_fg = true;
-            continue;
+            };
         }
-        insert_fg = false;
+        // 写一个像素，越界即停止本行。
+        macro_rules! put {
+            ($v:expr) => {{
+                if pos + M::BYTES > row_delta {
+                    return Ok(());
+                }
+                M::write(raw, pos, $v)?;
+                pos += M::BYTES;
+            }};
+        }
 
         match code {
-            C_REGULAR_FG_RUN | C_MEGA_FG_RUN | C_LITE_SET_FG_FG_RUN | C_MEGA_SET_FG_RUN => {
-                if code == C_LITE_SET_FG_FG_RUN || code == C_MEGA_SET_FG_RUN {
-                    fg = M::read(rd)?;
+            C_REGULAR_BG_RUN | C_MEGA_BG_RUN => {
+                if st.ins {
+                    let v = if st.hav { above!() ^ st.fg } else { st.fg };
+                    put!(v);
+                    run = run.saturating_sub(1);
                 }
                 for _ in 0..run {
-                    let v = if first {
-                        fg
-                    } else {
-                        M::at(raw, pos - row_delta) ^ fg
-                    };
-                    M::write(raw, pos, v)?;
-                    pos += M::BYTES;
+                    let v = if st.hav { above!() } else { M::BLACK };
+                    put!(v);
+                }
+                st.ins = true;
+            }
+            C_REGULAR_FG_RUN | C_MEGA_FG_RUN | C_LITE_SET_FG_FG_RUN | C_MEGA_SET_FG_RUN => {
+                st.ins = false;
+                if code == C_LITE_SET_FG_FG_RUN || code == C_MEGA_SET_FG_RUN {
+                    st.fg = M::read(rd)?;
+                }
+                for _ in 0..run {
+                    let v = if st.hav { above!() ^ st.fg } else { st.fg };
+                    put!(v);
                 }
             }
             C_LITE_DITHERED_RUN | C_MEGA_DITHERED_RUN => {
+                st.ins = false;
                 let pa = M::read(rd)?;
                 let pb = M::read(rd)?;
                 for _ in 0..run {
-                    M::write(raw, pos, pa)?;
-                    pos += M::BYTES;
-                    M::write(raw, pos, pb)?;
-                    pos += M::BYTES;
+                    put!(pa);
+                    put!(pb);
                 }
             }
             C_REGULAR_COLOR_RUN | C_MEGA_COLOR_RUN => {
+                st.ins = false;
                 let px = M::read(rd)?;
                 for _ in 0..run {
-                    M::write(raw, pos, px)?;
-                    pos += M::BYTES;
+                    put!(px);
                 }
             }
             C_REGULAR_FGBG_IMAGE
             | C_MEGA_FGBG_IMAGE
             | C_LITE_SET_FG_FGBG_IMAGE
             | C_MEGA_SET_FGBG_IMAGE => {
+                st.ins = false;
                 if code == C_LITE_SET_FG_FGBG_IMAGE || code == C_MEGA_SET_FGBG_IMAGE {
-                    fg = M::read(rd)?;
+                    st.fg = M::read(rd)?;
                 }
                 let mut left = run;
                 while left > 0 {
@@ -549,30 +572,36 @@ fn rle_row<M: DepthMode>(rd: &mut Rd<'_>, raw: &mut [u8], w: usize, first: bool)
                     let mask = rd.u8()?;
                     for k in 0..n {
                         let v = if mask & (1u8 << k) != 0 {
-                            if first {
-                                fg
+                            if st.hav {
+                                above!() ^ st.fg
                             } else {
-                                M::at(raw, pos - row_delta) ^ fg
+                                st.fg
                             }
-                        } else if first {
-                            M::BLACK
+                        } else if st.hav {
+                            above!()
                         } else {
-                            M::at(raw, pos - row_delta)
+                            M::BLACK
                         };
-                        M::write(raw, pos, v)?;
-                        pos += M::BYTES;
+                        put!(v);
                     }
                     left -= n;
                 }
             }
             C_REGULAR_COLOR_IMAGE | C_MEGA_COLOR_IMAGE => {
+                st.ins = false;
                 let n = run * M::BYTES;
                 let s = rd.take(n)?;
-                let d = raw.get_mut(pos..pos + n).ok_or(GfxError::trunc(n, 0))?;
-                d.copy_from_slice(s);
-                pos += n;
+                let room = row_delta.saturating_sub(pos);
+                let take = n.min(room);
+                if take > 0 {
+                    raw.get_mut(pos..pos + take)
+                        .ok_or(GfxError::trunc(take, 0))?
+                        .copy_from_slice(&s[..take]);
+                    pos += take;
+                }
             }
             C_SPECIAL_FGBG_1 | C_SPECIAL_FGBG_2 => {
+                st.ins = false;
                 let mask = if code == C_SPECIAL_FGBG_1 {
                     0x03u8
                 } else {
@@ -580,35 +609,38 @@ fn rle_row<M: DepthMode>(rd: &mut Rd<'_>, raw: &mut [u8], w: usize, first: bool)
                 };
                 for k in 0..8 {
                     let v = if mask & (1u8 << k) != 0 {
-                        if first {
-                            fg
+                        if st.hav {
+                            above!() ^ st.fg
                         } else {
-                            M::at(raw, pos - row_delta) ^ fg
+                            st.fg
                         }
-                    } else if first {
-                        M::BLACK
+                    } else if st.hav {
+                        above!()
                     } else {
-                        M::at(raw, pos - row_delta)
+                        M::BLACK
                     };
-                    M::write(raw, pos, v)?;
-                    pos += M::BYTES;
+                    put!(v);
                 }
             }
             C_SPECIAL_WHITE => {
-                M::write(raw, pos, M::WHITE)?;
-                pos += M::BYTES;
+                st.ins = false;
+                put!(M::WHITE);
             }
             C_SPECIAL_BLACK => {
-                M::write(raw, pos, M::BLACK)?;
-                pos += M::BYTES;
+                st.ins = false;
+                put!(M::BLACK);
             }
             _ => return Err(GfxError::BadOrderCode { code: header }),
+        }
+
+        if pos == before && code != C_REGULAR_BG_RUN && code != C_MEGA_BG_RUN {
+            return Err(GfxError::field("rle", "instruction advanced nothing"));
         }
     }
     Ok(())
 }
 
-/// 把一行原始像素转成 BGRA。
+/// 把一行原始像素转成 BGRA 写到 `out`（长度至少 `w * 4`）。
 fn conv_row(depth: BitDepth, raw: &[u8], out: &mut [u8], w: usize, pal: &[u8]) {
     match depth {
         BitDepth::Bpp8 => pixel::pal8_row_to_bgra(raw, out, w, pal),
@@ -617,7 +649,6 @@ fn conv_row(depth: BitDepth, raw: &[u8], out: &mut [u8], w: usize, pal: &[u8]) {
         BitDepth::Bpp20 => conv_row_20(raw, out, w),
         BitDepth::Bpp24 => pixel::bgr888_row_to_bgra(raw, out, w),
         BitDepth::Bpp32 => {
-            // 32bpp 原始就是 BGRA，只把 alpha 顶成不透明。
             let n = (w * 4).min(out.len()).min(raw.len());
             out[..n].copy_from_slice(&raw[..n]);
             for i in 0..n / 4 {
@@ -628,32 +659,7 @@ fn conv_row(depth: BitDepth, raw: &[u8], out: &mut [u8], w: usize, pal: &[u8]) {
     }
 }
 
-/// 调色板就地展开：把 `buf` 里的 `n` 个索引换成 BGRA。仅 4bpp 使用。
-fn expand_pal4(buf: &mut [u8], n: usize, pal: &[u8]) {
-    // 先备份索引，避免展开时覆盖未读的半字节。
-    let mut idx = [0u8; 64];
-    let mut got = 0usize;
-    for k in 0..n.min(idx.len()) {
-        let byte = buf[k / 2];
-        idx[k] = if k % 2 == 0 { byte >> 4 } else { byte & 0x0F };
-        got += 1;
-    }
-    for k in 0..got {
-        let pi = idx[k] as usize * 4;
-        let d = k * 4;
-        if d + 4 > buf.len() {
-            break;
-        }
-        if pi + 3 < pal.len() {
-            buf[d..d + 4].copy_from_slice(&pal[pi..pi + 4]);
-        } else {
-            buf[d..d + 4].copy_from_slice(&[0, 0, 0, 0xFF]);
-        }
-        buf[d + 3] = 0xFF;
-    }
-}
-
-/// 20bpp：5 字节放 2 个像素，R5 G5 B5 X5 低位在前。
+/// 20bpp：5 字节放 2 个像素，B/G/R 各 5 位，低位在前。
 fn conv_row_20(raw: &[u8], out: &mut [u8], w: usize) {
     let mut i = 0usize;
     let mut b = 0usize;
@@ -700,21 +706,20 @@ fn write555(out: &mut [u8], d: usize, b: u8, g: u8, r: u8) {
     out[d + 3] = 0xFF;
 }
 
-/// 20bpp 的取像素：从 `src` 里按像素序号取，写进 `out` 的 BGRA。
+/// 20bpp 取像素：从 `start_px` 起取 `n` 个像素，写进 `out` 的 BGRA。
 fn unpack_20(src: &[u8], start_px: usize, n: usize, out: &mut [u8]) -> usize {
     let mut got = 0usize;
     for k in 0..n {
         let bit0 = (start_px + k) * 20;
         let byte0 = bit0 / 8;
         let sh = bit0 % 8;
-        if byte0 + 4 >= src.len() {
+        let avail = src.len().saturating_sub(byte0).min(5);
+        if avail == 0 {
             break;
         }
         let mut t = [0u8; 8];
-        t[..4].copy_from_slice(&src[byte0..byte0 + 4]);
-        t[4] = src[byte0 + 4];
-        let w = u64::from_le_bytes(t) >> sh;
-        let v = (w & 0xFFFFF) as u32;
+        t[..avail].copy_from_slice(&src[byte0..byte0 + avail]);
+        let v = (u64::from_le_bytes(t) >> sh) & 0xFFFFF;
         write555(
             out,
             got * 4,
@@ -722,6 +727,32 @@ fn unpack_20(src: &[u8], start_px: usize, n: usize, out: &mut [u8]) -> usize {
             ((v >> 5) & 0x1F) as u8,
             ((v >> 10) & 0x1F) as u8,
         );
+        got += 1;
+    }
+    got
+}
+
+/// 4bpp 取像素：从半字节位置 `start_px` 起取 `n` 个索引，按调色板展开成 BGRA。
+fn unpack_4(src: &[u8], start_px: usize, n: usize, pal: &[u8], out: &mut [u8]) -> usize {
+    let mut got = 0usize;
+    for k in 0..n {
+        let px = start_px + k;
+        let byte = match src.get(px / 2) {
+            Some(b) => *b,
+            None => break,
+        };
+        let idx = if px % 2 == 0 { byte >> 4 } else { byte & 0x0F } as usize;
+        let pi = idx * 4;
+        let d = got * 4;
+        if d + 4 > out.len() {
+            break;
+        }
+        if pi + 4 <= pal.len() {
+            out[d..d + 4].copy_from_slice(&pal[pi..pi + 4]);
+        } else {
+            out[d..d + 4].copy_from_slice(&[0, 0, 0, 0xFF]);
+        }
+        out[d + 3] = 0xFF;
         got += 1;
     }
     got
@@ -785,101 +816,144 @@ pub fn decode_bitmap(
         return Err(GfxError::unsup("rle colorDepth", job.depth.bits() as u32));
     }
     sc.ensure_width(job.w);
-    let clipped = clip_rect(job, dst)?;
-    if clipped.is_empty() {
-        return Ok(clipped);
+
+    let want = Rect::new(job.dst_x, job.dst_y, job.w, job.h);
+    let bounds = match job.clip {
+        Some(c) => c.intersect(&dst.bounds()),
+        None => dst.bounds(),
+    };
+    if !want.overlaps(&bounds) {
+        return Err(GfxError::OutOfBounds {
+            x: job.dst_x,
+            y: job.dst_y,
+            w: job.w,
+            h: job.h,
+            bw: dst.w,
+            bh: dst.h,
+        });
     }
-    let x0 = clipped.x;
-    let y0 = clipped.y;
-    let cw = clipped.w as usize;
-    let ch = clipped.h as usize;
-    let bx0 = (x0 - job.dst_x) as usize;
-    let by0 = (y0 - job.dst_y) as usize;
-    let dst_bpp = dst.fmt.bpp();
-    let mut rd = Rd::new(src);
+    let vis = want.intersect(&bounds);
+    let bx0 = (vis.x - job.dst_x) as usize;
+    let by0 = (vis.y - job.dst_y) as usize;
+    let cw = vis.w as usize;
+    let ch = vis.h as usize;
 
     if job.rle {
-        let full = job.w as usize;
-        let need = full + OVERRUN_PX;
-        // 裁掉的上边：逐行解但丢弃。
-        for r in 0..by0 {
-            let raw = &mut sc.raw[..need * 4];
-            dispatch!(job.depth, M, rle_row::<M>(&mut rd, raw, full, r == 0))?;
-        }
-        for r in 0..ch {
-            let bmp_row = by0 + r;
-            let raw = &mut sc.raw[..need * 4];
-            dispatch!(job.depth, M, rle_row::<M>(&mut rd, raw, full, bmp_row == 0))?;
-            conv_row(job.depth, raw, &mut sc.bgra, full, &sc.pal);
-            let out_row = y0 as usize + r;
-            let off = out_row * dst.stride + x0 as usize * dst_bpp;
-            copy_conv(dst, off, &sc.bgra[bx0 * 4..], cw);
-        }
-        return Ok(clipped);
+        decode_rle_rows(src, &job, sc, dst, bx0, by0, cw, ch)?;
+    } else {
+        decode_raw_rows(src, &job, sc, dst, bx0, by0, cw, ch)?;
     }
+    Ok(vis)
+}
 
-    // 未压缩：先跳掉裁掉的行，再按行取需要的列。
+/// RLE 路径：逐行解，前 `by0` 行解完丢弃，只写可见列。
+#[allow(clippy::too_many_arguments)]
+fn decode_rle_rows(
+    src: &[u8],
+    job: &BitmapJob,
+    sc: &mut BitmapScratch,
+    dst: &mut Frame,
+    bx0: usize,
+    by0: usize,
+    cw: usize,
+    ch: usize,
+) -> GfxResult<Rect> {
+    let full = job.w as usize;
+    let need = (full + OVERRUN_PX) * 4;
+    let mut rd = Rd::new(src);
+    // 行状态要跨行保留；跳过 by0 行后上一行数据仍在 raw 里，所以 hav 保持 true。
+    for r in 0..by0 {
+        let raw = &mut sc.raw[..need];
+        dispatch!(job.depth, M, {
+            let mut st: ModeState<M> = RowState {
+                fg: M::WHITE,
+                ins: false,
+                hav: r > 0,
+            };
+            rle_row::<M>(&mut rd, raw, full, &mut st)
+        })?;
+    }
+    let mut cover = Rect::EMPTY;
+    for r in 0..ch {
+        let raw = &mut sc.raw[..need];
+        let bmp_row = by0 + r;
+        dispatch!(job.depth, M, {
+            let mut st: ModeState<M> = RowState {
+                fg: M::WHITE,
+                ins: false,
+                hav: bmp_row > 0,
+            };
+            rle_row::<M>(&mut rd, raw, full, &mut st)
+        })?;
+        conv_row(job.depth, raw, &mut sc.bgra, full, &sc.pal);
+        if cw > 0 {
+            let out_row = job.dst_y as usize + bmp_row;
+            let off = out_row * dst.stride + (job.dst_x + bx0 as i32) as usize * dst.fmt.bpp();
+            write_conv(dst, off, &sc.bgra[bx0 * 4..], cw);
+            cover = cover.union(&Rect::new(
+                job.dst_x + bx0 as i32,
+                job.dst_y + bmp_row as i32,
+                cw as u32,
+                1,
+            ));
+        }
+    }
+    Ok(cover)
+}
+
+/// 未压缩路径：按整行字节数 seek，只解需要的列。
+#[allow(clippy::too_many_arguments)]
+fn decode_raw_rows(
+    src: &[u8],
+    job: &BitmapJob,
+    sc: &mut BitmapScratch,
+    dst: &mut Frame,
+    bx0: usize,
+    by0: usize,
+    cw: usize,
+    ch: usize,
+) -> GfxResult<()> {
     let rb = job.depth.row_bytes(job.w);
+    let mut rd = Rd::new(src);
     rd.skip(by0 * rb)?;
-    let sc_w = sc.bgra.len();
     for r in 0..ch {
         let s = rd.take(rb)?;
-        match job.depth {
+        let n = match job.depth {
             BitDepth::Bpp1 => {
-                let byte_off = bx0 / 8;
                 let n = cw.min(job.w as usize - bx0);
-                pixel::pal1_row_to_bgra(&s[byte_off..], &mut sc.bgra, n, &sc.pal);
+                pixel::pal1_row_to_bgra(&s[bx0 / 8..], &mut sc.bgra, n, &sc.pal);
+                n
             }
             BitDepth::Bpp4 => {
-                let byte_off = bx0 / 2;
                 let n = cw.min(job.w as usize - bx0);
-                let src4 = &s[byte_off..];
-                if bx0 % 2 == 0 {
-                    pixel::pal4_row_to_bgra(src4, &mut sc.bgra, n, &sc.pal);
-                } else {
-                    // 从半字节中间开始：先解 n+1 个再整体左移一个像素。
-                    let m = (n + 1).min(sc_w / 4);
-                    pixel::pal4_row_to_bgra(src4, &mut sc.bgra, m, &sc.pal);
-                    sc.bgra.copy_within(4..4 * m, 0);
-                }
+                unpack_4(s, bx0, n, &sc.pal, &mut sc.bgra)
             }
             BitDepth::Bpp20 => {
                 let n = unpack_20(s, bx0, cw, &mut sc.bgra);
                 if n < cw {
                     sc.bgra[n * 4..].fill(0);
                 }
+                n
             }
             other => {
                 let pb = other.bpp_bytes();
-                let start = bx0 * pb;
                 let end = (bx0 + cw) * pb;
-                let sub = s.get(start..end).ok_or(GfxError::trunc(end, s.len()))?;
+                let sub = s.get(bx0 * pb..end).ok_or(GfxError::trunc(end, s.len()))?;
                 conv_row(other, sub, &mut sc.bgra, cw, &sc.pal);
+                cw
             }
-        }
-        let out_row = y0 as usize + r;
-        let off = out_row * dst.stride + x0 as usize * dst_bpp;
-        copy_conv(dst, off, &sc.bgra, cw);
-    }
-    Ok(clipped)
-}
-
-impl BitDepth {
-    /// 原始像素字节数；位打包深度返回 0。
-    pub const fn bpp_bytes(self) -> usize {
-        match self {
-            Self::Bpp8 => 1,
-            Self::Bpp15 | Self::Bpp16 => 2,
-            Self::Bpp20 => 3,
-            Self::Bpp24 => 3,
-            Self::Bpp32 => 4,
-            Self::Bpp1 | Self::Bpp4 => 0,
+        };
+        if n > 0 {
+            let out_row = job.dst_y as usize + by0 + r;
+            let off = out_row * dst.stride + (job.dst_x + bx0 as i32) as usize * dst.fmt.bpp();
+            write_conv(dst, off, &sc.bgra, n);
         }
     }
+    Ok(())
 }
 
 /// 把 BGRA 源行写进目标帧，按目标格式必要时转换。
-fn copy_conv(dst: &mut Frame, off: usize, src_bgra: &[u8], cnt: usize) {
+fn write_conv(dst: &mut Frame, off: usize, src_bgra: &[u8], cnt: usize) {
     match dst.fmt {
         PixelFmt::Bgra8888 | PixelFmt::Rgba8888 => {
             let n = cnt * 4;
@@ -913,26 +987,6 @@ fn copy_conv(dst: &mut Frame, off: usize, src_bgra: &[u8], cnt: usize) {
     }
 }
 
-/// 求贴合目标帧后的矩形；完全在帧外报越界。
-fn clip_rect(job: BitmapJob, dst: &Frame) -> GfxResult<Rect> {
-    let want = Rect::new(job.dst_x, job.dst_y, job.w, job.h);
-    let bounds = match job.clip {
-        Some(c) => c.intersect(&dst.bounds()),
-        None => dst.bounds(),
-    };
-    if !want.overlaps(&bounds) {
-        return Err(GfxError::OutOfBounds {
-            x: job.dst_x,
-            y: job.dst_y,
-            w: job.w,
-            h: job.h,
-            bw: dst.w,
-            bh: dst.h,
-        });
-    }
-    Ok(want.intersect(&bounds))
-}
-
 /// 便捷入口：RLE 位图贴进帧。
 pub fn decode_rle(
     src: &[u8],
@@ -958,13 +1012,13 @@ pub fn decode_raw(
 mod tests {
     use super::*;
 
-    /// 已知向量：0x22 = REGULAR_FG_RUN、run=2，首行两块白色像素。
     #[test]
     fn known_vector_16bpp_regular_fg_run() {
+        // 两行，每行一条 REGULAR_FG_RUN(0x02) run=2 -> 2 个 fg(白) 像素。
         let mut f = Frame::new(1, 2, PixelFmt::Bgra8888).unwrap();
         let mut sc = BitmapScratch::new(8);
         let r = decode_rle(
-            &[0x22],
+            &[0x22, 0x22],
             BitmapJob::new(1, 2, BitDepth::Bpp16, true, 0, 0),
             &mut sc,
             &mut f,
@@ -975,7 +1029,6 @@ mod tests {
         assert_eq!(&f.data[4..8], &[0xFF, 0xFF, 0xFF, 0xFF]);
     }
 
-    /// 同内容的 RLE 与未压缩 16bpp 必须解出一样的结果。
     #[test]
     fn rle_matches_raw_for_16bpp() {
         let mut ra = Frame::new(4, 1, PixelFmt::Bgra8888).unwrap();
@@ -989,6 +1042,7 @@ mod tests {
             &mut ra,
         )
         .unwrap();
+        // REGULAR_COLOR_RUN(0x03) run=4，随后 4 个像素
         let mut v = [0u8; 9];
         v[0] = 0x03 | (4 << 5);
         v[1..9].copy_from_slice(&raw);
@@ -1002,19 +1056,14 @@ mod tests {
         assert_eq!(ra.data, rb.data);
     }
 
-    /// RLE 第二行走 BG 异或路径，与已知手工结果一致。
     #[test]
     fn rle_second_row_xor_path() {
+        // 首行：FGBG image run=2 mask=0x01 -> [白, 黑]；次行：BG run=2 -> 拷贝上一行。
         let mut f = Frame::new(2, 2, PixelFmt::Bgra8888).unwrap();
         let mut sc = BitmapScratch::new(8);
-        let mut v = [0u8; 4];
-        // 首行：FGBG image run=2、mask=0x01 -> [fg白, 黑]
-        v[0] = 0x02 | (2 << 5);
-        v[1] = 0x01;
-        // 次行：BG run=2 -> 拷贝上一行
-        v[2] = 0x02;
+        let v = [0x42, 0x01, 0x02];
         decode_rle(
-            &v[..3],
+            &v,
             BitmapJob::new(2, 2, BitDepth::Bpp16, true, 0, 0),
             &mut sc,
             &mut f,
@@ -1026,7 +1075,21 @@ mod tests {
         assert_eq!(&f.data[12..16], &[0, 0, 0, 0]);
     }
 
-    /// 24bpp 未压缩转 BGRA。
+    #[test]
+    fn rle_run_crossing_row_end_is_clamped() {
+        // 一条 BG run 跨过 2 像素行尾，不应 panic，也不应写穿到下一行。
+        let mut f = Frame::new(2, 1, PixelFmt::Bgra8888).unwrap();
+        let mut sc = BitmapScratch::new(8);
+        let v = [0x00, 0x03];
+        let r = decode_rle(
+            &v,
+            BitmapJob::new(2, 1, BitDepth::Bpp16, true, 0, 0),
+            &mut sc,
+            &mut f,
+        );
+        assert!(r.is_ok(), "{r:?}");
+    }
+
     #[test]
     fn raw_24bpp_bgr_to_bgra() {
         let mut f = Frame::new(2, 1, PixelFmt::Bgra8888).unwrap();
@@ -1042,7 +1105,6 @@ mod tests {
         assert_eq!(&f.data[4..8], &[4, 5, 6, 0xFF]);
     }
 
-    /// 32bpp 未压缩直通，alpha 强制不透明。
     #[test]
     fn raw_32bpp_passthrough() {
         let mut f = Frame::new(2, 1, PixelFmt::Bgra8888).unwrap();
@@ -1060,7 +1122,6 @@ mod tests {
         assert_eq!(f.data[7], 0xFF);
     }
 
-    /// 4bpp 调色板：索引 1、2 分别取 pal[1]、pal[2]。
     #[test]
     fn raw_4bpp_palette() {
         let mut f = Frame::new(2, 1, PixelFmt::Bgra8888).unwrap();
@@ -1078,34 +1139,39 @@ mod tests {
             &mut f,
         )
         .unwrap();
-        assert_eq!(&f.data[0..4], &[0xAA, 0x11, 0x00, 0xFF]);
-        assert_eq!(&f.data[4..8], &[0xBB, 0x22, 0x00, 0xFF]);
+        assert_eq!(&f.data[0..3], &[0xAA, 0x11, 0x00]);
+        assert_eq!(f.data[3], 0xFF);
+        assert_eq!(&f.data[4..7], &[0xBB, 0x22, 0x00]);
+        assert_eq!(f.data[7], 0xFF);
     }
 
-    /// 4bpp 从半字节中间偏移裁剪也要对。
     #[test]
     fn raw_4bpp_offset_clip() {
         let mut f = Frame::new(2, 1, PixelFmt::Bgra8888).unwrap();
         let mut sc = BitmapScratch::new(8);
-        sc.set_palette(&[0, 0, 0, 0xFF, 1, 1, 1, 0xFF]);
+        sc.set_palette(&[0, 0, 0, 0xFF, 10, 10, 10, 0xFF, 20, 20, 20, 0xFF]);
         // 位图 4 像素：0x01 0x23 -> 索引 0,1,2,3；只贴第 1、2 个像素
         let job =
             BitmapJob::new(4, 1, BitDepth::Bpp4, false, 0, 0).with_clip(Rect::new(1, 0, 2, 1));
         decode_raw(&[0x01, 0x23], job, &mut sc, &mut f).unwrap();
-        assert_eq!(&f.data[0..4], &[0xFF, 0xFF, 0xFF, 0xFF]);
-        assert_eq!(&f.data[4..8], &[0, 0, 0, 0xFF]);
+        assert_eq!(f.data[0], 10);
+        assert_eq!(f.data[4], 20);
     }
 
-    /// 1bpp 调色板（用 pal1 直解路径验证位序）。
     #[test]
-    fn raw_1bpp_bit_order() {
-        let mut out = [0u8; 8];
-        pixel::pal1_row_to_bgra(&[0b1000_0001], &mut out, 2, &[0, 0, 0, 255, 1, 2, 3, 255]);
-        assert_eq!(&out[0..4], &[1, 2, 3, 0xFF]);
-        assert_eq!(&out[4..8], &[0, 0, 0, 0xFF]);
+    fn raw_1bpp_offset_clip() {
+        let mut f = Frame::new(3, 1, PixelFmt::Bgra8888).unwrap();
+        let mut sc = BitmapScratch::new(8);
+        sc.set_palette(&[0, 0, 0, 0xFF, 100, 100, 100, 0xFF]);
+        // 位图 8 像素：0b1010_0000 -> 1,0,1,0,...；取第 1..4 个
+        let job =
+            BitmapJob::new(8, 1, BitDepth::Bpp1, false, 0, 0).with_clip(Rect::new(1, 0, 3, 1));
+        decode_raw(&[0b1010_0000], job, &mut sc, &mut f).unwrap();
+        assert_eq!(f.data[0], 0);
+        assert_eq!(f.data[4], 100);
+        assert_eq!(f.data[8], 0);
     }
 
-    /// RGB565 目标格式。
     #[test]
     fn rgb565_target_conversion() {
         let mut f = Frame::new(1, 1, PixelFmt::Rgb565).unwrap();
@@ -1120,7 +1186,6 @@ mod tests {
         assert_eq!(u16::from_le_bytes([f.data[0], f.data[1]]) & 0x1F, 0x1F);
     }
 
-    /// 越界必须报错，不 panic。
     #[test]
     fn out_of_bounds_reports_error() {
         let mut f = Frame::new(4, 4, PixelFmt::Bgra8888).unwrap();
@@ -1134,9 +1199,9 @@ mod tests {
         assert!(matches!(e, Err(GfxError::OutOfBounds { .. })));
     }
 
-    /// 非法 order code 报错。0xB0 的高三位是 0x05，没有对应指令。
     #[test]
     fn bad_order_code() {
+        // 0xB0 的高三位是 0x05，没有对应指令。
         let mut f = Frame::new(8, 1, PixelFmt::Bgra8888).unwrap();
         let mut sc = BitmapScratch::new(16);
         let e = decode_rle(
@@ -1148,7 +1213,6 @@ mod tests {
         assert!(matches!(e, Err(GfxError::BadOrderCode { code: 0xB0 })));
     }
 
-    /// 裁剪：只写裁剪区，区外保持原样。
     #[test]
     fn clip_limits_writes() {
         let mut f = Frame::new(4, 2, PixelFmt::Bgra8888).unwrap();
@@ -1162,11 +1226,11 @@ mod tests {
         assert_eq!(&f.data[12..16], &[0, 0, 0, 0]);
     }
 
-    /// 20bpp 两个像素。
     #[test]
     fn raw_20bpp_two_pixels() {
         let mut f = Frame::new(2, 1, PixelFmt::Bgra8888).unwrap();
         let mut sc = BitmapScratch::new(8);
+        // 像素0: R=31（位 10..15）；像素1: B=31（位 15..20）
         let v: u64 = (31u64 << 10) | (31u64 << 15);
         let b = v.to_le_bytes();
         decode_raw(
@@ -1176,11 +1240,10 @@ mod tests {
             &mut f,
         )
         .unwrap();
-        assert!(f.data[2] > 240);
-        assert!(f.data[4] > 240);
+        assert!(f.data[2] > 240, "pixel0 red = {}", f.data[2]);
+        assert!(f.data[4] > 240, "pixel1 blue = {}", f.data[4]);
     }
 
-    /// 位深解析拒绝怪值。
     #[test]
     fn depth_rejects_weird_values() {
         assert!(BitDepth::from_u16(2).is_err());
@@ -1190,7 +1253,6 @@ mod tests {
         assert!(BitDepth::Bpp16.is_rle_capable());
     }
 
-    /// scratch 扩容。
     #[test]
     fn scratch_grows() {
         let mut sc = BitmapScratch::new(16);
@@ -1199,7 +1261,6 @@ mod tests {
         assert!(sc.max_width() >= 1920);
     }
 
-    /// 截断输入报错。
     #[test]
     fn truncated_raw_errors() {
         let mut f = Frame::new(4, 4, PixelFmt::Bgra8888).unwrap();

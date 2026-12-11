@@ -358,11 +358,6 @@ impl Der {
         Der::tlv(0xA0 + n, body)
     }
 
-    /// 上下文标签，隐式原始 (0x80 + n)。
-    fn ctx_prim(n: u8, body: &[u8]) -> Vec<u8> {
-        Der::tlv(0x80 + n, body)
-    }
-
     /// OBJECT IDENTIFIER。
     fn oid(bytes: &[u8]) -> Vec<u8> {
         Der::tlv(0x06, bytes)
@@ -441,6 +436,13 @@ impl<'a> DerReader<'a> {
         let tag = self.buf[self.pos];
         self.pos += 1;
         let len = self.read_len()?;
+        if std::env::var_os("RUSTTSC_DBG").is_some() {
+            eprintln!(
+                "DBG next tag={tag:02X} len={len} buf_len={} pos_after_len={}",
+                self.buf.len(),
+                self.pos
+            );
+        }
         if self.pos + len > self.buf.len() {
             return Err(SignError::BadCms("length exceeds buffer".into()));
         }
@@ -454,6 +456,14 @@ impl<'a> DerReader<'a> {
             return Err(SignError::BadCms("truncated length".into()));
         }
         let b = self.buf[self.pos];
+        if std::env::var_os("RUSTTSC_DBG").is_some() {
+            eprintln!(
+                "DBG read_len buf_len={} pos={} first={b:02X} next={:02X?}",
+                self.buf.len(),
+                self.pos,
+                &self.buf[self.pos..(self.pos + 5).min(self.buf.len())]
+            );
+        }
         self.pos += 1;
         if b & 0x80 == 0 {
             return Ok(b as usize);
@@ -577,12 +587,13 @@ pub fn cms_sign_detached(
         .concat(),
     );
 
-    // certificates [0] IMPLICIT
+    // certificates [0] IMPLICIT CertificateSet：整段是构造类型（0xA0），
+    // 里面直接是各张证书的 SEQUENCE，不再多一层。
     let mut cert_body = Vec::new();
     for c in certs {
         cert_body.extend_from_slice(c);
     }
-    let certs_field = Der::ctx_prim(0, &cert_body);
+    let certs_field = Der::ctx(0, &cert_body);
 
     // encapContentInfo：分离式，content 省略
     let encap = Der::seq(&Der::oid(OID_DATA));
@@ -612,13 +623,53 @@ fn issuer_and_serial(cert: &[u8]) -> CfgResult<Vec<u8>> {
 /// 从 X.509 证书 DER 取 (issuer 原始 Name DER, serial INTEGER DER)。
 pub fn x509_issuer_and_serial(cert: &[u8]) -> CfgResult<(Vec<u8>, Vec<u8>)> {
     let mut r = DerReader::new(cert);
-    let tbs = r
-        .expect(0x30)
+    if std::env::var_os("RUSTTSC_DBG").is_some() {
+        eprintln!("DBG call with cert_len={}", cert.len());
+    }
+    let (tag0, body0) = r
+        .next()
         .map_err(|e| SignError::BadCertificateChain(e.to_string()))?;
+    if std::env::var_os("RUSTTSC_DBG").is_some() {
+        eprintln!(
+            "DBG first_tlv tag={tag0:02X} body_len={} body_head={:02X?}",
+            body0.len(),
+            &body0[..8.min(body0.len())]
+        );
+    }
+    let tbs = body0;
+    if std::env::var_os("RUSTTSC_DBG").is_some() {
+        eprintln!(
+            "DBG callsite tbs_len={} tbs0={:02X} body0_len={}",
+            tbs.len(),
+            tbs[0],
+            body0.len()
+        );
+    }
     let mut t = DerReader::new(tbs);
+    if std::env::var_os("RUSTTSC_DBG").is_some() {
+        eprintln!(
+            "DBG outer_pos={} tbs_len={} cert_len={} tbs_head={:02X?}",
+            r.pos,
+            tbs.len(),
+            cert.len(),
+            &tbs[..10.min(tbs.len())]
+        );
+    }
     // version [0] 可选
     let _ = t.opt(0xA0).map_err(bad_cert)?;
-    let serial = t.expect(0x02).map_err(bad_cert)?;
+    if std::env::var_os("RUSTTSC_DBG").is_some() {
+        eprintln!(
+            "DBG after_version_pos={} head={:02X?}",
+            t.pos,
+            &t.buf[t.pos.min(t.buf.len())..(t.pos + 8).min(t.buf.len())]
+        );
+    }
+    let serial = t.expect(0x02).map_err(|e| {
+        if std::env::var_os("RUSTTSC_DBG").is_some() {
+            eprintln!("DBG serial_expect_failed pos={} err={e}", t.pos);
+        }
+        bad_cert(e)
+    })?;
     // signatureAlgorithm
     let _ = t.expect(0x30).map_err(bad_cert)?;
     // issuer
@@ -640,6 +691,12 @@ pub fn cms_parse(der: &[u8]) -> Result<CmsSignedData, SignError> {
         return Err(SignError::BadCms("content type is not SignedData".into()));
     }
     let sd = ci_r.expect(0xA0)?;
+    // CMS 的 `content [0] EXPLICIT`：A0 里面是**整个** SignedData SEQUENCE，
+    // 不是裸版本号。少拆这一层会报 expected tag 0x02, got 0x30。
+    let sd = {
+        let mut w = DerReader::new(sd);
+        w.expect(0x30)?
+    };
     let mut sd_r = DerReader::new(sd);
     let _version = sd_r.expect(0x02)?;
     let _digest_algs = sd_r.expect(0x31)?;
@@ -1792,6 +1849,70 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
         let sig = f.get_str(RdpKey::Signature).unwrap();
         assert!(sig.contains(' '), "signature must be space-grouped");
         assert!(sig.len() > 64);
+    }
+
+    #[test]
+    fn diag_reader_direct() {
+        // 直接构造 DerReader，验证 next() 的长度与切片是否一致。
+        let cert = [
+            0x30u8, 0x82, 0x01, 0xA5, 0x30, 0x82, 0x01, 0x0E, 0xA0, 0x03, 0x02, 0x01, 0x02,
+        ];
+        let mut r = DerReader::new(&cert);
+        let (t, body) = r.next().unwrap();
+        println!(
+            "DIAG reader tag={t:02X} body_len={} pos={} head={:02X?}",
+            body.len(),
+            r.pos,
+            &body[..6.min(body.len())]
+        );
+        let mut r2 = DerReader::new(body);
+        let (t2, b2) = r2.next().unwrap();
+        println!(
+            "DIAG reader2 tag={t2:02X} body_len={} pos={} head={:02X?}",
+            b2.len(),
+            r2.pos,
+            &b2[..6.min(b2.len())]
+        );
+    }
+
+    #[test]
+    fn diag_dump_cert() {
+        let (_key, cert) = self_signed_cert();
+        let hex: String = cert.iter().map(|b| format!("{b:02X}")).collect();
+        std::fs::write(r"D:\RustTSC\_probe\cert.hex", &hex).unwrap();
+        println!("DIAG wrote cert hex len={}", hex.len());
+    }
+
+    #[test]
+    fn diag_sign_chain() {
+        let (key, cert) = self_signed_cert();
+        println!("DIAG cert_len={}", cert.len());
+        println!("DIAG cert_hex={}", hex_upper(&cert[..cert.len().min(80)]));
+        println!(
+            "DIAG pub_der_len={}",
+            key.to_public_key().to_pkcs1_der().unwrap().as_bytes().len()
+        );
+        match crate::sign::x509_issuer_and_serial(&cert) {
+            Ok(v) => println!(
+                "DIAG iss_ok issuer_len={} serial_len={}",
+                v.0.len(),
+                v.1.len()
+            ),
+            Err(e) => println!("DIAG iss_err={e}"),
+        }
+        match crate::sign::x509_spki(&cert) {
+            Ok(v) => println!("DIAG spki_ok len={}", v.len()),
+            Err(e) => println!("DIAG spki_err={e}"),
+        }
+        match crate::sign::rsa_public_key_from_cert(&cert) {
+            Ok(v) => println!("DIAG pk_ok ok=true {v:?}"),
+            Err(e) => println!("DIAG pk_err={e}"),
+        }
+        let mut f = minimal_file();
+        match sign_file(&mut f, &key, &[cert.clone()]) {
+            Ok(n) => println!("DIAG sign_ok names={n:?}"),
+            Err(e) => println!("DIAG sign_err={e}"),
+        }
     }
 
     /// 生成一张自签证书（RSA-1024，测试用），返回 (私钥, 证书 DER)。

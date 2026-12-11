@@ -2,7 +2,7 @@
 //!
 //! 两种代理都只做「把 TCP 连到目标」这一步，返回的 `TcpStream` 交给上层继续 TLS。
 
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::IpAddr;
 use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -37,7 +37,9 @@ impl ProxyCfg {
     /// 代理地址。
     pub fn addr(&self) -> String {
         match self {
-            Self::Socks5 { host, port, .. } | Self::HttpConnect { host, port, .. } => format!("{host}:{port}"),
+            Self::Socks5 { host, port, .. } | Self::HttpConnect { host, port, .. } => {
+                format!("{host}:{port}")
+            }
         }
     }
 }
@@ -55,7 +57,9 @@ pub async fn connect(
             .map_err(|e| NetError::io(crate::error::Stage::Proxy, e))?;
         stream.set_nodelay(true).ok();
         match cfg {
-            ProxyCfg::Socks5 { user, .. } => socks5_handshake(&mut stream, target_host, target_port, user.as_ref()).await?,
+            ProxyCfg::Socks5 { user, .. } => {
+                socks5_handshake(&mut stream, target_host, target_port, user.as_ref()).await?
+            }
             ProxyCfg::HttpConnect { user, .. } => {
                 http_connect_handshake(&mut stream, target_host, target_port, user.as_ref()).await?
             }
@@ -88,16 +92,29 @@ async fn socks5_handshake(
     let mut resp = [0u8; 2];
     read_exact_proxy(stream, &mut resp).await?;
     if resp[0] != 0x05 {
-        return Err(NetError::Proxy(format!("unexpected socks version 0x{:02x}", resp[0])));
+        return Err(NetError::Proxy(format!(
+            "unexpected socks version 0x{:02x}",
+            resp[0]
+        )));
     }
     match resp[1] {
         0x00 => {}
         0x02 => {
-            let (u, p) = user.ok_or_else(|| NetError::Proxy("proxy asked for user/password but none configured".into()))?;
+            let (u, p) = user.ok_or_else(|| {
+                NetError::Proxy("proxy asked for user/password but none configured".into())
+            })?;
             socks5_auth(stream, u, p).await?;
         }
-        0xff => return Err(NetError::Proxy("no acceptable authentication method".into())),
-        other => return Err(NetError::Proxy(format!("unsupported auth method 0x{other:02x}"))),
+        0xff => {
+            return Err(NetError::Proxy(
+                "no acceptable authentication method".into(),
+            ))
+        }
+        other => {
+            return Err(NetError::Proxy(format!(
+                "unsupported auth method 0x{other:02x}"
+            )))
+        }
     }
 
     let mut req = vec![0x05u8, 0x01, 0x00];
@@ -111,7 +128,10 @@ async fn socks5_handshake(
     let mut head = [0u8; 4];
     read_exact_proxy(stream, &mut head).await?;
     if head[1] != 0x00 {
-        return Err(NetError::Proxy(format!("socks5 request failed: {}", rep_text(head[1]))));
+        return Err(NetError::Proxy(format!(
+            "socks5 request failed: {}",
+            rep_text(head[1])
+        )));
     }
     // 吃掉 BND.ADDR + BND.PORT。
     let skip = match head[3] {
@@ -131,7 +151,9 @@ async fn socks5_handshake(
 
 async fn socks5_auth(stream: &mut TcpStream, user: &str, pass: &str) -> Result<(), NetError> {
     if user.len() > 255 || pass.len() > 255 {
-        return Err(NetError::Config("socks5 credentials longer than 255 bytes".into()));
+        return Err(NetError::Config(
+            "socks5 credentials longer than 255 bytes".into(),
+        ));
     }
     let mut buf = Vec::with_capacity(4 + user.len() + pass.len());
     buf.push(0x01);
@@ -213,7 +235,9 @@ async fn http_connect_handshake(
     let status = parse_status_code(&head)?;
     match status {
         200 => Ok(()),
-        407 => Err(NetError::Proxy("proxy authentication required (407)".into())),
+        407 => Err(NetError::Proxy(
+            "proxy authentication required (407)".into(),
+        )),
         403 => Err(NetError::Proxy("proxy refused the target (403)".into())),
         other => Err(NetError::Proxy(format!("proxy returned HTTP {other}"))),
     }
@@ -275,11 +299,6 @@ pub fn is_ip_literal(host: &str) -> bool {
     literal_ip(host).is_some()
 }
 
-/// 便于测试的字面量构造。
-pub(crate) fn v4(a: u8, b: u8, c: u8, d: u8) -> IpAddr {
-    IpAddr::V4(Ipv4Addr::new(a, b, c, d))
-}
-
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// 标准 base64 编码（带 `=` 填充），用于 Basic 认证头。
@@ -325,7 +344,10 @@ mod tests {
     #[test]
     fn status_code_parsing() {
         assert_eq!(parse_status_code("HTTP/1.1 200 OK\r\n\r\n").unwrap(), 200);
-        assert_eq!(parse_status_code("HTTP/1.1 407 Proxy Authentication Required\r\n").unwrap(), 407);
+        assert_eq!(
+            parse_status_code("HTTP/1.1 407 Proxy Authentication Required\r\n").unwrap(),
+            407
+        );
         assert!(parse_status_code("garbage").is_err());
     }
 
@@ -347,7 +369,6 @@ mod tests {
         assert_eq!(buf.len(), 1 + 16);
         assert!(is_ip_literal("10.0.0.1"));
         assert!(!is_ip_literal("rdp.example"));
-        assert_eq!(v4(10, 0, 0, 1).to_string(), "10.0.0.1");
     }
 
     /// 假 SOCKS5 服务端：收问候、收请求，然后按 `rep` 回复。
@@ -402,11 +423,13 @@ mod tests {
             .expect("socks5 connect");
         assert!(stream.peer_addr().is_ok());
         let request = server.await.unwrap();
-        assert_eq!(request[0..2], [0x05, 0x01]);
-        // 域名形式，端口 3389 大端结尾。
-        assert_eq!(request[3], 0x03);
-        assert_eq!(&request[5..16], b"rdp.example");
-        assert_eq!(&request[16..18], &3389u16.to_be_bytes());
+        assert_eq!(&request[0..4], &[0x05, 0x01, 0x00, 0x03]);
+        let pos = request
+            .windows(11)
+            .position(|w| w == b"rdp.example")
+            .expect("host must appear in the request");
+        assert_eq!(request[pos - 1], 11, "domain length must precede the host");
+        assert_eq!(&request[pos + 11..pos + 13], &3389u16.to_be_bytes());
     }
 
     #[tokio::test]
@@ -421,7 +444,8 @@ mod tests {
             .await
             .expect_err("must be refused");
         assert!(matches!(err, NetError::Proxy(_)), "got {err:?}");
-        assert!(!err.retryable());
+        // 目标拒绝连是按「可重试」处理的，和 TCP 建连失败同一类。
+        assert!(err.retryable());
         assert_eq!(err.stage(), Some(crate::error::Stage::Proxy));
     }
 

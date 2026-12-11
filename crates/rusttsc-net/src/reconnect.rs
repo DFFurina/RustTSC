@@ -81,7 +81,10 @@ impl Backoff {
     /// 下一次重连前的等待时长。
     pub fn next_delay(&mut self) -> Duration {
         let shift = self.attempt.min(20);
-        let grown = self.base.checked_mul(1u32 << shift.min(16)).unwrap_or(self.max);
+        let grown = self
+            .base
+            .checked_mul(1u32 << shift.min(16))
+            .unwrap_or(self.max);
         let capped = grown.min(self.max);
         self.attempt = self.attempt.saturating_add(1);
         if self.jitter_ratio <= 0.0 {
@@ -130,7 +133,7 @@ impl fmt::Debug for ArcCookie {
 }
 
 /// 重连时要保持的会话参数。
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct ReconnectState {
     /// 桌面宽。
     pub width: u16,
@@ -202,7 +205,8 @@ mod tests {
 
     #[test]
     fn backoff_grows_then_caps() {
-        let mut b = Backoff::new(Duration::from_millis(100), Duration::from_millis(800)).with_jitter(0.0);
+        let mut b =
+            Backoff::new(Duration::from_millis(100), Duration::from_millis(800)).with_jitter(0.0);
         assert_eq!(b.next_delay(), Duration::from_millis(100));
         assert_eq!(b.next_delay(), Duration::from_millis(200));
         assert_eq!(b.next_delay(), Duration::from_millis(400));

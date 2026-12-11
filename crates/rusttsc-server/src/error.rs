@@ -11,6 +11,9 @@ pub enum ServerError {
     /// 配置解析或取值非法。
     #[error("config error: {0}")]
     Config(String),
+    /// 公共类型（帧、几何）返回的错误。
+    #[error("common error: {0}")]
+    Common(#[from] rusttsc_common::CommonError),
     /// TLS 身份或握手失败。
     #[error("tls error: {0}")]
     Tls(String),

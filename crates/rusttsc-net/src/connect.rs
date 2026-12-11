@@ -6,11 +6,11 @@
 use core::future::Future;
 use core::time::Duration;
 
-use ironrdp_async::{NetworkClient, connect_begin, connect_finalize, mark_as_upgraded};
+use ironrdp_async::{connect_begin, connect_finalize, mark_as_upgraded, NetworkClient};
 use ironrdp_connector::sspi::generator::NetworkRequest;
 use ironrdp_connector::{
-    ClientConnector, Config, ConnectionResult, ConnectorResult, Credentials, DesktopSize, ServerName,
-    general_err,
+    general_err, ClientConnector, Config, ConnectionResult, ConnectorResult, Credentials,
+    DesktopSize, ServerName,
 };
 use ironrdp_pdu::gcc::KeyboardType;
 use ironrdp_pdu::rdp::capability_sets::MajorPlatformType;
@@ -21,8 +21,8 @@ use tokio::net::TcpStream;
 use tokio_util::sync::CancellationToken;
 
 use crate::chan::{ChanCfg, ChanEnds, ChanHub, ChanOutRx};
-use crate::error::{NetError, Stage, Timeouts, classify_connector};
-use crate::gateway::{GatewayCfg, GwTunnel};
+use crate::error::{classify_connector, NetError, Stage, Timeouts};
+use crate::gateway::GatewayCfg;
 use crate::metrics::NetMetrics;
 use crate::proxy::{self, ProxyCfg};
 use crate::session::SessionCfg;
@@ -154,7 +154,11 @@ pub struct ConnectOpts {
 
 impl ConnectOpts {
     /// 默认：严格证书校验 + NLA 开 + 不启用 TLS 图形登录。
-    pub fn new(host: impl Into<String>, user: impl Into<String>, password: impl Into<String>) -> Self {
+    pub fn new(
+        host: impl Into<String>,
+        user: impl Into<String>,
+        password: impl Into<String>,
+    ) -> Self {
         Self {
             dial: DialOpts::new(host, 3389),
             tls: TlsOpts::default(),
@@ -251,18 +255,24 @@ pub async fn connect(opts: ConnectOpts) -> Result<Connected, NetError> {
 }
 
 /// 带取消令牌的连接建立。
-pub async fn connect_with_cancel(opts: ConnectOpts, cancel: CancellationToken) -> Result<Connected, NetError> {
+pub async fn connect_with_cancel(
+    opts: ConnectOpts,
+    cancel: CancellationToken,
+) -> Result<Connected, NetError> {
     let metrics = NetMetrics::new();
     let timeouts = opts.dial.timeouts;
     let server = opts.dial.host.clone();
 
     // 1) 传输：直连 / 代理 / 网关。
-    let (stream, client_addr, gateway_tunnel): (NetStream, std::net::SocketAddr, Option<GwTunnel>) =
+    let (stream, client_addr, gateway_tls): (NetStream, std::net::SocketAddr, Option<TlsInfo>) =
         match &opts.dial.gateway {
             Some(gw) => {
                 let tunnel = crate::gateway::connect(gw, &opts.tls, &timeouts, &cancel).await?;
+                if let Some(protocol) = &tunnel.server_protocol {
+                    tracing::debug!(protocol = %protocol, port = ?tunnel.server_port, "gateway handshake accepted");
+                }
                 let addr = std::net::SocketAddr::from(([127, 0, 0, 1], gw.port));
-                (Box::new(tunnel.stream), addr, Some(tunnel))
+                (Box::new(tunnel.stream), addr, tunnel.tls)
             }
             None => {
                 let tcp = dial_tcp(&opts.dial, &cancel).await?;
@@ -272,7 +282,6 @@ pub async fn connect_with_cancel(opts: ConnectOpts, cancel: CancellationToken) -
                 (Box::new(tcp), addr, None)
             }
         };
-    let gateway_tls = gateway_tunnel.as_ref().and_then(|t| t.tls.clone());
 
     // 2) 连接序列（X.224 + MCS），到需要安全升级为止。
     let mut framed = TokioFramed::new(stream);
@@ -290,7 +299,8 @@ pub async fn connect_with_cancel(opts: ConnectOpts, cancel: CancellationToken) -
     }
     let mut drdynvc = ironrdp_dvc::DrdynvcClient::new();
     for kind in crate::chan::dvc_channel_kinds() {
-        drdynvc = drdynvc.with_dynamic_channel(crate::chan::PassthroughDvc::new(*kind, hub.clone()));
+        drdynvc =
+            drdynvc.with_dynamic_channel(crate::chan::PassthroughDvc::new(*kind, hub.clone()));
     }
     connector.attach_static_channel(drdynvc);
 
@@ -332,9 +342,13 @@ pub async fn connect_with_cancel(opts: ConnectOpts, cancel: CancellationToken) -
                     "server requires NLA but enable_credssp is off".into(),
                 ));
             }
-            let cfg = crate::nla::NlaConfig::new(&opts.user, opts.password_str().into_owned(), server.clone())
-                .with_domain(opts.domain.clone())
-                .with_hybrid_ex(false);
+            let cfg = crate::nla::NlaConfig::new(
+                &opts.user,
+                opts.password_str().into_owned(),
+                server.clone(),
+            )
+            .with_domain(opts.domain.clone())
+            .with_hybrid_ex(false);
             let outcome = guarded(
                 crate::nla::perform(&mut framed, &cfg, &tls_info.pubkey),
                 Stage::Nla,
@@ -392,7 +406,12 @@ pub async fn connect_with_cancel(opts: ConnectOpts, cancel: CancellationToken) -
 }
 
 /// 跑一个受超时与取消保护的操作。
-pub async fn guarded<T, F>(fut: F, stage: Stage, timeout: Duration, cancel: &CancellationToken) -> Result<T, NetError>
+pub async fn guarded<T, F>(
+    fut: F,
+    stage: Stage,
+    timeout: Duration,
+    cancel: &CancellationToken,
+) -> Result<T, NetError>
 where
     F: Future<Output = Result<T, NetError>>,
 {
@@ -413,7 +432,11 @@ pub fn build_config(opts: &ConnectOpts) -> Config {
     Config {
         credentials: Credentials::UsernamePassword {
             username: opts.user.clone(),
-            password: if opts.enable_credssp { String::new() } else { opts.password.clone() },
+            password: if opts.enable_credssp {
+                String::new()
+            } else {
+                opts.password_str().into_owned()
+            },
         },
         domain: opts.domain.clone(),
         enable_tls: opts.enable_tls,
@@ -489,7 +512,9 @@ struct NoKerbNetworkClient;
 
 impl NetworkClient for NoKerbNetworkClient {
     async fn send(&mut self, _: &NetworkRequest) -> ConnectorResult<Vec<u8>> {
-        Err(general_err!("Kerberos network requests are not supported by rusttsc-net"))
+        Err(general_err!(
+            "Kerberos network requests are not supported by rusttsc-net"
+        ))
     }
 }
 
@@ -516,7 +541,10 @@ mod tests {
         match cfg.credentials {
             Credentials::UsernamePassword { username, password } => {
                 assert_eq!(username, "alice");
-                assert!(password.is_empty(), "password must not be duplicated into the connector");
+                assert!(
+                    password.is_empty(),
+                    "password must not be duplicated into the connector"
+                );
             }
             other => panic!("unexpected credentials {other:?}"),
         }
@@ -558,6 +586,8 @@ mod tests {
 
     #[tokio::test]
     async fn dial_tcp_reaches_a_local_listener() {
+        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         tokio::spawn(async move {
@@ -568,7 +598,9 @@ mod tests {
         });
 
         let opts = DialOpts::new("127.0.0.1", port);
-        let mut stream = dial_tcp(&opts, &CancellationToken::new()).await.expect("dial");
+        let mut stream = dial_tcp(&opts, &CancellationToken::new())
+            .await
+            .expect("dial");
         stream.write_all(b"ping").await.unwrap();
         let mut buf = [0u8; 4];
         stream.read_exact(&mut buf).await.unwrap();
@@ -579,7 +611,9 @@ mod tests {
     async fn dial_tcp_reports_dns_failure_not_timeout() {
         let mut opts = DialOpts::new("this-name-must-not-resolve.invalid", 3389);
         opts.timeouts.tcp = Duration::from_secs(5);
-        let err = dial_tcp(&opts, &CancellationToken::new()).await.expect_err("must fail");
+        let err = dial_tcp(&opts, &CancellationToken::new())
+            .await
+            .expect_err("must fail");
         assert!(
             matches!(err, NetError::Dns { .. } | NetError::Io { .. }),
             "got {err:?}"
@@ -598,7 +632,9 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(50)).await;
             token.cancel();
         });
-        let err = dial_tcp(&opts, &cancel).await.expect_err("must be cancelled");
+        let err = dial_tcp(&opts, &cancel)
+            .await
+            .expect_err("must be cancelled");
         assert!(matches!(err, NetError::Cancelled { .. }), "got {err:?}");
         assert_eq!(err.stage(), Some(Stage::Tcp));
     }
@@ -609,9 +645,14 @@ mod tests {
             tokio::time::sleep(Duration::from_secs(30)).await;
             Ok::<(), NetError>(())
         };
-        let err = guarded(fut, Stage::Tls, Duration::from_millis(50), &CancellationToken::new())
-            .await
-            .expect_err("must time out");
+        let err = guarded(
+            fut,
+            Stage::Tls,
+            Duration::from_millis(50),
+            &CancellationToken::new(),
+        )
+        .await
+        .expect_err("must time out");
         match err {
             NetError::ConnectTimeout { stage, .. } => assert_eq!(stage, Stage::Tls),
             other => panic!("unexpected {other:?}"),
@@ -621,17 +662,25 @@ mod tests {
     #[tokio::test]
     async fn guarded_passes_through_success() {
         let fut = async { Ok::<u8, NetError>(7) };
-        let v = guarded(fut, Stage::Post, Duration::from_secs(1), &CancellationToken::new())
-            .await
-            .unwrap();
+        let v = guarded(
+            fut,
+            Stage::Post,
+            Duration::from_secs(1),
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
         assert_eq!(v, 7);
     }
 
     #[tokio::test]
     async fn kerberos_network_client_is_not_silently_empty() {
         let mut client = NoKerbNetworkClient;
-        // 构造一个不可能被解析的请求体，只要返回错误即可。
-        let req = NetworkRequest::Http("http://127.0.0.1:1/".parse().unwrap());
+        let req = NetworkRequest {
+            protocol: ironrdp_connector::sspi::NetworkProtocol::Http,
+            url: url::Url::parse("http://127.0.0.1:1/").unwrap(),
+            data: Vec::new(),
+        };
         let err = client.send(&req).await.expect_err("must fail");
         assert!(err.to_string().contains("Kerberos"));
     }
@@ -658,7 +707,10 @@ mod tests {
         }
 
         let connected = connect(opts).await.expect("connect");
-        assert_eq!(connected.result.desktop_size.width, connected.session_cfg().width);
+        assert_eq!(
+            connected.result.desktop_size.width,
+            connected.session_cfg().width
+        );
         assert!(!connected.tls.fingerprint.is_empty());
         assert!(!connected.tls.pubkey.is_empty());
         #[cfg(feature = "nla")]
