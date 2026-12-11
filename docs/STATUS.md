@@ -130,6 +130,32 @@ D:\rusttsc-build\target\debug\rusttsc.exe 127.0.0.1:PORT /dial:5 /cert:insecure 
 - 凭据默认不落地；`/p:` 传的口令只在 NLA 期间驻留，`ConnectOpts` drop 时清零。
 - Tofu 指纹库路径默认落在用户配置目录，尚未做文件权限收紧。
 
+## 构建与验证的约定
+
+**本地不编译。** 所有构建与测试由 GitHub Actions 产出，开发机上不留编译产物。
+
+- 已删除：共享目标目录（7.0 GB）、仓库内八个探针 crate 的 `target/`（约 7.2 GB）、
+  以及曾经把产物指向仓库外的 `.cargo/config.toml`。
+- 现在 `D:` 从 3.36 GB 空闲回到 15.4 GB。
+- 流水线 `.github/workflows/ci.yml`：`fmt` 仅提示，`clippy --workspace --all-targets
+  -- -D warnings` 与三平台测试、六目标构建矩阵、四 ABI 的 Android 构建是硬门禁；
+  并发组按分支取消被顶替的运行，避免白烧 runner。
+
+因此本文件里所有「测试数」「耗时」「内存占用」都是**当时在本机实测**留下的记录，
+不是当前可复现的命令输出。要复核请用 CI 日志或按需在 CI 上加作业。
+
+## 当前唯一的阻塞点
+
+`rusttsc-gui` 编不过，导致整条流水线的测试作业在 7–12 分钟后失败，后续构建作业被取消。
+已知三类原因（来自 CI 日志）：
+
+1. 一个 crate 只能有一个 `#[global_allocator]`，而 `lib.rs` 与 `app.rs` 各挂了一个。
+2. `softbuffer 0.4.8` 的 `Surface` 要求 display 句柄是拥有者类型，
+   `resize`/`buffer_mut`/`present` 的 trait bound 才成立。
+3. `PointerFlags` 不在 `ironrdp-pdu`，应来自 `ironrdp-input`。
+
+除此之外的十二个 crate 均已通过各自测试。
+
 ## 怎么继续
 
 按收益排序：

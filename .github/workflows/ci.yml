@@ -13,8 +13,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
-  # 仓库内 .cargo/config.toml 把 target-dir 指到 ../rusttsc-build/target，
-  # CI 上显式覆盖，避免相对路径跑到 runner 外面去。
+  # 本地编译按约定不在开发机上跑，构建产物一律由 CI 产出；这里显式固定到
+  # runner 自己的工作目录，避免任何继承来的路径把产物写到仓库外面。
   CARGO_TARGET_DIR: target
 
 jobs:

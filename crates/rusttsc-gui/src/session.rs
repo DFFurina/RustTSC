@@ -121,27 +121,37 @@ pub enum UiMsg {
 }
 
 /// 唤醒窗口的信号源：只发单位消息，避免每帧分配。
+///
+/// 没有事件循环时用 [`FrameSignal::detached`]，`notify` 变成空操作
+/// （单测里不建 winit 事件循环）。
 #[derive(Clone)]
 pub struct FrameSignal {
-    proxy: winit::event_loop::EventLoopProxy<crate::app::AppEvent>,
+    proxy: Option<winit::event_loop::EventLoopProxy<crate::app::AppEvent>>,
 }
 
 impl FrameSignal {
     /// 用 winit 的 proxy 建信号源。
     pub fn new(proxy: winit::event_loop::EventLoopProxy<crate::app::AppEvent>) -> Self {
-        Self { proxy }
+        Self { proxy: Some(proxy) }
+    }
+
+    /// 不接事件循环的信号源。
+    pub fn detached() -> Self {
+        Self { proxy: None }
     }
 
     /// 通知主线程「有新帧」。
     pub fn notify(&self) {
-        let _ = self.proxy.send_event(crate::app::AppEvent::Wake);
+        if let Some(p) = &self.proxy {
+            let _ = p.send_event(crate::app::AppEvent::Wake);
+        }
     }
 
     /// 转发一条 UI 消息。
     pub fn send(&self, msg: UiMsg) {
-        let _ = self
-            .proxy
-            .send_event(crate::app::AppEvent::Msg(Box::new(msg)));
+        if let Some(p) = &self.proxy {
+            let _ = p.send_event(crate::app::AppEvent::Msg(Box::new(msg)));
+        }
     }
 }
 

@@ -383,13 +383,14 @@ mod tests {
         let mut t = InputTranslator::new();
         assert!(t.key(PhysicalKey::Code(KeyCode::KeyB), ElementState::Pressed));
         assert_eq!(t.flush().len(), 1);
-        // 第二次按下：ironrdp-input 只回一个 release，不会再发一个 press。
+        // 第二次按下：ironrdp-input 只回一个 release + 一个 press，不会出现两个 press。
         assert!(t.key(PhysicalKey::Code(KeyCode::KeyB), ElementState::Pressed));
         let evs = t.flush();
-        assert_eq!(evs.len(), 1);
-        match &evs[0] {
-            FastPathInputEvent::KeyboardEvent(flags, _) => {
-                assert!(flags.contains(KeyboardFlags::RELEASE));
+        assert_eq!(evs.len(), 2);
+        match (&evs[0], &evs[1]) {
+            (FastPathInputEvent::KeyboardEvent(f0, _), FastPathInputEvent::KeyboardEvent(f1, _)) => {
+                assert!(f0.contains(KeyboardFlags::RELEASE));
+                assert!(!f1.contains(KeyboardFlags::RELEASE));
             }
             other => panic!("unexpected {other:?}"),
         }

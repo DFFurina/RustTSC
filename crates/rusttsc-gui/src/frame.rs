@@ -156,11 +156,12 @@ impl FrameBuf {
         if c.is_empty() || c != r {
             return false;
         }
-        let dstride = self.img.stride;
-        let need = c.y as usize * sstride + c.x as usize * 4 + c.w as usize * 4;
+        // 源里必须真有这么多行、每行真有这么多像素。
+        let need = (c.y + c.h - 1) as usize * sstride + (c.x + c.w) as usize * 4;
         if src.len() < need {
             return false;
         }
+        let dstride = self.img.stride;
         for i in 0..c.h {
             let so = (c.y + i) as usize * sstride + c.x as usize * 4;
             let dofs = (c.y + i) as usize * dstride + c.x as usize * 4;
@@ -261,12 +262,32 @@ mod tests {
         f.clear_damage();
         // 2x1 的 BGRA 源，alpha 故意非零。
         let src = [1u8, 2, 3, 0xff, 4, 5, 6, 0xff];
-        assert!(f.blit_bgra(&src, 8, Rect::new(1, 0, 2, 1)));
+        assert!(f.blit_bgra(&src, 8, Rect::new(0, 0, 2, 1)));
         let d = &f.image().data;
-        assert_eq!(&d[4..8], &[1, 2, 3, 0]);
-        assert_eq!(&d[8..12], &[4, 5, 6, 0]);
+        assert_eq!(&d[0..4], &[1, 2, 3, 0]);
+        assert_eq!(&d[4..8], &[4, 5, 6, 0]);
         // 没写的像素保持 0。
-        assert_eq!(&d[0..4], &[0, 0, 0, 0]);
+        assert_eq!(&d[8..12], &[0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn blit_honours_source_stride_and_offset() {
+        let mut f = FrameBuf::new(8, 2).unwrap();
+        // 8 像素宽、行距 40（每行右边 8 字节填充）的源。
+        let mut src = vec![0u8; 40 * 2];
+        let mut put = |s: &mut [u8], x: usize, y: usize, px: [u8; 4]| {
+            let ofs = y * 40 + x * 4;
+            s[ofs..ofs + 4].copy_from_slice(&px);
+        };
+        put(&mut src, 0, 0, [1, 2, 3, 0xff]);
+        put(&mut src, 5, 1, [10, 11, 12, 0xff]);
+
+        assert!(f.blit_bgra(&src, 40, Rect::new(5, 1, 1, 1)));
+        let ofs = f.image().stride + 5 * 4;
+        assert_eq!(&f.image().data[ofs..ofs + 4], &[10, 11, 12, 0]);
+        // 填充区不该被搬进来。
+        assert_eq!(&f.image().data[0..4], &[0, 0, 0, 0]);
+        assert_eq!(&f.image().data[f.image().stride..f.image().stride + 4], &[0, 0, 0, 0]);
     }
 
     #[test]
@@ -276,6 +297,8 @@ mod tests {
         assert!(!f.blit_bgra(&src, 16, Rect::new(3, 3, 2, 1)));
         assert!(!f.blit_bgra(&[], 16, Rect::new(0, 0, 1, 1)));
         assert!(!f.blit_bgra(&src, 16, Rect::EMPTY));
+        // 源缓冲比声明的区域小：必须拒绝，不能越界读。
+        assert!(!f.blit_bgra(&src[..12], 16, Rect::new(0, 0, 2, 2)));
     }
 
     #[test]

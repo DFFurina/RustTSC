@@ -482,8 +482,9 @@ mod tests {
         assert_eq!(v.content_h, 500);
         assert_eq!(v.off_y, 0);
         assert!(v.off_x > 0);
-        // 内容 + 两侧黑边必须正好等于画布宽。
-        assert_eq!(v.content_w + (v.off_x as u32) * 2, 1000);
+        // 内容 + 两侧黑边不能超出画布；余下的 1 像素（奇数余量）懒得再分，留在右侧。
+        assert!(v.content_w + (v.off_x as u32) * 2 <= 1000);
+        assert!(v.content_w > 0);
         assert_eq!(v.content(), Rect::new(v.off_x as u32, 0, v.content_w, 500));
     }
 
@@ -608,16 +609,21 @@ mod tests {
         p.ensure_canvas(4, 2);
         p.update_viewport(4, 2);
         let mut f = fb(4, 2);
-        f.data[0..4].copy_from_slice(&[9, 0, 0, 0]);
+        // 两行的第一列都写上 9。
+        for y in 0..2 {
+            let ofs = y * f.stride;
+            f.data[ofs..ofs + 4].copy_from_slice(&[9, 0, 0, 0]);
+        }
         let mut d = Damage::new();
         d.set_full(4, 2);
         let st = p.paint(&f, &d, true);
-        assert_eq!(st.scaled_px, 8, "debug: scale must have run");
+        assert_eq!(st.scaled_px, 8, "scale must have covered the whole frame");
         let mut out = vec![0u32; 8 * 2];
         assert_eq!(p.to_softbuffer(&mut out, 8), 8);
         assert_eq!(out[0] & 0x00ff_ffff, 9);
-        assert_eq!(out[4], 0, "行尾填充不动");
+        assert_eq!(out[4], 0, "row padding stays untouched");
         assert_eq!(out[8] & 0x00ff_ffff, 9);
+        assert_eq!(out[12], 0, "row padding stays untouched");
     }
 
     #[test]

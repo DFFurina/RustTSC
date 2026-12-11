@@ -66,9 +66,9 @@ pub fn run(args: cli::Args) -> Result<(), String> {
         .build()
         .map_err(|e| format!("event loop unavailable: {e}"))?;
     let clock = app::StartupClock::start();
-    // proxy 必须在事件循环启动前建好，后台线程用它唤醒主线程。
-    let proxy = event_loop.create_proxy();
-    let mut app = app::App::new(args, clock, proxy);
+    let mut app = app::App::new(args, clock);
+    // proxy 要在事件循环启动前建好：后台线程用它唤醒主线程。
+    app.set_proxy(event_loop.create_proxy());
     event_loop
         .run_app(&mut app)
         .map_err(|e| format!("event loop failed: {e}"))
