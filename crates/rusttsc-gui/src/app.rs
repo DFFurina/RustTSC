@@ -814,6 +814,8 @@ mod tests {
         });
         let tolerance = if calib == 0 { 0 } else { 100 };
 
+        // 先记下已呈现帧数，最后断言增量，避免把预热帧数写死（写死过一次，错了 8）。
+        let presents_before = p.stats().presents;
         let (allocs, frames) = count_allocs(|| {
             let mut a = 0u32;
             for i in 0..200u32 {
@@ -860,7 +862,11 @@ mod tests {
             best <= tolerance,
             "frame pipeline allocated {best} times over 200 frames (first {allocs}, second {allocs2}, tolerance {tolerance}, calibration {calib})"
         );
-        assert_eq!(p.stats().presents, 416);
+        assert_eq!(
+            p.stats().presents - presents_before,
+            400,
+            "two measured runs of 200 frames must present exactly 400 times"
+        );
     }
 
     #[test]
