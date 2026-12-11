@@ -1042,7 +1042,7 @@ mod tests {
             &mut ra,
         )
         .unwrap();
-        // REGULAR_COLOR_RUN(0x03) run=4，随后 4 个像素
+        // REGULAR_COLOR_RUN(0x03) run=4，随后 4 个像素，行刚好填满。
         let mut v = [0u8; 9];
         v[0] = 0x03 | (4 << 5);
         v[1..9].copy_from_slice(&raw);
@@ -1058,10 +1058,11 @@ mod tests {
 
     #[test]
     fn rle_second_row_xor_path() {
-        // 首行：FGBG image run=2 mask=0x01 -> [白, 黑]；次行：BG run=2 -> 拷贝上一行。
+        // 首行：REGULAR_COLOR_RUN(0x03) run=2 写 [白, 白]。
+        // 次行：REGULAR_BG_RUN(0x00) run=2 -> 整行拷贝上一行。
         let mut f = Frame::new(2, 2, PixelFmt::Bgra8888).unwrap();
         let mut sc = BitmapScratch::new(8);
-        let v = [0x42, 0x01, 0x02];
+        let v = [0x03 | (3 << 5), 0xFF, 0xFF, 0xFF, 0xFF, 0x02];
         decode_rle(
             &v,
             BitmapJob::new(2, 2, BitDepth::Bpp16, true, 0, 0),
@@ -1088,6 +1089,28 @@ mod tests {
             &mut f,
         );
         assert!(r.is_ok(), "{r:?}");
+    }
+
+    /// 诊断：直接解一行的内部缓冲，打印解码结果。
+    #[test]
+    fn dump_rle_row() {
+        let mut sc = BitmapScratch::new(8);
+        let mut f = Frame::new(2, 1, PixelFmt::Bgra8888).unwrap();
+        for (name, v) in [
+            ("colorrun_last", &[0x02u8, 0x23, 0xFF, 0xFF][..]),
+            (
+                "colorrow_full",
+                &[0x03 | (2 << 5), 0x1F, 0x00, 0xFF, 0x7F][..],
+            ),
+        ] {
+            let r = decode_rle(
+                v,
+                BitmapJob::new(2, 1, BitDepth::Bpp16, true, 0, 0),
+                &mut sc,
+                &mut f,
+            );
+            println!("{name}: {r:?} px={:?}", &f.data[0..8]);
+        }
     }
 
     #[test]
@@ -1145,17 +1168,52 @@ mod tests {
         assert_eq!(f.data[7], 0xFF);
     }
 
+    /// 诊断：4bpp 偏移裁剪路径。
+    #[test]
+    fn dump_4bpp() {
+        let mut sc = BitmapScratch::new(8);
+        sc.set_palette(&[0, 0, 0, 0xFF, 10, 10, 10, 0xFF, 20, 20, 20, 0xFF]);
+        let mut out = vec![0u8; 32];
+        let n = unpack_4(&[0x01, 0x23], 1, 2, &sc.pal[..], &mut out);
+        println!("unpack n={n} out={:?}", &out[0..16]);
+
+        let mut f = Frame::new(2, 1, PixelFmt::Bgra8888).unwrap();
+        let job =
+            BitmapJob::new(4, 1, BitDepth::Bpp4, false, 0, 0).with_clip(Rect::new(1, 0, 2, 1));
+        let r = decode_raw(&[0x01, 0x23], job, &mut sc, &mut f);
+        println!("decode r={r:?} frame={:?}", &f.data[0..8]);
+    }
+
     #[test]
     fn raw_4bpp_offset_clip() {
         let mut f = Frame::new(2, 1, PixelFmt::Bgra8888).unwrap();
         let mut sc = BitmapScratch::new(8);
         sc.set_palette(&[0, 0, 0, 0xFF, 10, 10, 10, 0xFF, 20, 20, 20, 0xFF]);
-        // 位图 4 像素：0x01 0x23 -> 索引 0,1,2,3；只贴第 1、2 个像素
+        // 位图 4 像素：0x01 0x23 -> 索引 0,1,2,3。
+        // 目标帧只有 2 像素宽，裁剪窗口是位图的第 1..3 像素，
+        // 与 2 像素宽的帧求交后只剩位图第 1 个像素，落在帧 x=1。
         let job =
             BitmapJob::new(4, 1, BitDepth::Bpp4, false, 0, 0).with_clip(Rect::new(1, 0, 2, 1));
-        decode_raw(&[0x01, 0x23], job, &mut sc, &mut f).unwrap();
-        assert_eq!(f.data[0], 10);
-        assert_eq!(f.data[4], 20);
+        let r = decode_raw(&[0x01, 0x23], job, &mut sc, &mut f).unwrap();
+        assert_eq!(r, Rect::new(1, 0, 1, 1));
+        assert_eq!(f.data[0], 0);
+        assert_eq!(&f.data[4..8], &[10, 10, 10, 0xFF]);
+    }
+
+    /// 4bpp 在不裁剪时按整行展开。
+    #[test]
+    fn raw_4bpp_offset_full() {
+        let mut f = Frame::new(4, 1, PixelFmt::Bgra8888).unwrap();
+        let mut sc = BitmapScratch::new(8);
+        sc.set_palette(&[0, 0, 0, 0xFF, 10, 10, 10, 0xFF, 20, 20, 20, 0xFF]);
+        // 从位图第 1 个像素开始贴 4 个像素：索引 1,2,3,0
+        let job = BitmapJob::new(4, 1, BitDepth::Bpp4, false, -1, 0);
+        let r = decode_raw(&[0x01, 0x23], job, &mut sc, &mut f).unwrap();
+        assert_eq!(r, Rect::new(0, 0, 3, 1));
+        assert_eq!(&f.data[0..4], &[10, 10, 10, 0xFF]);
+        assert_eq!(&f.data[4..8], &[20, 20, 20, 0xFF]);
+        assert_eq!(&f.data[8..12], &[0, 0, 0, 0xFF]);
+        assert_eq!(&f.data[12..16], &[0, 0, 0, 0]);
     }
 
     #[test]
@@ -1230,11 +1288,15 @@ mod tests {
     fn raw_20bpp_two_pixels() {
         let mut f = Frame::new(2, 1, PixelFmt::Bgra8888).unwrap();
         let mut sc = BitmapScratch::new(8);
-        // 像素0: R=31（位 10..15）；像素1: B=31（位 15..20）
-        let v: u64 = (31u64 << 10) | (31u64 << 15);
-        let b = v.to_le_bytes();
+        // 5 字节一组：像素0 = 位 0..20（BGR 各 5 位，这里 R=31），
+        // 像素1 = 位 20..40（这里 B=31）。两组各 5 字节。
+        let g0: u32 = 31u32 << 10; // R=31
+        let g1: u32 = 31u32; // B=31
+        let mut b = [0u8; 10];
+        b[0..5].copy_from_slice(&g0.to_le_bytes()[..5]);
+        b[5..10].copy_from_slice(&g1.to_le_bytes()[..5]);
         decode_raw(
-            &b[..5],
+            &b,
             BitmapJob::new(2, 1, BitDepth::Bpp20, false, 0, 0),
             &mut sc,
             &mut f,

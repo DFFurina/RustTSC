@@ -148,10 +148,10 @@ impl CaptureBackend {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum ScaleMode {
-    /// 最近邻，最快。
-    Nearest,
-    /// 双线性，质量好一点。
+    /// 最近邻，最快，低占用优先时的默认值。
     #[default]
+    Nearest,
+    /// 双线性，质量好一点，1080p 上单帧几毫秒到几十毫秒。
     Bilinear,
 }
 
@@ -173,6 +173,8 @@ pub struct CaptureCfg {
     pub max_height: u16,
     /// 空闲时的轮询间隔（毫秒），越小越灵敏、越费 CPU。
     pub idle_poll_ms: u64,
+    /// 长时间空闲后的轮询间隔（毫秒）；输入事件仍会立刻唤醒采集。
+    pub deep_idle_poll_ms: u64,
     /// 有活动时的轮询间隔（毫秒）。
     pub active_poll_ms: u64,
     /// 连续多少毫秒无变化后回到空闲间隔。
@@ -187,6 +189,13 @@ pub struct CaptureCfg {
     pub window_title: Option<String>,
 }
 
+impl CaptureCfg {
+    /// 进入「深度空闲」的等待时长：空闲时长 + 3 秒。
+    pub fn deep_idle_after_ms(&self) -> u64 {
+        self.idle_after_ms.saturating_add(3000)
+    }
+}
+
 impl Default for CaptureCfg {
     fn default() -> Self {
         Self {
@@ -197,6 +206,7 @@ impl Default for CaptureCfg {
             max_width: MAX_DESKTOP,
             max_height: MAX_DESKTOP,
             idle_poll_ms: 200,
+            deep_idle_poll_ms: 1000,
             active_poll_ms: 16,
             idle_after_ms: 1500,
             dirty_merge_ms: 24,

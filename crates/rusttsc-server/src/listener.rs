@@ -24,14 +24,32 @@ pub struct Listener {
 }
 
 impl Listener {
-    /// 绑定并准备监听。
-    pub async fn bind(cfg: crate::Config, hub: Arc<Hub>) -> Result<Self> {
+    /// 绑定并准备监听：先把套接字挂起来，再做证书与采集初始化，监听开始得越早越好。
+    pub async fn bind(cfg: crate::Config) -> Result<Self> {
         let addr = cfg.socket_addr()?;
-        let sessions = Sessions::new(cfg, hub)?;
         let listener = TcpListener::bind(addr).await.map_err(|e| {
             ServerError::Io(std::io::Error::new(e.kind(), format!("bind {addr}: {e}")))
         })?;
         let local = listener.local_addr()?;
+        let sessions = Sessions::new(cfg)?;
+        let (stop, _rx) = watch::channel(false);
+        info!(%local, "listening");
+        Ok(Self {
+            sessions,
+            stop,
+            listener,
+            local,
+        })
+    }
+
+    /// 用外部采集体绑定（测试或自检里复用屏幕会话）。
+    pub async fn bind_with_hub(cfg: crate::Config, hub: Arc<Hub>) -> Result<Self> {
+        let addr = cfg.socket_addr()?;
+        let listener = TcpListener::bind(addr).await.map_err(|e| {
+            ServerError::Io(std::io::Error::new(e.kind(), format!("bind {addr}: {e}")))
+        })?;
+        let local = listener.local_addr()?;
+        let sessions = Sessions::with_hub(cfg, hub)?;
         let (stop, _rx) = watch::channel(false);
         info!(%local, "listening");
         Ok(Self {
@@ -126,7 +144,6 @@ impl Listener {
 mod tests {
     use super::*;
     use crate::config::{CaptureBackend, Config};
-    use std::sync::atomic::AtomicBool;
 
     #[tokio::test]
     async fn binds_ephemeral_port() {
@@ -135,11 +152,7 @@ mod tests {
         cfg.port = 0;
         cfg.capture.backend = CaptureBackend::Gdi;
         cfg.tls.enabled = false;
-        let hub = match Hub::open(&cfg.capture, Arc::new(AtomicBool::new(false))) {
-            Ok(h) => h,
-            Err(_) => return,
-        };
-        let l = match Listener::bind(cfg, hub).await {
+        let l = match Listener::bind(cfg).await {
             Ok(l) => l,
             Err(e) => {
                 eprintln!("skip bind test: {e}");

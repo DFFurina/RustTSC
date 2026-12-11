@@ -3143,7 +3143,7 @@ dependencies = [
  "signature 2.2.0",
  "thiserror 2.0.21",
  "tracing",
- "winreg 0.52.0",
+ "winreg",
 ]
 
 [[package]]
@@ -3329,7 +3329,6 @@ dependencies = [
  "tracing",
  "windows 0.101.0",
  "windows-service",
- "winreg 0.56.0",
 ]
 
 [[package]]
@@ -4881,16 +4880,6 @@ checksum = "a277a57398d4bfa075df44f501a17cfdf8542d224f0d36095a2adc7aee4ef0a5"
 dependencies = [
  "cfg-if",
  "windows-sys 0.48.0",
-]
-
-[[package]]
-name = "winreg"
-version = "0.56.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d6f32a0ff4a9f6f01231eb2059cc85479330739333e0e58cadf03b6af2cca10"
-dependencies = [
- "cfg-if",
- "windows-sys 0.61.2",
 ]
 
 [[package]]

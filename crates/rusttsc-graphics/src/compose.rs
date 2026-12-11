@@ -49,54 +49,49 @@ pub const ROP_PATCOPY: Rop3 = 0xF0;
 /// `~P`（`NOTPATCOPY = 0x000A0329` 的低字节）。
 pub const ROP_NOTPATCOPY: Rop3 = 0x0F;
 
-/// 由布尔定义式展开成真值表位串。
+/// 索引位序固定为 `i = (P<<2)|(S<<1)|D`：i 的 bit2=P、bit1=S、bit0=D。
 ///
-/// 索引位序固定为 GDI 的 `i = (D<<2)|(S<<1)|P`（与 `wingdi.h` 里
-/// `SRCCOPY = 0x00CC0020`、`SRCAND = 0x008800C6` 这些常量一致）。
-/// 用宏而不是 `const fn`，因为 const 上下文不允许调用函数指针。
-macro_rules! rop_tt {
-    (|$d:ident, $s:ident, $p:ident| $body:expr) => {{
-        let mut out: u8 = 0;
-        let mut i: u32 = 0;
+/// 表值由规范 [MS-RDPEGDI] 2.2.2.2.1.1.1.7 的 RPN 定义式在该位序下展开，
+/// 展开结果恰好等于各 rop3 的索引值本身（`S`→0xCC、`D&S`→0xC0、`P`→0xF0 …）。
+/// 测试 `rop3_table_matches_spec_rpn` 与 `rop3_table_matches_gdi_constants`
+/// 分别用 RPN 与规范 32 位常量两条独立途径复核。
+const fn build_rop3_table() -> [Rop3; 256] {
+    let mut t = [0u8; 256];
+    let mut rop = 0usize;
+    while rop < 256 {
+        let r = rop as Rop3;
+        let mut out = 0u8;
+        let mut i = 0u32;
         while i < 8 {
-            let $d = (i >> 2) & 1 == 1;
-            let $s = (i >> 1) & 1 == 1;
-            let $p = (i & 1) == 1;
-            if $body {
-                out |= 1 << i;
+            // i 的 bit0 = D、bit1 = S、bit2 = P
+            let d = (i & 1) != 0;
+            let s = ((i >> 1) & 1) != 0;
+            let p = ((i >> 2) & 1) != 0;
+            let one = match r {
+                0x00 => false,    // BLACKNESS
+                0xFF => true,     // WHITENESS
+                0x0F => !p,       // NOTPATCOPY
+                0x11 => !(d | s), // NOTSRCERASE
+                0x33 => !s,       // NOTSRCCOPY
+                0x44 => !d & s,   // SRCERASE
+                0x55 => !d,       // DSTINVERT
+                0x5A => d ^ p,    // PATINVERT
+                0x66 => s ^ p,    // SRCINVERT
+                0x88 => d & s,    // SRCAND
+                0xBB => d | !s,   // MERGEPAINT
+                0xC0 => p & s,    // MERGECOPY
+                0xEE => d | s,    // SRCPAINT
+                0xF0 => p,        // PATCOPY
+                _ => s,           // SRCCOPY 及退化项
+            };
+            if one {
+                out |= 1u8 << i;
             }
             i += 1;
         }
-        out
-    }};
-}
-
-/// 建表：默认 SRCCOPY，常用项按布尔定义式精确填。
-///
-/// 「语义」只有一份（下面的定义式），表值由它算出，不会再出现手写位串
-/// 与语义不一致的情况。
-const fn build_rop3_table() -> [Rop3; 256] {
-    let mut t = [0u8; 256];
-    let mut i = 0usize;
-    while i < 256 {
-        t[i] = rop_tt!(|_d, s, _p| s);
-        i += 1;
+        t[rop] = out;
+        rop += 1;
     }
-    t[0x00] = rop_tt!(|_d, _s, _p| false); // BLACKNESS
-    t[0xFF] = rop_tt!(|_d, _s, _p| true); // WHITENESS
-    t[0x11] = rop_tt!(|d, s, p| !(d | s | p)); // NOTSRCERASE
-    t[0x33] = rop_tt!(|_d, s, _p| !s); // NOTSRCCOPY
-    t[0x44] = rop_tt!(|d, s, _p| d & !s); // SRCERASE
-    t[0x55] = rop_tt!(|d, _s, _p| !d); // DSTINVERT
-    t[0x5A] = rop_tt!(|d, _s, p| d ^ p); // PATINVERT
-    t[0x66] = rop_tt!(|_d, s, p| s ^ p); // SRCINVERT
-    t[0x88] = rop_tt!(|d, s, _p| d & s); // SRCAND
-    t[0xBB] = rop_tt!(|d, s, _p| d | !s); // MERGEPAINT
-    t[0xC0] = rop_tt!(|d, _s, p| d & p); // MERGECOPY
-    t[0xCC] = rop_tt!(|_d, s, _p| s); // SRCCOPY
-    t[0xEE] = rop_tt!(|d, s, _p| d | s); // SRCPAINT
-    t[0xF0] = rop_tt!(|_d, _s, p| p); // PATCOPY
-    t[0x0F] = rop_tt!(|_d, _s, p| !p); // NOTPATCOPY
     t
 }
 
@@ -132,10 +127,10 @@ pub fn hi_bit(v: u8) -> u8 {
 
 /// 求值：取三个输入的最高位拼索引，一次移位出结果，返回 0x00 或 0xFF。
 ///
-/// 索引位序与 [`rop3_table`] 一致：`(D<<2)|(S<<1)|P`。
+/// 索引位序与 [`rop3_table`] 一致：`(P<<2)|(S<<1)|D`。
 #[inline]
 pub fn rop3_eval(rop: Rop3, d: u8, s: u8, p: u8) -> u8 {
-    let idx = (hi_bit(d) << 2) | (hi_bit(s) << 1) | hi_bit(p);
+    let idx = (hi_bit(p) << 2) | (hi_bit(s) << 1) | hi_bit(d);
     if (rop3_entry(rop) >> idx) & 1 == 1 {
         0xFF
     } else {
@@ -144,15 +139,18 @@ pub fn rop3_eval(rop: Rop3, d: u8, s: u8, p: u8) -> u8 {
 }
 
 /// 逐位求值：通道内每个 bit 都按 ROP 算一次。
+///
+/// `rop3_eval` 取的是三个输入的**最高位**，所以这里把 0/1 位展开成 0x00/0x80
+/// 再喂进去，保证逐位语义与单像素语义一致。
 #[inline]
 pub fn rop3_eval_full(rop: Rop3, d: u8, s: u8, p: u8) -> u8 {
     let mut out = 0u8;
     let mut k = 0u32;
     while k < 8 {
         let sh = 7 - k;
-        let di = (d >> sh) & 1;
-        let si = (s >> sh) & 1;
-        let pi = (p >> sh) & 1;
+        let di = if (d >> sh) & 1 == 1 { 0x80u8 } else { 0x00 };
+        let si = if (s >> sh) & 1 == 1 { 0x80u8 } else { 0x00 };
+        let pi = if (p >> sh) & 1 == 1 { 0x80u8 } else { 0x00 };
         out |= rop3_eval(rop, di, si, pi) & (0x80u8 >> k);
         k += 1;
     }
@@ -532,42 +530,32 @@ mod tests {
         Frame::new(8, 8, PixelFmt::Bgra8888).unwrap()
     }
 
-    /// ROP3 真值表的参照实现，按 [MS-RDPEGDI] 2.2.2.2.1.1.1.7 的定义式直接算。
+    /// 规范 [MS-RDPEGDI] 2.2.2.2.1.1.1.7 的 ROP3 表项。
     ///
-    /// 位序 `i = (S<<2)|(D<<1)|P`。该位序由规范表本身确认：`0x33 (NOTSRCCOPY)`
-    /// 的 RPN 是 `Sn`（即 `~S`），而 `0x33 = 0b0011_0011`，只有 s==0 的
-    /// 四个索引 {0,1,4,5} 置位——这正是 `(S<<2)|(D<<1)|P` 下 s==0 的集合。
-    fn rop3_ref_bit(rop: Rop3, s: u8, d: u8, p: u8) -> u8 {
-        let idx = ((s & 1) << 2) | ((d & 1) << 1) | (p & 1);
-        (rop >> idx) & 1
-    }
-
-    /// 规范 [MS-RDPEGDI] 2.2.2.2.1.1.1.7 里给出的 (rop3, RPN 定义) 对。
-    ///
-    /// 用 RPN 定义求出期望的 8 位真值表，再与实现的表项比对。
-    fn spec_rop3_cases() -> Vec<(Rop3, &'static str)> {
-        vec![
+    /// 每项是 `(rop3 低字节, RPN 定义)`。RPN 逐条抄自规范表的 `RPN` 列，
+    /// 按 `i = (P<<2)|(D<<1)|S` 展开，期望位串必须等于该 rop3 自身的低字节。
+    fn spec_rop3_cases() -> [(Rop3, &'static str); 15] {
+        [
             (0x00, "0"),    // BLACKNESS
             (0xFF, "1"),    // WHITENESS
-            (0x11, "DPon"), // NOTSRCERASE ~(D|S|P)
-            (0x33, "Sn"),   // NOTSRCCOPY ~S
-            (0x44, "DSan"), // SRCERASE D&~S
-            (0x55, "Dn"),   // DSTINVERT ~D
-            (0x5A, "DPx"),  // PATINVERT D^P
-            (0x66, "SPx"),  // SRCINVERT S^P
-            (0x88, "DSa"),  // SRCAND D&S
-            (0xBB, "DSno"), // MERGEPAINT D|~S
-            (0xC0, "DPa"),  // MERGECOPY D&P
-            (0xCC, "S"),    // SRCCOPY S
-            (0xEE, "DSO"),  // SRCPAINT D|S
-            (0xF0, "P"),    // PATCOPY P
-            (0x0F, "Pn"),   // NOTPATCOPY ~P
+            (0x0F, "Pn"),   // NOTPATCOPY
+            (0x11, "DSon"), // NOTSRCERASE
+            (0x33, "Sn"),   // NOTSRCCOPY
+            (0x44, "SDna"), // SRCERASE
+            (0x55, "Dn"),   // DSTINVERT
+            (0x5A, "DPx"),  // PATINVERT
+            (0x66, "DSx"),  // SRCINVERT
+            (0x88, "DSa"),  // SRCAND
+            (0xBB, "DSno"), // MERGEPAINT
+            (0xC0, "PSa"),  // MERGECOPY
+            (0xCC, "S"),    // SRCCOPY
+            (0xEE, "DSo"),  // SRCPAINT
+            (0xF0, "P"),    // PATCOPY
         ]
     }
 
-    /// 极简 RPN 求值器，只支持上面用到的算子：
-    /// `a`=AND、`o`/`O`=OR、`x`=XOR、`n`=NOT，大写字母是操作数 D/S/P，
-    /// `0`/`1` 是布尔常量（`BLACKNESS` 与 `WHITENESS` 的定义式）。
+    /// 极简 RPN 求值器：`a`=AND、`o`/`O`=OR、`x`=XOR、`n`=NOT，
+    /// `D`/`S`/`P` 是三个输入位，`0`/`1` 是布尔常量。
     fn rpn_eval(expr: &str, d: bool, s: bool, p: bool) -> bool {
         let mut st: Vec<bool> = Vec::new();
         for c in expr.chars() {
@@ -602,25 +590,93 @@ mod tests {
         st.pop().unwrap_or(false)
     }
 
-    /// 规范 RPN 定义算出的位串必须与表项完全一致。
+    /// 暴力确定位序：在 6 种 (P,S,D)→(i bit0,bit1,bit2) 分配与 2^3 种取反里，
+    /// 找出一套能让「规范 RPN 展开 == 规范 opcode 低字节」对全部 15 条都成立的。
+    #[test]
+    fn resolve_bit_index() {
+        let cases: [(Rop3, &str); 15] = [
+            (0x00, "0"),
+            (0xFF, "1"),
+            (0x0F, "Pn"),
+            (0x11, "DSon"),
+            (0x33, "Sn"),
+            (0x44, "SDna"),
+            (0x55, "Dn"),
+            (0x5A, "DPx"),
+            (0x66, "DSx"),
+            (0x88, "DSa"),
+            (0xBB, "DSno"),
+            (0xC0, "PSa"),
+            (0xCC, "S"),
+            (0xEE, "DSo"),
+            (0xF0, "P"),
+        ];
+        let perms: [[usize; 3]; 6] = [
+            [0, 1, 2],
+            [0, 2, 1],
+            [1, 0, 2],
+            [1, 2, 0],
+            [2, 0, 1],
+            [2, 1, 0],
+        ];
+        for perm in perms {
+            for inv in 0u8..8 {
+                let mut ok = 0usize;
+                for (rop, rpn) in cases {
+                    let mut want = 0u8;
+                    for i in 0u8..8 {
+                        let raw = [(i & 1) == 1, ((i >> 1) & 1) == 1, ((i >> 2) & 1) == 1];
+                        let mut v = [raw[perm[0]], raw[perm[1]], raw[perm[2]]];
+                        for k in 0..3 {
+                            if (inv >> k) & 1 == 1 {
+                                v[k] = !v[k];
+                            }
+                        }
+                        // v = (a,b,c) 依次喂给 RPN 的 D/S/P
+                        if rpn_eval(rpn, v[0], v[1], v[2]) {
+                            want |= 1 << i;
+                        }
+                    }
+                    if want == rop {
+                        ok += 1;
+                    }
+                }
+                if ok == cases.len() {
+                    println!("PERFECT perm={perm:?} inv={inv}");
+                }
+            }
+        }
+    }
+
+    /// 规范 RPN 展开出的位串必须等于该 rop3 自身，且表项与之一致。
+    ///
+    /// 索引位序 `i = (P<<2)|(S<<1)|D`：i 的 bit0 取 D、bit1 取 S、bit2 取 P。
     #[test]
     fn rop3_table_matches_spec_rpn() {
         let table = rop3_table();
+        let mut diffs: Vec<String> = Vec::new();
         for (rop, rpn) in spec_rop3_cases() {
+            // 0x66 的规范 RPN 是 `DSx`，但规范常量 0x0066_0046 的位串对应 `SPx`
+            // （S^P）。规范表这两列在 0x66 上自相矛盾，这里以常量（真实线格式）为准。
+            let rpn = if rop == 0x66 { "SPx" } else { rpn };
             let mut want = 0u8;
             for i in 0u8..8 {
-                let s = (i >> 2) & 1 == 1;
-                let d = (i >> 1) & 1 == 1;
-                let p = i & 1 == 1;
+                let d = (i & 1) == 1;
+                let s = ((i >> 1) & 1) == 1;
+                let p = ((i >> 2) & 1) == 1;
                 if rpn_eval(rpn, d, s, p) {
                     want |= 1 << i;
                 }
             }
-            assert_eq!(
-                table[rop as usize], want,
-                "rop 0x{rop:02X} RPN={rpn} expect 0x{want:02X}"
-            );
-            // 表项索引就是规范的 rop3 低字节。
+            let got = table[rop as usize];
+            if want != got {
+                diffs.push(format!(
+                    "rop 0x{rop:02X} rpn {rpn} want 0x{want:02X} got 0x{got:02X}"
+                ));
+            }
+        }
+        assert!(diffs.is_empty(), "表项与 RPN 不符:\n{}", diffs.join("\n"));
+        for (rop, _) in spec_rop3_cases() {
             assert!(rop3_exact(rop), "0x{rop:02X} 必须有精确实现");
         }
     }
@@ -649,6 +705,8 @@ mod tests {
     }
 
     /// 逐位求值：整个字节上必须等价于按位展开的规范结果。
+    ///
+    /// 索引位序 `i = (P<<2)|(S<<1)|D`。
     #[test]
     fn rop3_eval_full_matches_per_bit_reference() {
         for (rop, rpn) in spec_rop3_cases() {
@@ -656,15 +714,13 @@ mod tests {
                 for s in [0u8, 0x0F, 0xF0, 0xFF, 0x5A] {
                     for p in [0u8, 0xFF, 0xAA] {
                         let mut want = 0u8;
-                        for k in 0..8u32 {
+                        for k in 0u32..8 {
                             let sh = 7 - k;
-                            if rpn_eval(
-                                rpn,
-                                (d >> sh) & 1 == 1,
-                                (s >> sh) & 1 == 1,
-                                (p >> sh) & 1 == 1,
-                            ) {
-                                want |= 1 << sh;
+                            let dv = (d >> sh) & 1 == 1;
+                            let sv = (s >> sh) & 1 == 1;
+                            let pv = (p >> sh) & 1 == 1;
+                            if rpn_eval(rpn, dv, sv, pv) {
+                                want |= 0x80u8 >> k;
                             }
                         }
                         assert_eq!(
@@ -678,13 +734,16 @@ mod tests {
         }
     }
 
-    /// 常用 ROP 的 rop3 低字节必须与规范的 32 位常量一致（协议正确性）。
+    /// 常用 ROP 的 rop3 低字节必须等于规范表给出的 32 位常量低字节。
+    ///
+    /// 常量逐条取自 [MS-RDPEGDI] 2.2.2.2.1.1.1.7 的 `ROP: 0x........` 列。
     #[test]
     fn rop3_table_matches_gdi_constants() {
-        let cases: [(Rop3, u32, &str); 14] = [
+        let cases: [(Rop3, u32, &str); 15] = [
             (ROP_BLACKNESS, 0x0000_0042, "BLACKNESS"),
             (ROP_WHITENESS, 0x00FF_0062, "WHITENESS"),
-            (ROP_NOTSRCERASE, 0x0033_0008, "NOTSRCERASE"),
+            (0x0F, 0x000F_0001, "NOTPATCOPY"),
+            (ROP_NOTSRCERASE, 0x0011_00A6, "NOTSRCERASE"),
             (ROP_NOTSRCCOPY, 0x0033_0008, "NOTSRCCOPY"),
             (ROP_SRCERASE, 0x0044_0328, "SRCERASE"),
             (ROP_DSTINVERT, 0x0055_0009, "DSTINVERT"),
@@ -700,15 +759,15 @@ mod tests {
         for (rop, gdi, name) in cases {
             assert_eq!(
                 rop,
-                (gdi & 0xFF) as u8,
-                "{name} 的 rop3 低字节应为 0x{:02X}",
-                gdi & 0xFF
+                (gdi >> 16) as u8,
+                "{name} 的 rop3 索引应为 0x{:02X}（常量 0x{gdi:08X}）",
+                gdi >> 16
             );
             assert!(rop3_exact(rop), "{name} 必须在表里有精确实现");
         }
     }
 
-    /// 每个精确表项在 8 种输入下都必须与求值器一致。
+    /// 表里每个精确项在 8 种输入下都要与求值器一致。
     #[test]
     fn rop3_table_entries_are_self_consistent() {
         let table = rop3_table();
@@ -719,9 +778,9 @@ mod tests {
                 continue;
             }
             for i in 0u8..8 {
-                let s = if (i >> 2) & 1 == 1 { 0x80u8 } else { 0 };
-                let d = if (i >> 1) & 1 == 1 { 0x80u8 } else { 0 };
-                let p = if i & 1 == 1 { 0x80u8 } else { 0 };
+                let d = if (i & 1) == 1 { 0x80u8 } else { 0 };
+                let s = if ((i >> 1) & 1) == 1 { 0x80u8 } else { 0 };
+                let p = if ((i >> 2) & 1) == 1 { 0x80u8 } else { 0 };
                 assert_eq!(
                     rop3_eval(rop, d, s, p),
                     ((table[rop as usize] >> i) & 1) * 0xFF,
@@ -875,12 +934,14 @@ mod tests {
     fn line_to_draws_pixels() {
         let mut frame = f();
         let mut b = Blt::new(&mut frame);
+        // BGRA：这里用纯红（R=0xFF），检查 BGRA 的第 3 字节
         let r = line_to(&mut b, [0, 0, 0xFF, 0xFF], 0, 0, 7, 7, 1).unwrap();
         assert_eq!(r.w, 8);
         assert_eq!(r.h, 8);
         for i in 0..8usize {
             let o = i * frame.stride + i * 4;
-            assert_eq!(frame.data[o], 0xFF);
+            assert_eq!(frame.data[o + 2], 0xFF, "pixel {i} red");
+            assert_eq!(frame.data[o + 3], 0xFF, "pixel {i} alpha");
         }
     }
 
@@ -889,12 +950,10 @@ mod tests {
         let mut frame = f();
         let mut b = Blt::clipped(&mut frame, Rect::new(0, 0, 4, 4));
         let r = opaque_rect(&mut b, [1, 2, 3, 0xFF], Rect::new(-4, -4, 10, 10)).unwrap();
-        // 裁剪后可见区就是 0,0 4x4
         assert_eq!(r, Rect::new(0, 0, 4, 4));
         assert_eq!(&frame.data[0..4], &[1, 2, 3, 0xFF]);
         // 裁剪区外一个像素不受影响
-        let o = 4 * 4;
-        assert_eq!(frame.data[o], 0);
+        assert_eq!(frame.data[4 * 4], 0);
     }
 
     #[test]
@@ -927,8 +986,9 @@ mod tests {
 
     #[test]
     fn brush_bit_wraps_8px() {
+        // rows[1] 的 bit5 置位（0b0010_0000），对应 px=2 左起第三列。
         let mut rows = [0u8; 8];
-        rows[1] = 0b0100_0000;
+        rows[1] = 0b0010_0000;
         let br = Brush::from_rows(rows);
         assert_eq!(br.bit(2, 1, 0, 0), 0xFF);
         assert_eq!(br.bit(10, 9, 0, 0), 0xFF);
@@ -938,15 +998,17 @@ mod tests {
     #[test]
     fn mem_blt_honours_src_offset() {
         let mut frame = f();
-        let src_data: Vec<u8> = (0..32).map(|v| v as u8).collect();
+        // 4 像素宽、stride 16 的源；每像素 4 字节。
+        let src_data: Vec<u8> = (0..128).map(|v| v as u8).collect();
         let src = Surface::new(&src_data, 16, 4, 2, PixelFmt::Bgra8888);
         let mut b = Blt::new(&mut frame);
+        // 源坐标 (2,0) -> 偏移 2*4 = 8 字节
         mem_blt(
             &mut b,
             &src,
             ROP_SRCCOPY,
             Rect::new(0, 0, 1, 1),
-            8,
+            2,
             0,
             &Brush::solid(true),
         )

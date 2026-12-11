@@ -899,6 +899,31 @@ mod tests {
     }
 
     #[test]
+    fn frag_buf_reuses_its_allocation() {
+        let mut buf = FragBuf::default();
+        let big = vec![7u8; 4096];
+        for part in frag_split(&big, 512).unwrap() {
+            let _ = buf.feed(&part).unwrap();
+        }
+        let cap = buf.buf.capacity();
+        assert!(
+            cap >= 4096,
+            "buffer must hold the whole message, got cap {cap}"
+        );
+
+        // 第二条消息不能重新分配。
+        let second = vec![9u8; 4096];
+        for part in frag_split(&second, 512).unwrap() {
+            let _ = buf.feed(&part).unwrap();
+        }
+        assert_eq!(
+            buf.buf.capacity(),
+            cap,
+            "steady-state reassembly must not reallocate"
+        );
+    }
+
+    #[test]
     fn raw_dvc_encodes_payload_verbatim() {
         let msg = RawDvc(b"hello".to_vec());
         assert_eq!(msg.size(), 5);

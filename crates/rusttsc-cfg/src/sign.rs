@@ -20,7 +20,7 @@
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine as _;
-use rsa::pkcs1::{DecodeRsaPublicKey, EncodeRsaPublicKey};
+use rsa::pkcs1::DecodeRsaPublicKey;
 use rsa::pkcs1v15::{Signature, SigningKey, VerifyingKey};
 use rsa::signature::{SignatureEncoding, Signer, Verifier};
 use rsa::{RsaPrivateKey, RsaPublicKey};
@@ -146,7 +146,7 @@ pub struct VerifiedSignature {
 ///
 /// 顺序取自公开的 rdpsign 实现所用的保护设置表；mstsc 的验签只依赖
 /// 文件里 `signscope` 与重建串一致，因此顺序必须自洽且与生成端相同。
-pub const PROTECTED_KEYS: &'static [RdpKey] = &[
+pub const PROTECTED_KEYS: &[RdpKey] = &[
     RdpKey::FullAddress,
     RdpKey::AlternateFullAddress,
     RdpKey::Pcb,
@@ -198,7 +198,7 @@ pub const PROTECTED_KEYS: &'static [RdpKey] = &[
 ];
 
 /// 必须存在的保护设置；缺失或为空即判为篡改。
-pub const MANDATORY_KEYS: &'static [RdpKey] = &[RdpKey::FullAddress, RdpKey::AlternateFullAddress];
+pub const MANDATORY_KEYS: &[RdpKey] = &[RdpKey::FullAddress, RdpKey::AlternateFullAddress];
 
 /// 签名内容构造结果。
 #[derive(Debug, Clone, PartialEq)]
@@ -327,13 +327,11 @@ pub fn unwrap_signature(value: &str) -> Result<(u32, Vec<u8>), SignError> {
 // ---------------------------------------------------------------- DER
 
 /// 极简 DER 编码器：只支持构造所需的几种 TLV。
-struct Der(Vec<u8>);
+///
+/// 无状态命名空间：全部是关联函数，不持有数据。
+struct Der;
 
 impl Der {
-    fn new() -> Self {
-        Der(Vec::new())
-    }
-
     /// 裸 TLV。
     fn tlv(tag: u8, body: &[u8]) -> Vec<u8> {
         let mut out = Vec::with_capacity(body.len() + 6);
@@ -436,13 +434,6 @@ impl<'a> DerReader<'a> {
         let tag = self.buf[self.pos];
         self.pos += 1;
         let len = self.read_len()?;
-        if std::env::var_os("RUSTTSC_DBG").is_some() {
-            eprintln!(
-                "DBG next tag={tag:02X} len={len} buf_len={} pos_after_len={}",
-                self.buf.len(),
-                self.pos
-            );
-        }
         if self.pos + len > self.buf.len() {
             return Err(SignError::BadCms("length exceeds buffer".into()));
         }
@@ -456,14 +447,6 @@ impl<'a> DerReader<'a> {
             return Err(SignError::BadCms("truncated length".into()));
         }
         let b = self.buf[self.pos];
-        if std::env::var_os("RUSTTSC_DBG").is_some() {
-            eprintln!(
-                "DBG read_len buf_len={} pos={} first={b:02X} next={:02X?}",
-                self.buf.len(),
-                self.pos,
-                &self.buf[self.pos..(self.pos + 5).min(self.buf.len())]
-            );
-        }
         self.pos += 1;
         if b & 0x80 == 0 {
             return Ok(b as usize);
@@ -724,10 +707,6 @@ fn der_tlv(buf: &[u8], pos: &mut usize) -> Result<(u8, (usize, usize)), SignErro
 
 fn bad_cert_cfg(e: SignError) -> CfgError {
     e.into()
-}
-
-fn bad_cert(e: SignError) -> SignError {
-    SignError::BadCertificateChain(e.to_string())
 }
 
 /// 解析 detached CMS SignedData。
@@ -1052,7 +1031,7 @@ fn verify_inner(file: &RdpFile, policy: &TrustPolicy) -> Result<VerifiedSignatur
         .ok_or_else(|| step(SignError::NoSignatureField))?;
 
     // 2. 类型检查
-    if sig_line.type_char.to_ascii_lowercase() != 's' {
+    if !sig_line.type_char.eq_ignore_ascii_case(&'s') {
         return Err(step(SignError::WrongSignatureType));
     }
 
@@ -1648,6 +1627,7 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
     fn valid_cms_placeholder() -> Vec<u8> {
         vec![0x00; 16]
     }
+    #[test]
     fn decide_allows_trusted_thumbprint() {
         let p = TrustPolicy {
             trusted_thumbprints: vec!["AABB".into()],
@@ -1862,7 +1842,7 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
     fn signed_file_allows_when_thumbprint_trusted() {
         let (key, cert) = self_signed_cert();
         let mut f = minimal_file();
-        sign_file(&mut f, &key, &[cert.clone()]).unwrap();
+        sign_file(&mut f, &key, core::slice::from_ref(&cert)).unwrap();
         let (sha1, _) = cert_thumbprints(&cert);
         let policy = TrustPolicy {
             trusted_thumbprints: vec![sha1],
@@ -1891,10 +1871,12 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
         let (key, cert) = self_signed_cert();
         let mut f = minimal_file();
         sign_file(&mut f, &key, &[cert]).unwrap();
-        // 改动受保护设置：signscope 仍声明它，但待签串变了
+        // 改动受保护设置：signscope 仍声明它，但待签串变了。
+        // 第 7 步（scope 一致性）仍会通过——scope 里照样有 Full Address，
+        // 真正拦住它的是第 9 步的密码学校验：重建出的待签串与签名不匹配。
         f.set(RdpKey::FullAddress, RdpValue::Str("evil.example".into()));
         let e = verify_file(&f, &TrustPolicy::default()).unwrap_err();
-        assert_eq!(e.stage, crate::error::SignStage::MandatorySettings);
+        assert_eq!(e.stage, crate::error::SignStage::Crypto);
     }
 
     #[test]
@@ -1912,7 +1894,7 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
     fn resign_replaces_old_signature() {
         let (key, cert) = self_signed_cert();
         let mut f = minimal_file();
-        sign_file(&mut f, &key, &[cert.clone()]).unwrap();
+        sign_file(&mut f, &key, core::slice::from_ref(&cert)).unwrap();
         let first = f.get_str(RdpKey::Signature).unwrap();
         sign_file(&mut f, &key, &[cert]).unwrap();
         let second = f.get_str(RdpKey::Signature).unwrap();
@@ -1955,104 +1937,6 @@ signscope:s:Full Address,Alternate Full Address\r\n\0";
         let sig = f.get_str(RdpKey::Signature).unwrap();
         assert!(sig.contains(' '), "signature must be space-grouped");
         assert!(sig.len() > 64);
-    }
-
-    /// 测试辅助：按偏移读 DER 长度，返回长度并把 pos 推进到内容起点。
-    fn read_len_at(buf: &[u8], pos: &mut usize) -> usize {
-        eprintln!(
-            "DBG2 read_len_at buf_len={} pos_in={} first={:02X}",
-            buf.len(),
-            *pos,
-            buf[*pos]
-        );
-        let b = buf[*pos];
-        *pos += 1;
-        if b & 0x80 == 0 {
-            return b as usize;
-        }
-        let n = (b & 0x7F) as usize;
-        let mut v = 0usize;
-        for _ in 0..n {
-            v = (v << 8) | buf[*pos] as usize;
-            *pos += 1;
-        }
-        v
-    }
-
-    #[test]
-    fn diag_reader_direct() {
-        let mut f = minimal_file();
-        println!(
-            "DIAG keys={:?}",
-            f.lines
-                .iter()
-                .map(|l| (l.raw_key.clone(), (l.key, l.raw_value.clone())))
-                .collect::<Vec<_>>()
-        );
-        println!(
-            "DIAG full={:?} alt={:?}",
-            f.get_str(RdpKey::FullAddress),
-            f.get_str(RdpKey::AlternateFullAddress)
-        );
-        println!(
-            "DIAG full_display={:?} alt_display={:?}",
-            RdpKey::FullAddress.display_name(),
-            RdpKey::AlternateFullAddress.display_name()
-        );
-        let b1 = build_sign_scope(&f);
-        println!(
-            "DIAG before scope_value={:?} names={:?} lines={:?}",
-            b1.scope_value, b1.display_names, b1.lines
-        );
-        let (key, cert) = self_signed_cert();
-        let names = sign_file(&mut f, &key, &[cert]).unwrap();
-        println!("DIAG sign_file names={names:?}");
-        println!("DIAG written signscope={:?}", f.get_str(RdpKey::SignScope));
-        let b2 = build_sign_scope(&f);
-        println!(
-            "DIAG after scope_value={:?} names={:?}",
-            b2.scope_value, b2.display_names
-        );
-    }
-
-    #[test]
-    fn diag_dump_cert() {
-        let (_key, cert) = self_signed_cert();
-        let hex: String = cert.iter().map(|b| format!("{b:02X}")).collect();
-        std::fs::write(r"D:\RustTSC\_probe\cert.hex", &hex).unwrap();
-        println!("DIAG wrote cert hex len={}", hex.len());
-    }
-
-    #[test]
-    fn diag_sign_chain() {
-        let (key, cert) = self_signed_cert();
-        println!("DIAG cert_len={}", cert.len());
-        println!("DIAG cert_hex={}", hex_upper(&cert[..cert.len().min(80)]));
-        println!(
-            "DIAG pub_der_len={}",
-            key.to_public_key().to_pkcs1_der().unwrap().as_bytes().len()
-        );
-        match crate::sign::x509_issuer_and_serial(&cert) {
-            Ok(v) => println!(
-                "DIAG iss_ok issuer_len={} serial_len={}",
-                v.0.len(),
-                v.1.len()
-            ),
-            Err(e) => println!("DIAG iss_err={e}"),
-        }
-        match crate::sign::x509_spki(&cert) {
-            Ok(v) => println!("DIAG spki_ok len={}", v.len()),
-            Err(e) => println!("DIAG spki_err={e}"),
-        }
-        match crate::sign::rsa_public_key_from_cert(&cert) {
-            Ok(v) => println!("DIAG pk_ok ok=true {v:?}"),
-            Err(e) => println!("DIAG pk_err={e}"),
-        }
-        let mut f = minimal_file();
-        match sign_file(&mut f, &key, &[cert.clone()]) {
-            Ok(n) => println!("DIAG sign_ok names={n:?}"),
-            Err(e) => println!("DIAG sign_err={e}"),
-        }
     }
 
     /// 生成一张自签证书（RSA-1024，测试用），返回 (私钥, 证书 DER)。

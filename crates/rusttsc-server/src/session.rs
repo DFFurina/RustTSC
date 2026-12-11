@@ -47,8 +47,15 @@ pub struct Sessions {
 }
 
 impl Sessions {
-    /// 构造会话表（证书、能力集、安全层都在这里定型，启动期就能发现配置错误）。
-    pub fn new(cfg: Config, hub: Arc<Hub>) -> Result<Arc<Self>> {
+    /// 构造会话表：建采集体、定型证书与安全层（启动期就能发现配置错误）。
+    pub fn new(cfg: Config) -> Result<Arc<Self>> {
+        let suppressed = Arc::new(AtomicBool::new(false));
+        let hub = Hub::open(&cfg.capture, suppressed)?;
+        Self::with_hub(cfg, hub)
+    }
+
+    /// 用外部采集体构造（自检或测试里复用屏幕会话）。
+    pub fn with_hub(cfg: Config, hub: Arc<Hub>) -> Result<Arc<Self>> {
         let caps = crate::caps::plan(&cfg.codec);
         let cfg_auth = cfg.auth.clone();
         let security = if cfg.tls.enabled || cfg.nla.enabled || cfg.nla.required {
@@ -219,7 +226,7 @@ impl Sessions {
         let idle_stats = Arc::clone(&self.input);
 
         let res = tokio::select! {
-            r = server.run_connection(tapped) => r.map_err(|e| ServerError::Proto(format!("connection: {e}"))),
+            r = server.run_connection(tapped) => r.map_err(|e| ServerError::Proto(format!("connection: {e:#}"))),
             _ = handshake_watchdog(handshake_secs, Arc::clone(&hb), peer) => {
                 Err(ServerError::Proto("handshake timeout".into()))
             }
@@ -575,12 +582,13 @@ pub fn idle_capture_allowed(suppressed: &AtomicBool) -> bool {
 pub fn hub_report(hub: &Hub) -> String {
     let s = hub.stats().snap();
     format!(
-        "backend={} size={}x{} grabs={} published={} skipped={} suppressed={} grab_us={}",
+        "backend={} size={}x{} grabs={} published={} unchanged={} skipped={} suppressed={} grab_us={}",
         hub.backend(),
         hub.size().w,
         hub.size().h,
         s.grabs,
         s.published,
+        s.unchanged,
         s.skipped,
         s.suppressed,
         s.grab_us

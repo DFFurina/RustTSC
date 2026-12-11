@@ -618,7 +618,8 @@ fn take_frame(buf: &mut Vec<u8>) -> CoreResult<Option<Vec<u8>>> {
         if buf.len() < 4 {
             return Ok(None);
         }
-        let len = u16::from_le_bytes([buf[2], buf[3]]) as usize;
+        // TPKT 长度字段是大端。
+        let len = u16::from_be_bytes([buf[2], buf[3]]) as usize;
         if len < 4 {
             return Err(CoreError::Wire(format!("tpkt length {len}")));
         }
@@ -660,9 +661,10 @@ mod tests {
         match a {
             SessionAction::Send(b) => {
                 assert_eq!(b[0], TPKT_VERSION);
-                assert_eq!(u16::from_le_bytes([b[2], b[3]]) as usize, b.len());
-                // LI 字段只统计自己之后的内容（CR 类型 + 体）
-                assert_eq!(b[4] as usize, b.len() - 4);
+                // TPKT 长度字段是大端。
+                assert_eq!(u16::from_be_bytes([b[2], b[3]]) as usize, b.len());
+                // LI 不含 TPKT 头与自己：total - 5
+                assert_eq!(b[4] as usize, b.len() - 5);
                 assert_eq!(s.stage(), Stage::X224CrSent);
                 assert_eq!(s.bytes_out(), b.len() as u64);
             }
@@ -683,7 +685,7 @@ mod tests {
     #[test]
     fn take_frame_waits_for_full_tpkt() {
         // 合法的半包：TPKT 头声明 7 字节，只来了 5 字节。
-        let mut b = vec![TPKT_VERSION, TPKT_RESERVED, 7, 0, 0x02];
+        let mut b = vec![TPKT_VERSION, TPKT_RESERVED, 0, 7, 0x02];
         assert!(take_frame(&mut b).unwrap().is_none());
         b.extend_from_slice(&[0xF0, 0x80]);
         let f = take_frame(&mut b).unwrap().expect("frame");
@@ -700,18 +702,19 @@ mod tests {
 
     #[test]
     fn take_frame_splits_two_pdus() {
+        // 每帧 7 字节，TPKT 长度字段是大端 00 07。
         let mut b = vec![
             TPKT_VERSION,
             0,
-            7,
             0,
+            7,
             0x02,
             0xF0,
             0x80,
             TPKT_VERSION,
             0,
-            7,
             0,
+            7,
             0x02,
             0xF0,
             0x80,
@@ -749,7 +752,7 @@ mod tests {
         let mut frame = vec![TPKT_VERSION, 0, 0, 0];
         frame.extend_from_slice(&payload);
         let n = frame.len() as u16;
-        frame[2..4].copy_from_slice(&n.to_le_bytes());
+        frame[2..4].copy_from_slice(&n.to_be_bytes());
         let mut buf = frame;
         let e = s.on_bytes(&mut buf).unwrap_err();
         assert!(matches!(e, CoreError::NegotiationFailure { .. }));

@@ -243,6 +243,8 @@ pub struct HubStats {
     pub grabs: AtomicU64,
     /// 画面有变化并广播出去的帧数。
     pub published: AtomicU64,
+    /// 采集后判定为「没变」的次数。
+    pub unchanged: AtomicU64,
     /// 因缓冲被会话占用而跳过的次数。
     pub skipped: AtomicU64,
     /// 采屏耗时累计（微秒）。
@@ -258,6 +260,8 @@ pub struct HubSnap {
     pub grabs: u64,
     /// 广播帧数。
     pub published: u64,
+    /// 未变化次数。
+    pub unchanged: u64,
     /// 跳过次数。
     pub skipped: u64,
     /// 采集耗时。
@@ -272,6 +276,7 @@ impl HubStats {
         HubSnap {
             grabs: self.grabs.load(Ordering::Relaxed),
             published: self.published.load(Ordering::Relaxed),
+            unchanged: self.unchanged.load(Ordering::Relaxed),
             skipped: self.skipped.load(Ordering::Relaxed),
             grab_us: self.grab_us.load(Ordering::Relaxed),
             suppressed: self.suppressed.load(Ordering::Relaxed),
@@ -410,10 +415,14 @@ impl Hub {
             if self.subs.load(Ordering::SeqCst) == 0 {
                 break;
             }
-            let wait = if idle {
-                self.cfg.idle_poll_ms
-            } else {
+            // 三档轮询：活动期跟手，空闲期省 CPU，长时间空闲再降一档（输入会立刻唤醒）。
+            let idle_for = last_change.elapsed();
+            let wait = if !idle {
                 self.cfg.active_poll_ms
+            } else if idle_for >= Duration::from_millis(self.cfg.deep_idle_after_ms()) {
+                self.cfg.deep_idle_poll_ms
+            } else {
+                self.cfg.idle_poll_ms
             };
             {
                 let Ok(g) = self.stop.lock() else { break };
@@ -468,8 +477,11 @@ impl Hub {
                 let frame = Arc::clone(&slots[idx]);
                 let _ = self.tx.send(frame);
                 self.stats.published.fetch_add(1, Ordering::Relaxed);
-            } else if last_change.elapsed() >= Duration::from_millis(self.cfg.idle_after_ms) {
-                idle = true;
+            } else {
+                self.stats.unchanged.fetch_add(1, Ordering::Relaxed);
+                if last_change.elapsed() >= Duration::from_millis(self.cfg.idle_after_ms) {
+                    idle = true;
+                }
             }
         }
         debug!("capture thread stopped");

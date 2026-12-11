@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use rusttsc_common::{Frame, PixelFmt, Size};
 use tracing::{info, warn};
 
-use crate::capture::{diff_blocks, merge_blocks, open, probe_gpu, scale_bgra, Captured};
+use crate::capture::{diff_blocks, merge_blocks, open, open_with, probe_gpu, scale_bgra, Captured};
 use crate::config::{CaptureBackend, CaptureCfg, ScaleMode};
 use crate::error::Result;
 
@@ -108,6 +108,16 @@ pub fn gpu() -> Result<()> {
         Ok(s) => println!("dxgi_source={}", s.backend()),
         Err(e) => println!("dxgi_source=unavailable ({e})"),
     }
+    // 强制走一次回退分支：本机探测可能成功，但规定日志与回退行为必须可复现。
+    let forced = open_with(&cfg, || {
+        Err(crate::error::ServerError::Unsupported(
+            "forced probe failure".into(),
+        ))
+    });
+    match forced {
+        Ok(s) => println!("forced_fallback_backend={}", s.backend()),
+        Err(e) => println!("forced_fallback_error={e}"),
+    }
     Ok(())
 }
 
@@ -178,7 +188,9 @@ pub fn pipeline(iters: usize) -> Result<()> {
 
     let t = Instant::now();
     for _ in 0..n {
-        let _ = dst_same.data == src.data;
+        let same =
+            std::hint::black_box(dst_same.data.as_ref()) == std::hint::black_box(src.data.as_ref());
+        std::hint::black_box(same);
     }
     println!(
         "pipe_full_compare_1080p_avg_ms={:.3}",
@@ -217,6 +229,46 @@ pub fn pipeline(iters: usize) -> Result<()> {
         }
     }
     println!("pipe_dirty_copy_avg_ms={:.3}", ms_per(t.elapsed(), n));
+
+    // 整链 CPU 折算：抓屏 + 缩放 + 脏区 + 拷贝，按 CPU 时间算（wall 时间会被阻塞等待污染）。
+    if let Ok(mut cap) = open(&CaptureCfg::default()) {
+        let size = cap.size();
+        let mut raw = Frame::new(size.w, size.h, PixelFmt::Bgra8888)?;
+        let mut target = Frame::new(size.w, size.h, PixelFmt::Bgra8888)?;
+        let mut prev = Frame::new(size.w, size.h, PixelFmt::Bgra8888)?;
+        let chain = n.min(30);
+        let c0 = sample_process().cpu_ms;
+        let mut grabbed = 0usize;
+        for _ in 0..chain {
+            // 会话断开时桌面不可访问，这里只跳过整链测量，不影响其它项。
+            if cap.capture(&mut raw).is_err() {
+                eprintln!("skip chain: desktop not accessible");
+                break;
+            }
+            grabbed += 1;
+            scale_bgra(&raw, &mut target, ScaleMode::Nearest);
+            let blocks = diff_blocks(&prev, &target, 16);
+            for r in merge_blocks(&blocks) {
+                let x = r.x.max(0) as usize;
+                let y = r.y.max(0) as usize;
+                let w = r.w as usize;
+                let h = r.h as usize;
+                let mut buf = Vec::with_capacity(w * h * 4);
+                for row in 0..h {
+                    let off = (y + row) * target.stride + x * 4;
+                    buf.extend_from_slice(&target.data[off..off + w * 4]);
+                }
+                std::hint::black_box(&buf);
+            }
+            std::mem::swap(&mut prev, &mut target);
+        }
+        let cpu = sample_process().cpu_ms.saturating_sub(c0);
+        println!("chain_frames={grabbed}");
+        println!("chain_cpu_ms_total={cpu}");
+        if grabbed > 0 {
+            println!("chain_cpu_ms_per_frame={:.2}", cpu as f64 / grabbed as f64);
+        }
+    }
 
     let set = crate::codec::FrameSet::new(Size::new(1920, 1080), Size::new(1920, 1080));
     for _ in 0..n {
@@ -283,8 +335,15 @@ pub fn idle(secs: u64) -> Result<()> {
         after.ws as f64 / (1024.0 * 1024.0)
     );
     println!("idle_grabs={}", snap.grabs);
+    println!("idle_unchanged={}", snap.unchanged);
     println!("idle_published={}", snap.published);
     println!("idle_grab_us_total={}", snap.grab_us);
+    if snap.grabs > 0 {
+        println!(
+            "idle_grab_avg_ms={:.3}",
+            snap.grab_us as f64 / snap.grabs as f64 / 1000.0
+        );
+    }
     info!(cpu_ms = cpu, wall_ms = wall, "idle sample done");
     if snap.published > 0 {
         warn!(

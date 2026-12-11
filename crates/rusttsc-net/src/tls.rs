@@ -102,7 +102,7 @@ pub enum TlsConn<S> {
     Native(Box<tokio_native_tls::TlsStream<S>>),
 }
 
-impl<S> TlsConn<S> {
+impl<S: AsyncRead + AsyncWrite + Unpin> TlsConn<S> {
     /// 叶子证书 DER。
     pub fn leaf_der(&self) -> Option<Vec<u8>> {
         match self {
@@ -234,7 +234,7 @@ where
             "tofu policy needs the rustls backend (native-tls has no per-certificate hook)".into(),
         ));
     }
-    let mut builder = native_tls::TlsConnector::builder();
+    let mut builder = tokio_native_tls::native_tls::TlsConnector::builder();
     if matches!(opts.policy, CertPolicy::Insecure) {
         builder.danger_accept_invalid_certs(true);
         builder.danger_accept_invalid_hostnames(true);

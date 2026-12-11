@@ -30,6 +30,7 @@ struct Args {
     tofu: Option<String>,
     insecure: bool,
     no_nla: bool,
+    probe: bool,
     seconds: u64,
     proxy: Option<String>,
     gateway: Option<String>,
@@ -50,6 +51,7 @@ impl Default for Args {
             tofu: None,
             insecure: false,
             no_nla: false,
+            probe: false,
             seconds: 5,
             proxy: None,
             gateway: None,
@@ -72,6 +74,7 @@ fn usage() -> String {
         "  --tofu <FILE>        用 TOFU 策略并把指纹存到 FILE",
         "  --insecure           不校验证书（仅本地自签环境）",
         "  --no-nla             只用 TLS 图形登录（不推荐）",
+        "  --probe              只跑到 TLS 握手，打印证书指纹与协商参数后退出",
         "  --seconds <N>        连上后跑几秒，默认 5",
         "  --proxy <URL>        socks5://[user:pass@]host:port 或 http://host:port",
         "  --gw <HOST:PORT>     RD Gateway",
@@ -106,6 +109,7 @@ fn parse_args() -> Result<Args, String> {
             "--tofu" => args.tofu = Some(value()?),
             "--insecure" => args.insecure = true,
             "--no-nla" => args.no_nla = true,
+            "--probe" => args.probe = true,
             "--seconds" => {
                 args.seconds = value()?.parse().map_err(|e| format!("bad seconds: {e}"))?
             }
@@ -212,6 +216,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         opts.tls.policy,
         !args.no_nla
     );
+
+    if args.probe {
+        let started = Instant::now();
+        let info = rusttsc_net::probe_tls(&opts).await?;
+        println!(
+            "tls probe ok in {:?}: version={} cipher={} chain={} sha256={} pubkey={}B",
+            started.elapsed(),
+            info.version.as_deref().unwrap_or("-"),
+            info.cipher.as_deref().unwrap_or("-"),
+            info.chain_len,
+            info.fingerprint,
+            info.pubkey.len()
+        );
+        return Ok(());
+    }
 
     let started = Instant::now();
     let connected = rusttsc_net::connect(opts).await?;

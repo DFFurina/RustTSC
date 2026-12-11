@@ -73,12 +73,17 @@ pub struct SeqTrace {
 }
 
 impl SeqTrace {
-    /// 记录一个阶段（Ready 只记一次）。
+    /// 记录一个阶段（Ready 只在握手阶段都出现过之后才认）。
     pub fn push(&mut self, s: Stage) {
         if self.started.is_none() {
             self.started = Some(Instant::now());
         }
         if s == Stage::Ready {
+            // 只有 TCP 协商 + 服务端 MCS/共享 PDU 都见过，FastPath 才算「会话可用」；
+            // 否则 TLS 失败后的告警字节也会被当成 FastPath，日志会说谎。
+            if !self.handshake_seen() {
+                return;
+            }
             if self.ready.is_none() {
                 self.ready = Some(Instant::now());
                 self.stages.push(s);
@@ -86,6 +91,22 @@ impl SeqTrace {
             return;
         }
         self.stages.push(s);
+    }
+
+    /// 是否已看到过 TCP 协商与至少一个服务端握手 PDU。
+    pub fn handshake_seen(&self) -> bool {
+        let has_cc = self.stages.contains(&Stage::X224Cc);
+        let has_mcs = self.stages.iter().any(|s| {
+            matches!(
+                s,
+                Stage::ServerMcs
+                    | Stage::DemandActive
+                    | Stage::ServerData
+                    | Stage::Synchronize
+                    | Stage::DeactivateAll
+            )
+        });
+        has_cc && has_mcs
     }
 
     /// 是否已经到 Ready。
@@ -404,7 +425,9 @@ mod tests {
 
     #[test]
     fn detects_mcs_connect_response() {
-        let mut body = vec![0x02, 0xf0, 0x80, 0x7f, 0x66, 0x00, 0x04, 0x01, 0x02, 0x03, 0x04];
+        let mut body = vec![
+            0x02, 0xf0, 0x80, 0x7f, 0x66, 0x00, 0x04, 0x01, 0x02, 0x03, 0x04,
+        ];
         body.extend_from_slice(&[0u8; 4]);
         let p = tpkt(&body);
         assert_eq!(classify(&p), Some((Stage::ServerMcs, p.len())));
@@ -452,6 +475,19 @@ mod tests {
         assert_eq!(t.stages.len(), 4);
         assert!(t.setup_ms().is_some());
         assert_eq!(t.unique().len(), 4);
+    }
+
+    #[test]
+    fn ready_needs_handshake_marker() {
+        let mut t = SeqTrace::default();
+        t.push(Stage::Ready);
+        assert!(!t.is_ready());
+        t.push(Stage::X224Cc);
+        t.push(Stage::Ready);
+        assert!(!t.is_ready());
+        t.push(Stage::ServerMcs);
+        t.push(Stage::Ready);
+        assert!(t.is_ready());
     }
 
     #[test]

@@ -24,8 +24,8 @@ fn name() -> Vec<u8> {
 
 /// 用给定私钥生成一张最小自签证书的 DER。
 pub fn make_self_signed(key: &RsaPrivateKey) -> Vec<u8> {
-    let spki_inner = key.to_public_key().to_pkcs1_der().unwrap();
-    let spki_inner: &[u8] = spki_inner.as_bytes();
+    let spki_doc = key.to_public_key().to_pkcs1_der().unwrap();
+    let spki_inner: Vec<u8> = spki_doc.as_bytes().to_vec();
     let alg = Der::seq(&[Der::oid(OID_RSA), Der::null()].concat());
     let mut bits = vec![0x00u8];
     bits.extend_from_slice(&spki_inner);

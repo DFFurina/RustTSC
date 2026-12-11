@@ -43,8 +43,8 @@ pub use chan::{
     CHAN_SLOTS,
 };
 pub use connect::{
-    connect, connect_with_cancel, dial_tcp, ConnectOpts, Connected, DialOpts, NetFramed, NetIo,
-    NetStream,
+    connect, connect_with_cancel, dial_tcp, probe_tls, ConnectOpts, Connected, DialOpts, NetFramed,
+    NetIo, NetStream,
 };
 pub use error::{classify_connector, NetError, Stage, Timeouts};
 pub use gateway::{GatewayCfg, GwAuth, GwTransport};

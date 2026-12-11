@@ -1208,7 +1208,8 @@ impl PduCodec for LocalCodec {
         if buf.len() < 4 {
             return Err(CoreError::Wire("tpkt shorter than header".into()));
         }
-        let len = u16::from_le_bytes([buf[2], buf[3]]) as usize;
+        // TPKT 长度字段是大端。
+        let len = u16::from_be_bytes([buf[2], buf[3]]) as usize;
         if len < 4 || buf.len() < len {
             return Err(CoreError::Wire(format!(
                 "tpkt length {len} vs available {}",
@@ -1222,26 +1223,31 @@ impl PduCodec for LocalCodec {
         match pdu {
             CliPdu::X224Cr { cookie, neg } => {
                 // 线上布局：TPKT 头(4) + LI(1) + CR 类型(1) + DST-REF(2) + SRC-REF(2) + CLASS(1)
-                // + cookie + RDP_NEG_REQ。LI 只统计自己之后的内容。
+                // 之后是可变部分。可变部分里 RDP_NEG_REQ 必须排在 cookie 之前：
+                // MS-RDPBCGR 把 rdpNegReq 与 routingToken 都列为可选，但现有实现
+                // （含 ironrdp 的编解码器）都是先读协商结构，再把剩余当 cookie。
+                // LI 只统计自己之后的内容。
                 let mut w = ByteWriter::with_capacity(64);
                 w.u32(0); // TPKT 头占位：定长回填，避免长度算错
                 w.u8(0); // LI 占位
                 w.u8(X224_CR);
                 w.bytes(&X224_CR_BODY[1..]);
+                if let Some(n) = neg {
+                    w.bytes(&n.encode());
+                }
                 if !cookie.is_empty() {
                     w.bytes(cookie.as_bytes());
                     // 官方客户端在 cookie 后面带 CRLF，服务端按此解析用户名。
                     w.bytes(&[0x0D, 0x0A]);
                 }
-                if let Some(n) = neg {
-                    w.bytes(&n.encode());
-                }
                 let mut out = w.into_inner();
                 let total = out.len();
                 out[0] = TPKT_VERSION;
                 out[1] = TPKT_RESERVED;
-                out[2..4].copy_from_slice(&(total as u16).to_le_bytes());
-                out[4] = (total - 4) as u8;
+                // TPKT 的长度字段是大端（MSB 在前），见 RFC 1006 / ITU-T T.123。
+                out[2..4].copy_from_slice(&(total as u16).to_be_bytes());
+                // LI 不含 TPKT 头与它自己，即 total - 5。
+                out[4] = (total - 5) as u8;
                 Ok(out)
             }
             CliPdu::ConnectInitial { user_data } => {
@@ -1373,10 +1379,12 @@ impl PduCodec for LocalCodec {
 }
 
 /// 拼接 TPKT + X.224 Data 头。
+///
+/// TPKT 的长度字段是大端（MSB 在前），见 RFC 1006 / ITU-T T.123。
 fn wrap_x224_payload(payload: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(payload.len() + 8);
     out.extend_from_slice(&[TPKT_VERSION, TPKT_RESERVED]);
-    out.extend_from_slice(&((payload.len() + 7) as u16).to_le_bytes());
+    out.extend_from_slice(&((payload.len() + 7) as u16).to_be_bytes());
     out.extend_from_slice(&[0x02, X224_DATA, 0x80]);
     out.extend_from_slice(payload);
     out
@@ -1390,7 +1398,7 @@ fn wrap_mcs_ber(ber: &[u8]) -> CoreResult<Vec<u8>> {
     }
     let mut out = Vec::with_capacity(total);
     out.extend_from_slice(&[TPKT_VERSION, TPKT_RESERVED]);
-    out.extend_from_slice(&(total as u16).to_le_bytes());
+    out.extend_from_slice(&(total as u16).to_be_bytes());
     out.extend_from_slice(ber);
     Ok(out)
 }
@@ -1654,19 +1662,21 @@ mod tests {
                 neg: Some(NegPdu::Request { protocols: 0x3 }),
             })
             .expect("encode");
-        assert_eq!(&out[..3], &[3, 0, out.len() as u8]);
+        assert_eq!(out[0], 3);
+        assert_eq!(out[1], 0);
+        assert_eq!(u16::from_be_bytes([out[2], out[3]]) as usize, out.len());
         // LI 统计 CR 类型字节 + body（即自身之后的全部内容）
-        assert_eq!(out[4] as usize, out.len() - 4, "bytes={out:?}");
+        assert_eq!(out[4] as usize, out.len() - 5, "bytes={out:?}");
         assert_eq!(out[5], X224_CR);
-        assert!(out.windows(2).any(|w| w == [0x0D, 0x0A]));
+        assert!(
+            out.windows(2).any(|w| w == [0x0D, 0x0A]),
+            "cookie must be present"
+        );
+        // 可变部分顺序：RDP_NEG_REQ 之后才是 cookie。
         assert_eq!(
-            u32::from_le_bytes([
-                out[out.len() - 4],
-                out[out.len() - 3],
-                out[out.len() - 2],
-                out[out.len() - 1]
-            ]),
-            0x3
+            &out[11..19],
+            &[0x01, 0x00, 0x08, 0x00, 0x03, 0x00, 0x00, 0x00],
+            "nego must precede the cookie"
         );
 
         // 服务端连接确认能被解析回来。
@@ -1680,7 +1690,7 @@ mod tests {
             .encode(),
         );
         let n = cc.len() as u16;
-        cc[2..4].copy_from_slice(&n.to_le_bytes());
+        cc[2..4].copy_from_slice(&n.to_be_bytes());
         let p = c.parse_server(&cc).expect("parse cc");
         assert_eq!(
             p,
@@ -1706,7 +1716,7 @@ mod tests {
             },
         ] {
             let out = c.write_client(&pdu).expect("encode");
-            let declared = u16::from_le_bytes([out[2], out[3]]) as usize;
+            let declared = u16::from_be_bytes([out[2], out[3]]) as usize;
             assert_eq!(declared, out.len(), "tpkt length mismatch for {pdu:?}");
         }
     }

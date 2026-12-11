@@ -83,8 +83,9 @@ mod tests {
     use super::*;
     use crate::config::Config;
 
-    fn identity() -> Identity {
-        let dir = std::env::temp_dir().join(format!("rusttsc-nla-{}", std::process::id()));
+    /// 每个用例一个独立目录：测试并行跑，共用目录会互相删文件。
+    fn identity(tag: &str) -> Identity {
+        let dir = std::env::temp_dir().join(format!("rusttsc-nla-{}-{tag}", std::process::id()));
         let cfg = crate::config::TlsCfg {
             dir: dir.to_string_lossy().into_owned(),
             ..crate::config::TlsCfg::default()
@@ -98,7 +99,7 @@ mod tests {
     fn nla_requires_account() {
         let mut cfg = Config::default();
         cfg.nla.enabled = true;
-        let id = identity();
+        let id = identity("noacct");
         let e = match security(&cfg, &id) {
             Ok(_) => panic!("nla without account must fail"),
             Err(e) => e,
@@ -112,7 +113,7 @@ mod tests {
         cfg.nla.enabled = true;
         cfg.auth.user = "alice".into();
         cfg.auth.password = Some("secret".into());
-        let id = identity();
+        let id = identity("hybrid");
         let sec = security(&cfg, &id).expect("security");
         assert!(matches!(sec, RdpServerSecurity::Hybrid(_)));
     }
@@ -121,7 +122,7 @@ mod tests {
     fn tls_only_without_account_has_no_validator() {
         let cfg = Config::default();
         assert!(validator(&cfg).is_none());
-        let id = identity();
+        let id = identity("tlsonly");
         assert!(matches!(
             security(&cfg, &id).expect("sec"),
             RdpServerSecurity::Tls(_)

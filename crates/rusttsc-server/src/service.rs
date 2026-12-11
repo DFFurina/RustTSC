@@ -83,8 +83,7 @@ pub fn service_args(config_path: Option<&Path>) -> Vec<OsString> {
 #[cfg(windows)]
 mod win {
     use std::ffi::OsString;
-    use std::sync::atomic::AtomicBool;
-    use std::sync::{Arc, OnceLock};
+    use std::sync::OnceLock;
     use std::time::Duration;
 
     use tokio::sync::watch;
@@ -250,8 +249,7 @@ mod win {
             .build()
             .map_err(|e| ServerError::Service(format!("runtime: {e}")))?;
         rt.block_on(async move {
-            let hub = crate::capture::Hub::open(&cfg.capture, Arc::new(AtomicBool::new(false)))?;
-            let listener = crate::listener::Listener::bind(cfg, hub).await?;
+            let listener = crate::listener::Listener::bind(cfg).await?;
             let run = listener.run();
             tokio::pin!(run);
             tokio::select! {

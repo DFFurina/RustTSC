@@ -5,8 +5,7 @@
 
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
 use clap::{Parser, Subcommand};
 use tracing::field::{Field, Visit};
@@ -15,7 +14,7 @@ use tracing::{Event, Level, Metadata, Subscriber};
 
 use rusttsc_server::config::Config;
 use rusttsc_server::error::{Result, ServerError};
-use rusttsc_server::{capture, selftest, service, tls};
+use rusttsc_server::{selftest, service, tls};
 
 #[derive(Parser, Debug)]
 #[command(name = "rusttsc-server", version, about = "RustTSC Windows RDP server")]
@@ -77,6 +76,7 @@ enum Cmd {
 }
 
 fn main() {
+    let _ = START.set(std::time::Instant::now());
     let cli = Cli::parse();
     let level = parse_level(&cli.log_level);
     init_logging(level, cli.log_file.clone());
@@ -152,11 +152,13 @@ fn run(cli: Cli) -> Result<()> {
 
 /// 前台主循环。
 async fn serve(cfg: Config) -> Result<()> {
-    let suppressed = Arc::new(AtomicBool::new(false));
-    let hub = capture::Hub::open(&cfg.capture, Arc::clone(&suppressed))?;
-    let listener = rusttsc_server::listener::Listener::bind(cfg, hub).await?;
+    let listener = rusttsc_server::listener::Listener::bind(cfg).await?;
     let local = listener.local_addr();
-    tracing::info!(%local, "foreground server started");
+    tracing::info!(
+        %local,
+        startup_ms = START.get().map(|t| t.elapsed().as_millis()).unwrap_or(0),
+        "foreground server started"
+    );
     let stop = listener.stop_receiver();
     let run = listener.run();
     tokio::pin!(run);
@@ -170,6 +172,9 @@ async fn serve(cfg: Config) -> Result<()> {
         _ = stop.changed() => Ok(()),
     }
 }
+
+/// 进程启动时刻，用于报启动耗时。
+static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
 fn parse_level(s: &str) -> Level {
     match s.to_ascii_lowercase().as_str() {
