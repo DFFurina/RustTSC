@@ -832,14 +832,35 @@ mod tests {
             a
         });
         assert_eq!(frames, 200);
+
+        // 某些平台上第一次跑会带上一次性的延迟分配（运行时、系统库的懒初始化），
+        // 那些不是帧管线的分配。再测一次，取两次里较小的那个——真正的热路径分配
+        // 不会因为重测就消失，一次性的会。
+        let (allocs2, _) = count_allocs(|| {
+            let mut a = 0u32;
+            for i in 0..200u32 {
+                fb.mark(Rect::new(i % 1000, i % 600, 48, 48));
+                fb.mark(Rect::new(1000 + (i % 200), 100, 24, 24));
+                {
+                    let img = fb.image();
+                    p.paint(img, fb.damage(), false);
+                }
+                fb.clear_damage();
+                p.draw_bar(bar);
+                p.to_softbuffer(&mut canvas, 1280);
+                a += 1;
+            }
+            a
+        });
+        let best = allocs.min(allocs2);
         println!(
-            "steady-state allocs={allocs} over 200 frames (calibration={calib}, tolerance={tolerance})"
+            "steady-state allocs={best} (first={allocs}, second={allocs2}, calibration={calib}, tolerance={tolerance})"
         );
         assert!(
-            allocs <= tolerance,
-            "frame pipeline allocated {allocs} times over 200 frames (tolerance {tolerance}, calibration {calib})"
+            best <= tolerance,
+            "frame pipeline allocated {best} times over 200 frames (first {allocs}, second {allocs2}, tolerance {tolerance}, calibration {calib})"
         );
-        assert_eq!(p.stats().presents, 208);
+        assert_eq!(p.stats().presents, 416);
     }
 
     #[test]

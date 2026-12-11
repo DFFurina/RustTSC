@@ -12,11 +12,17 @@ pub use crate::pixfmt::scalar::{
     load_bgra_u32, rgb565_to_u32, store_bgra_u32, u32_to_rgb565,
 };
 
-/// BGRA8888 字节行 → u32 行，可移植版。
+/// 逐行搬运并清掉 alpha 字节。
+///
+/// 不能直接 `copy_from_slice`：本函数的契约是「搬过去并清 alpha」，
+/// 直接拷贝会把源里的 alpha 一起带过去（aarch64 上就是这么漏的）。
 #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
 pub fn masked_row_copy(dst: &mut [u32], src: &[u32], n: usize) {
+    const MASK: u32 = 0x00ff_ffff;
     let n = n.min(dst.len()).min(src.len());
-    dst[..n].copy_from_slice(&src[..n]);
+    for (d, s) in dst[..n].iter_mut().zip(&src[..n]) {
+        *d = *s & MASK;
+    }
 }
 
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
