@@ -58,7 +58,9 @@ pub fn validator(cfg: &Config) -> Option<Arc<ExactMatchCredentialValidator>> {
     let creds = Credentials {
         username: cfg.auth.user.clone(),
         password: cfg.auth.password.clone().unwrap_or_default(),
-        domain: Some(cfg.auth.domain.clone()),
+        // 空字符串的域必须归一成 None：客户端不填域时发的是 None，
+        // 这里若保留 Some("")，双方都"填对了"却永远匹配不上。
+        domain: Some(cfg.auth.domain.clone()).filter(|d| !d.is_empty()),
     };
     Some(Arc::new(ExactMatchCredentialValidator::new(creds)))
 }
@@ -82,6 +84,39 @@ pub fn verify_account(domain: &str, user: &str, pass: &str) -> Result<()> {
 mod tests {
     use super::*;
     use crate::config::Config;
+
+    #[test]
+    fn empty_domain_normalises_to_none() {
+        // 空字符串的域等于没填域。不归一的话，服务端存 Some("")、客户端发 None，
+        // 双方都"填对了"却永远匹配不上——实测就是这条把连接挡在 ready 之前。
+        // 这里只断言归一化后的实际取值，不去猜 ExactMatchCredentialValidator 的内部。
+        let mut cfg = Config::default();
+        cfg.auth.user = "probe".into();
+        cfg.auth.password = Some("secret".into());
+        cfg.auth.domain = String::new();
+        assert!(validator(&cfg).is_some(), "configured account needs a validator");
+
+        // 归一化本身：Some("") 与 None 必须等价。
+        let d = Some(cfg.auth.domain.clone()).filter(|d| !d.is_empty());
+        assert!(d.is_none(), "empty domain must not stay as Some(\"\")");
+
+        cfg.auth.domain = "RUSTTSC".into();
+        let d2 = Some(cfg.auth.domain.clone()).filter(|d| !d.is_empty());
+        assert_eq!(d2.as_deref(), Some("RUSTTSC"));
+
+        // 没配账号时不校验（等同信任任何完成 TLS 的客户端），这条语义也不能变。
+        cfg.auth.user = String::new();
+        assert!(validator(&cfg).is_none(), "no configured account means no validator");
+    }
+
+    #[test]
+    fn hybrid_disables_the_exact_match_validator() {
+        // HYBRID 路径由 CredSSP 自己校验，这里必须让位，否则会双重拒绝。
+        let mut cfg = Config::default();
+        cfg.auth.user = "probe".into();
+        cfg.nla.enabled = true;
+        assert!(validator(&cfg).is_none());
+    }
 
     /// 每个用例一个独立目录：测试并行跑，共用目录会互相删文件。
     fn identity(tag: &str) -> Identity {

@@ -1,0 +1,6 @@
+INFO tls certificate loaded path=C:\ProgramData\RustTSC\server.crt sha256=6bc1f9572ac99d044d1e0f13909944b8f9dafd62087fa72f06684afa6c25de3d
+INFO listening local=127.0.0.1:39970
+INFO foreground server started local=127.0.0.1:39970 startup_ms=7
+INFO session accepted peer=127.0.0.1:49301
+WARN Credential validation rejected
+INFO session closed peer=127.0.0.1:49301 elapsed_ms=8 ready=false frames=0 bytes=0
