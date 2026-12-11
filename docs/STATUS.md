@@ -130,6 +130,46 @@ D:\rusttsc-build\target\debug\rusttsc.exe 127.0.0.1:PORT /dial:5 /cert:insecure 
 - 凭据默认不落地；`/p:` 传的口令只在 NLA 期间驻留，`ConnectOpts` drop 时清零。
 - Tofu 指纹库路径默认落在用户配置目录，尚未做文件权限收紧。
 
+## CI 全绿（15/15）
+
+最近一次流水线（run 48871591886）全部通过：
+
+```
+fmt + clippy            通过
+test linux x64          通过
+test windows x64        通过
+test macos arm64        通过
+build linux-x64         通过
+build linux-x86         通过
+build windows-x64       通过
+build windows-x86       通过
+build macos-arm64       通过
+build macos-x64         通过
+build android arm64-v8a 通过
+build android armeabi-v7a 通过
+build android x86       通过
+build android x86_64    通过
+package release binaries 通过
+```
+
+**注意「通过」的含义**：构建矩阵证明的是「这 10 个目标能编出来」，也就是
+AGENTS.md 要求的平台覆盖；它不等于「在这些平台上跑过、连过、显示过画面」。
+目前只有 Windows 做过真实的端到端连接与抓帧（见上文的实测记录）。
+
+### 是 CI 逼出来的真 bug（本机单平台测不出来）
+
+| 缺陷 | 只有哪个目标能发现 |
+| --- | --- |
+| `masked_row_copy` 在 aarch64 上不清 alpha（转发实现漏了掩码） | macos-arm64 |
+| `rusttsc-gui/src/simd.rs` 整个模块没做架构门控，SSE2 名字在 aarch64 全部未定义 | macos-arm64 |
+| Android 的 bionic `_SC_PAGESIZE == -39`（不是 glibc 的 30） | android-* |
+| 页大小不等于 4096（macOS arm64 是 16384） | macos-arm64 |
+| 锁测试把内核的答复当成必然成功 | linux（容器 RLIMIT_MEMLOCK） |
+| 帧率测试依赖 sleep 精度 | macos-arm64 |
+
+这些都不是「配置问题」：每一条都是源码里的真实缺陷或错误假设，只有在对应的
+目标上编译/运行才会暴露。
+
 ## 构建与验证的约定
 
 **本地不编译。** 所有构建与测试由 GitHub Actions 产出，开发机上不留编译产物。
