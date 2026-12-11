@@ -207,3 +207,35 @@ AGENTS.md 要求的平台覆盖；它不等于「在这些平台上跑过、连�
 4. **服务端会话内采集代理**（`WTSQueryUserToken` + `CreateProcessAsUserW`），
    打通无桌面会话下的采屏。
 5. **打包**（`packaging` 在做）。
+
+## 一个必须说清的事实：手写编解码层目前没有接进产品
+
+`rusttsc-graphics` 里有 11 个模块、约 20 万字节的手写实现：位图 RLE 与各色深
+（32/24/20/16/15/8/4/1bpp）、RemoteFX tile、NSCodec（AYCoCg）、渐进式与 JPEG、
+EGFX Surface Commands 的 codecId 分发、GDI ROP3 合成、缩放、统计。它有 134 个单测且
+全部通过。
+
+**但它现在在生产路径上一次都没被调用。** 全仓库对 `rusttsc_graphics` 的引用数是 **0**：
+它只是 `rusttsc-gui` 的 dev-dependency（测试用）。真实的编解码走的是：
+
+- 客户端：`rusttsc-net` 里的 `ironrdp_session::ActiveStage`，内部用 `ironrdp-graphics`；
+- 服务端：`ironrdp-server` 按能力协商挑选编码器（RemoteFX → NSCodec → 位图 RLE），
+  `rusttsc-server/src/codec.rs` 只做**策略**（帧率、合并、分片上限）与缓冲池。
+
+这是当前架构的真实分叉，不是笔误：协议栈整体采用了 ironrdp，而那套栈在内部自带
+编解码器，所以自研实现没有接入点。要说清楚的是**它意味着什么**：
+
+- 我们**确实**吃透了这些格式（有实现、有单测、ROP3 表还用两条独立途径复核过）；
+- 但「更省流、更流畅」这个目标的实际执行者是 ironrdp 的编解码器，不是我们的；
+- 因此这 134 个测试证明的是「我们的实现是对的」，不是「产品用的是我们的实现」。
+
+要接进去有两条路，按代价排序：
+
+1. **服务端先接**（小得多）：`rusttsc-server` 自己的编码路径换成 `rusttsc-graphics` 的
+   位图/RFX/NSC 编码器，`ironrdp-server` 只负责协议与会话。服务端是我们独占的实现，
+   接进去不会跟 ironrdp 的解码器冲突。
+2. **客户端接**（大）：绕开 `ActiveStage` 的图形处理，自己处理 FastPath 更新——等于
+   重写会话层，不建议在验证充分之前动。
+
+取舍没有隐藏在任何地方：要么接进去让它成为产品的一部分，要么承认它是参考实现并
+把结论写进文档。当前状态是后者，这一条就写在这里。
