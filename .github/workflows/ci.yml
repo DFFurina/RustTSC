@@ -127,7 +127,12 @@ jobs:
       - name: gui deps (linux)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
+          # runner 镜像有时把 packages.microsoft.com 配成 403，会让整个
+          # apt-get update 失败；我们需要的包都在 Ubuntu 存档里，失败就摘掉微软源。
+          sudo apt-get update || {
+            sudo find /etc/apt/sources.list.d -name '*microsoft*' -print -delete
+            sudo apt-get update
+          }
           sudo apt-get install -y --no-install-recommends \
             libxkbcommon-dev libwayland-dev libx11-dev libxi-dev libgl1-mesa-dev \
             libasound2-dev pkg-config gcc-multilib
