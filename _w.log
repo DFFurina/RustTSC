@@ -1,7 +1,0 @@
-DEBUG logging ready path=None
-DEBUG gdi capture ready size=Size { w: 548, h: 1138 } window=true
-DEBUG capture backend ready backend=gdi size=Size { w: 548, h: 1138 }
-DEBUG bitmap codecs advertised codecs=3 max_request_size=8388608
-INFO tls certificate loaded path=C:\ProgramData\RustTSC\server.crt sha256=6bc1f9572ac99d044d1e0f13909944b8f9dafd62087fa72f06684afa6c25de3d
-INFO listening local=127.0.0.1:39970
-INFO foreground server started local=127.0.0.1:39970 startup_ms=12

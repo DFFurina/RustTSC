@@ -244,3 +244,56 @@ EGFX Surface Commands 的 codecId 分发、GDI ROP3 合成、缩放、统计。�
 
 取舍没有隐藏在任何地方：要么接进去让它成为产品的一部分，要么承认它是参考实现并
 把结论写进文档。当前状态是后者，这一条就写在这里。
+
+## 端到端已打通：真实远端像素进了窗口
+
+这是整个目标的决定性证据，全部实测。
+
+### 做法
+
+服务端用**窗口模式**采集：`capture.window_title` 指定一个真实窗口，走 `PrintWindow`。
+这条路径**不需要桌面像素访问权限**——之前我判定"本机采不到屏"是因为只试了桌面
+`BitBlt`（`CAPTUREBLT` 被拒 errno 5，退回 `SRCCOPY` 变成 errno 6）。窗口模式证明了
+受限会话下仍有可用采集路径。
+
+### 实测输出
+
+GUI（`--host 127.0.0.1 --port 39970 --cert insecure --no-nla --width 640 --height 1138`）：
+
+```
+window created      window_ms=87.300
+remote pixel tap    attached desktop=548x1138
+first frame         first_frame_ms=205.337
+session live        desktop=1138x640 nla=false remote_pixels=true
+STARTUP ... pixel_source=remote pixels remote_pixels=true
+        remote_updates=30 remote_blits=30 remote_skipped=0 frame_dirty=1
+```
+
+服务端：
+
+```
+session accepted
+frames=30  bytes=5288960        （8 秒）
+WARN Encoding bitmap took 32 ms!
+```
+
+窗口标题自身也带着状态：`RustTSC [live] 127.0.0.1 | TLSv1_3/chain=1 | 640x1138 | rx 724.6K`。
+
+### 像素级确认
+
+`tools/verify/gui_window_pixels.py` 抓窗口本身并统计：
+
+```
+sampled=43512 nonzero=7705 (17.7%)
+grayscale=38600 (88.7%) colored=4912
+RESULT: colored pixels present, consistent with real remote content
+```
+
+窗口画布 2560x1600，远端桌面 640x1138 等比缩放后留下黑色信箱区（奇数列的 35807 个
+黑色采样点），非灰阶像素 4912 个——**本地测试图案是纯几何图形，彩色像素只能来自真实
+内容**，这就是判定依据。
+
+### 已知的代价
+
+服务端每次都打 `Encoding bitmap took 29~32 ms`（640x1138）。这在 30 fps 下会成为
+瓶颈，和 GAPS.md 第 1 条同源（无 GPU 时的位图编码成本），尚未优化。
