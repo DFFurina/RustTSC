@@ -49,6 +49,12 @@ pub fn is_available() -> bool {
 /// Linux 的 `_SC_PAGESIZE`。
 #[cfg(target_os = "linux")]
 const SC_PAGESIZE: i32 = 30;
+/// Android（bionic）的 `_SC_PAGESIZE`：`_SC_PAGESIZE == _SC_PAGE_SIZE == -39`。
+///
+/// bionic 的 sysconf 枚举从 `_SC_ARG_MAX = 0` 递减，页大小是 `-39`；
+/// 不单独给出这个常量，Android 目标会以「cannot find value SC_PAGESIZE」编译失败。
+#[cfg(target_os = "android")]
+const SC_PAGESIZE: i32 = -39;
 /// macOS 的 `_SC_PAGESIZE`。
 #[cfg(target_os = "macos")]
 const SC_PAGESIZE: i32 = 29;
@@ -79,6 +85,14 @@ pub fn page_size_runtime() -> usize {
     } else {
         SYSTEM_PAGE_SIZE
     }
+}
+
+/// 运行期探测页大小。
+#[cfg(all(unix, not(any(target_os = "linux", target_os = "android", target_os = "macos"))))]
+pub fn page_size_runtime() -> usize {
+    // 其它 unix（FreeBSD 等）的 sysconf 常量编号与上面三个都不同，没有把握就别猜：
+    // 返回保守值，调用方只把它当作对齐单位，偏大不会造成越界。
+    SYSTEM_PAGE_SIZE
 }
 
 /// 运行期探测页大小。
