@@ -34,7 +34,8 @@ impl ConnStage {
 }
 
 /// 状态文本需要的全部读数。
-#[derive(Debug, Clone, Default)]pub struct StatusInput {
+#[derive(Debug, Clone, Default)]
+pub struct StatusInput {
     /// 目标 `host:port`。
     pub server: String,
     /// 连接阶段。

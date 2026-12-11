@@ -14,7 +14,8 @@ tokio = { version = "1", features = ["rt-multi-thread","net","time","sync","macr
 tracing = "0.1"
 bytes = "1"
 tokio-util = { version = "0.7", features = ["rt"] }
-rusttsc-common = { path = "../rusttsc-common" }
+# 只被 alloc-count 这条测试用特性需要，所以是可选的。
+rusttsc-common = { path = "../rusttsc-common", optional = true }
 
 # RDP 协议栈：与 rusttsc-server 已在用的 ironrdp-server 0.13 同一代（见 docs/stack/crate-matrix.md）。
 # 不能用 ironrdp-connector 0.12：它把 picky 钉在 =7.0.0-rc.26，与 0.13 服务端链上的
@@ -27,7 +28,6 @@ ironrdp-async = "0.10"
 ironrdp-tokio = "0.10"
 ironrdp-svc = "0.8"
 ironrdp-dvc = "0.8"
-ironrdp-input = "0.7"
 ironrdp-graphics = "0.9"
 
 # TLS：rustls + ring（不用 aws-lc-rs，Windows 上不额外依赖 cmake/nasm）
@@ -53,7 +53,7 @@ nla = ["dep:sspi"]
 # 用系统 TLS 栈替 rustls（macOS/Linux 上跟随系统根证书）
 native-tls = ["dep:tokio-native-tls"]
 # 分配计数断言（缓冲复用测试用）
-alloc-count = ["rusttsc-common/alloc-count"]
+alloc-count = ["dep:rusttsc-common"]
 
 [[example]]
 name = "dial"

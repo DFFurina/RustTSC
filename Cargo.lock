@@ -4127,7 +4127,6 @@ dependencies = [
  "ironrdp-core 0.2.1",
  "ironrdp-dvc",
  "ironrdp-graphics 0.9.0",
- "ironrdp-input",
  "ironrdp-pdu 0.9.0",
  "ironrdp-session",
  "ironrdp-svc",

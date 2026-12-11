@@ -52,6 +52,8 @@ impl Viewport {
     };
 
     /// 计算等比居中（fit contain）。
+    ///
+    /// 内部用 f64：单精度下 `1920 * (500/1080)` 会算出 999.99997，取整就少一个像素。
     pub fn compute(canvas_w: u32, canvas_h: u32, fb_w: u32, fb_h: u32) -> Self {
         if canvas_w == 0 || canvas_h == 0 || fb_w == 0 || fb_h == 0 {
             return Viewport {
@@ -62,15 +64,15 @@ impl Viewport {
                 ..Viewport::EMPTY
             };
         }
-        let s = (canvas_w as f32 / fb_w as f32).min(canvas_h as f32 / fb_h as f32);
-        let cw = ((fb_w as f32) * s).round().max(1.0).min(canvas_w as f32) as u32;
-        let ch = ((fb_h as f32) * s).round().max(1.0).min(canvas_h as f32) as u32;
+        let s = (canvas_w as f64 / fb_w as f64).min(canvas_h as f64 / fb_h as f64);
+        let cw = (fb_w as f64 * s).round().clamp(1.0, canvas_w as f64) as u32;
+        let ch = (fb_h as f64 * s).round().clamp(1.0, canvas_h as f64) as u32;
         Viewport {
             canvas_w,
             canvas_h,
             fb_w,
             fb_h,
-            scale: cw as f32 / fb_w as f32,
+            scale: (cw as f64 / fb_w as f64) as f32,
             off_x: (canvas_w as i32 - cw as i32) / 2,
             off_y: (canvas_h as i32 - ch as i32) / 2,
             content_w: cw,
@@ -480,7 +482,9 @@ mod tests {
         assert_eq!(v.content_h, 500);
         assert_eq!(v.off_y, 0);
         assert!(v.off_x > 0);
+        // 内容 + 两侧黑边必须正好等于画布宽。
         assert_eq!(v.content_w + (v.off_x as u32) * 2, 1000);
+        assert_eq!(v.content(), Rect::new(v.off_x as u32, 0, v.content_w, 500));
     }
 
     #[test]
@@ -497,7 +501,9 @@ mod tests {
         assert_eq!(v.fb_to_canvas(0, 0), (0, 0));
         assert_eq!(v.fb_to_canvas(1279, 719), (639, 359));
         assert_eq!(v.canvas_to_fb(0, 0), (0, 0));
-        assert_eq!(v.canvas_to_fb(639, 359), (1279, 719));
+        assert_eq!(v.canvas_to_fb(639, 359), (1278, 718));
+        // 半像素取整会吃掉最边上一列/一行，别让它悄悄丢像素：远端最后一行必须可达。
+        assert_eq!(v.canvas_to_fb(641, 361), (1279, 719));
         // 中间点来回换算不跑偏。
         assert_eq!(
             v.canvas_to_fb(v.fb_to_canvas(700, 400).0, v.fb_to_canvas(700, 400).1),
@@ -605,7 +611,8 @@ mod tests {
         f.data[0..4].copy_from_slice(&[9, 0, 0, 0]);
         let mut d = Damage::new();
         d.set_full(4, 2);
-        p.paint(&f, &d, true);
+        let st = p.paint(&f, &d, true);
+        assert_eq!(st.scaled_px, 8, "debug: scale must have run");
         let mut out = vec![0u32; 8 * 2];
         assert_eq!(p.to_softbuffer(&mut out, 8), 8);
         assert_eq!(out[0] & 0x00ff_ffff, 9);
