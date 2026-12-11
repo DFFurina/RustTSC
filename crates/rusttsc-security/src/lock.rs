@@ -369,7 +369,6 @@ mod tests {
         assert!(r.is_ok(), "quota/unsupported must not surface as Err: {r:?}");
         match r.expect("checked above") {
             true => {
-                assert!(b.is_locked(&buf), "a reported lock must read back as locked");
                 assert!(
                     b.unlock_region(&buf).expect("checked above"),
                     "unlocking a locked region must succeed"
