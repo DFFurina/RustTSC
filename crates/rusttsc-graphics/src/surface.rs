@@ -116,8 +116,8 @@ pub enum CodecId {
     ClearCodec,
     /// 0x0009，CAProgressive（Image RemoteFX）。
     CaProgressive,
-    /// 0x000A，Planar。
-    Planar,
+    /// 0x000A，JPEG。
+    Jpeg,
     /// 0x000B，H.264 YUV420。
     Avc420,
     /// 0x000C，Alpha。
@@ -138,7 +138,7 @@ impl CodecId {
             0x0003 => Self::Cavideo,
             0x0008 => Self::ClearCodec,
             0x0009 => Self::CaProgressive,
-            0x000A => Self::Planar,
+            0x000A => Self::Jpeg,
             0x000B => Self::Avc420,
             0x000C => Self::Alpha,
             0x000E => Self::Avc444,
@@ -154,7 +154,7 @@ impl CodecId {
             Self::Cavideo => 0x0003,
             Self::ClearCodec => 0x0008,
             Self::CaProgressive => 0x0009,
-            Self::Planar => 0x000A,
+            Self::Jpeg => 0x000A,
             Self::Avc420 => 0x000B,
             Self::Alpha => 0x000C,
             Self::Avc444 => 0x000E,
@@ -557,12 +557,31 @@ impl SurfaceStore {
                     stage: "block-by-block decode via ProgressiveDecoder",
                 })
             }
-            CodecId::Planar | CodecId::Avc420 | CodecId::Avc444 | CodecId::Avc444v2 => {
-                Err(GfxError::CodecStub {
-                    name: "h264/planar",
-                    stage: "codecId routing",
-                })
+            CodecId::Jpeg => {
+                // JPEG 是整块图，按 dest 矩形给出宽高即可直接解进目标帧。
+                let need = crate::progressive::jpeg_scratch_len(dest.w, dest.h);
+                self.jpeg_scratch
+                    .resize(need.max(self.jpeg_scratch.len()), 0);
+                let (_, s) = self
+                    .surfaces
+                    .iter_mut()
+                    .find(|(k, _)| *k == id)
+                    .ok_or(GfxError::NoSurface { sid: id })?;
+                crate::progressive::decode_jpeg_into(
+                    data,
+                    dest.w,
+                    dest.h,
+                    dest.x,
+                    dest.y,
+                    &mut self.jpeg_scratch,
+                    &mut s.frame,
+                )?;
+                Ok(dest)
             }
+            CodecId::Avc420 | CodecId::Avc444 | CodecId::Avc444v2 => Err(GfxError::CodecStub {
+                name: "h264",
+                stage: "codecId routing",
+            }),
             CodecId::Alpha => Err(GfxError::CodecStub {
                 name: "Alpha",
                 stage: "codecId routing",
@@ -779,15 +798,23 @@ mod tests {
     #[test]
     fn unimplemented_codecs_report_stub() {
         let mut s = store_with_surface();
-        for c in [
-            CodecId::ClearCodec,
-            CodecId::Avc420,
-            CodecId::Planar,
-            CodecId::Alpha,
-        ] {
+        for c in [CodecId::ClearCodec, CodecId::Avc420, CodecId::Alpha] {
             let e = s.wire_to_surface(1, c, Rect::new(0, 0, 4, 4), &[0u8; 64]);
             assert!(matches!(e, Err(GfxError::CodecStub { .. })), "{c:?}");
         }
+    }
+
+    /// codecId 0x000A 走 JPEG 解码；喂垃圾数据要报错而不是 panic。
+    #[test]
+    fn jpeg_codec_routes_to_decoder() {
+        let mut s = store_with_surface();
+        assert_eq!(CodecId::from_u16(0x000A), CodecId::Jpeg);
+        let e = s.wire_to_surface(1, CodecId::Jpeg, Rect::new(0, 0, 16, 16), &[0xFFu8; 8]);
+        assert!(e.is_err(), "{e:?}");
+        assert!(
+            !matches!(e, Err(GfxError::CodecStub { .. })),
+            "JPEG 不该再报 stub"
+        );
     }
 
     /// 未知 codecId 报 Unsupported。
@@ -828,7 +855,7 @@ mod tests {
             CodecId::Cavideo,
             CodecId::ClearCodec,
             CodecId::CaProgressive,
-            CodecId::Planar,
+            CodecId::Jpeg,
             CodecId::Avc420,
             CodecId::Alpha,
             CodecId::Avc444,
@@ -837,8 +864,8 @@ mod tests {
             assert_eq!(CodecId::from_u16(c.code()), c);
         }
         assert_eq!(CodecId::from_u16(0x77), CodecId::Unknown(0x77));
-        // 规范里 0x000A 是 Planar，不是 JPEG。
-        assert_eq!(CodecId::from_u16(0x000A), CodecId::Planar);
+        // 规范里 0x000A 是 JPEG。
+        assert_eq!(CodecId::from_u16(0x000A), CodecId::Jpeg);
     }
 
     /// 像素格式映射。

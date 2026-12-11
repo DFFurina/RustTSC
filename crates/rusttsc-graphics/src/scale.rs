@@ -189,7 +189,7 @@ fn bilinear(
     for r in 0..job.dst_h {
         let fy = phase(r, s.h, job.dst_h);
         let y0 = (fy >> 16) as usize;
-        let wy = (fy & 0xFFFF) as u32;
+        let wy = fy & 0xFFFF;
         let y1 = (y0 + 1).min(sh - 1);
         let row0 = (s.y as usize + y0) * src.stride + s.x as usize * bpp;
         let row1 = (s.y as usize + y1) * src.stride + s.x as usize * bpp;
@@ -197,7 +197,7 @@ fn bilinear(
         for c in 0..job.dst_w {
             let fx = phase(c, s.w, job.dst_w);
             let x0 = (fx >> 16) as usize;
-            let wx = (fx & 0xFFFF) as u32;
+            let wx = fx & 0xFFFF;
             let x1 = (x0 + 1).min(sw - 1);
             for k in 0..comps {
                 let p00 = axis(src, row0, x0, k, bpp) as i64;

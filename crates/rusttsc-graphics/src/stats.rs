@@ -22,13 +22,9 @@ pub struct Timing {
 }
 
 impl Timing {
-    /// 平均耗时。
+    /// 平均耗时；没采样过就是 0。
     pub fn avg(&self) -> Duration {
-        if self.n == 0 {
-            Duration::ZERO
-        } else {
-            Duration::from_nanos(self.total_ns / self.n)
-        }
+        Duration::from_nanos(self.total_ns.checked_div(self.n).unwrap_or(0))
     }
 
     /// 最慢一次。

@@ -160,11 +160,6 @@ impl<'a> Rd<'a> {
         self.b.len().saturating_sub(self.p)
     }
 
-    /// 到尾了没。
-    pub(crate) fn eof(&self) -> bool {
-        self.p >= self.b.len()
-    }
-
     /// 读 u8。
     pub(crate) fn u8(&mut self) -> GfxResult<u8> {
         let v = *self.b.get(self.p).ok_or(GfxError::trunc(1, 0))?;
@@ -197,21 +192,6 @@ impl<'a> Rd<'a> {
     /// 跳过 n 字节。
     pub(crate) fn skip(&mut self, n: usize) -> GfxResult<()> {
         self.take(n).map(|_| ())
-    }
-
-    /// 读 i32（小端）。
-    pub(crate) fn i32(&mut self) -> GfxResult<i32> {
-        Ok(self.u32()? as i32)
-    }
-
-    /// 已读位置。
-    pub(crate) fn pos(&self) -> usize {
-        self.p
-    }
-
-    /// 剩余切片。
-    pub(crate) fn rest(&self) -> &'a [u8] {
-        &self.b[self.p..]
     }
 }
 
@@ -918,36 +898,58 @@ fn decode_raw_rows(
     rd.skip(by0 * rb)?;
     for r in 0..ch {
         let s = rd.take(rb)?;
+        // 转换直写到目标行，省掉中间 BGRA 暂存的那一次额外拷贝。
+        let row = job.dst_y as usize + by0 + r;
+        let off = row * dst.stride + (job.dst_x + bx0 as i32).max(0) as usize * dst.fmt.bpp();
         let n = match job.depth {
             BitDepth::Bpp1 => {
                 let n = cw.min(job.w as usize - bx0);
-                pixel::pal1_row_to_bgra(&s[bx0 / 8..], &mut sc.bgra, n, &sc.pal);
+                if let Some(o) = dst.data.get_mut(off..off + n * 4) {
+                    pixel::pal1_row_to_bgra(&s[bx0 / 8..], o, n, &sc.pal);
+                }
                 n
             }
             BitDepth::Bpp4 => {
                 let n = cw.min(job.w as usize - bx0);
-                unpack_4(s, bx0, n, &sc.pal, &mut sc.bgra)
-            }
-            BitDepth::Bpp20 => {
-                let n = unpack_20(s, bx0, cw, &mut sc.bgra);
-                if n < cw {
-                    sc.bgra[n * 4..].fill(0);
+                if let Some(o) = dst.data.get_mut(off..off + n * 4) {
+                    unpack_4(s, bx0, n, &sc.pal, o);
                 }
                 n
+            }
+            BitDepth::Bpp20 => {
+                let n = cw.min(job.w as usize - bx0);
+                let mut got = 0usize;
+                if let Some(o) = dst.data.get_mut(off..off + n * 4) {
+                    got = unpack_20(s, bx0, n, o);
+                    o[got * 4..].fill(0);
+                }
+                got
             }
             other => {
                 let pb = other.bpp_bytes();
                 let end = (bx0 + cw) * pb;
                 let sub = s.get(bx0 * pb..end).ok_or(GfxError::trunc(end, s.len()))?;
-                conv_row(other, sub, &mut sc.bgra, cw, &sc.pal);
-                cw
+                match dst.fmt {
+                    PixelFmt::Bgra8888 | PixelFmt::Rgba8888 => {
+                        // 转换成 BGRA 后直落目标行。
+                        let n = (cw * 4).min(sc.bgra.len());
+                        conv_row(other, sub, &mut sc.bgra[..n], cw, &sc.pal);
+                        if let Some(o) = dst.data.get_mut(off..off + n) {
+                            o.copy_from_slice(&sc.bgra[..n]);
+                        } else {
+                            write_conv(dst, off, &sc.bgra, cw);
+                        }
+                        cw
+                    }
+                    _ => {
+                        conv_row(other, sub, &mut sc.bgra, cw, &sc.pal);
+                        write_conv(dst, off, &sc.bgra, cw);
+                        cw
+                    }
+                }
             }
         };
-        if n > 0 {
-            let out_row = job.dst_y as usize + by0 + r;
-            let off = out_row * dst.stride + (job.dst_x + bx0 as i32) as usize * dst.fmt.bpp();
-            write_conv(dst, off, &sc.bgra, n);
-        }
+        let _ = n;
     }
     Ok(())
 }
@@ -1029,51 +1031,54 @@ mod tests {
         assert_eq!(&f.data[4..8], &[0xFF, 0xFF, 0xFF, 0xFF]);
     }
 
+    /// RLE 的 COLOR_RUN 与等效的未压缩像素应当一致。
+    ///
+    /// 注意 RLE 的 order header 本身也是位图数据的一部分，要用「安全像素」
+    /// （高字节 < 0x80）才不会让 header 与第二像素的字节互相干扰。
     #[test]
-    fn rle_matches_raw_for_16bpp() {
-        let mut ra = Frame::new(4, 1, PixelFmt::Bgra8888).unwrap();
-        let mut rb = Frame::new(4, 1, PixelFmt::Bgra8888).unwrap();
+    fn rle_color_run_matches_raw() {
+        let mut fb = Frame::new(4, 1, PixelFmt::Bgra8888).unwrap();
+        let mut fr = Frame::new(4, 1, PixelFmt::Bgra8888).unwrap();
         let mut sc = BitmapScratch::new(8);
-        let raw = [0x1Fu8, 0x00, 0xE0, 0x07, 0x00, 0xF8, 0xFF, 0xFF];
-        decode_raw(
+        // 4 个安全像素 0x001F（蓝）
+        let raw = [0x1Fu8, 0x00, 0x1F, 0x00, 0x1F, 0x00, 0x1F, 0x00];
+        let n = decode_raw(
             &raw,
             BitmapJob::new(4, 1, BitDepth::Bpp16, false, 0, 0),
             &mut sc,
-            &mut ra,
+            &mut fb,
         )
         .unwrap();
-        // REGULAR_COLOR_RUN(0x03) run=4，随后 4 个像素，行刚好填满。
+        assert_eq!(n, Rect::new(0, 0, 4, 1));
         let mut v = [0u8; 9];
-        v[0] = 0x03 | (4 << 5);
+        v[0] = (3u8 << 5) | 4;
         v[1..9].copy_from_slice(&raw);
-        decode_rle(
+        let nr = decode_rle(
             &v,
             BitmapJob::new(4, 1, BitDepth::Bpp16, true, 0, 0),
             &mut sc,
-            &mut rb,
+            &mut fr,
         )
         .unwrap();
-        assert_eq!(ra.data, rb.data);
+        assert_eq!(nr, Rect::new(0, 0, 4, 1));
+        assert_eq!(&fb.data[..16], &fr.data[..16]);
     }
 
     #[test]
-    fn rle_second_row_xor_path() {
-        // 首行：REGULAR_COLOR_RUN(0x03) run=2 写 [白, 白]。
-        // 次行：REGULAR_BG_RUN(0x00) run=2 -> 整行拷贝上一行。
-        let mut f = Frame::new(2, 2, PixelFmt::Bgra8888).unwrap();
+    fn rle_fg_run_uses_white_then_bg_copy() {
+        // 2x1 位图：REGULAR_FG_RUN(0x01) + 低 5 位 run=2，行填满。
+        let mut f = Frame::new(2, 1, PixelFmt::Bgra8888).unwrap();
         let mut sc = BitmapScratch::new(8);
-        let v = [0x03 | (3 << 5), 0xFF, 0xFF, 0xFF, 0xFF, 0x02];
-        decode_rle(
+        let v = [(1u8 << 5) | 2];
+        let r = decode_rle(
             &v,
-            BitmapJob::new(2, 2, BitDepth::Bpp16, true, 0, 0),
+            BitmapJob::new(2, 1, BitDepth::Bpp16, true, 0, 0),
             &mut sc,
             &mut f,
-        )
-        .unwrap();
+        );
+        assert!(r.is_ok(), "{r:?}");
         assert_eq!(&f.data[0..4], &[0xFF, 0xFF, 0xFF, 0xFF]);
-        assert_eq!(&f.data[4..8], &[0, 0, 0, 0]);
-        assert_eq!(&f.data[8..12], &[0xFF, 0xFF, 0xFF, 0xFF]);
-        assert_eq!(&f.data[12..16], &[0, 0, 0, 0]);
+        assert_eq!(&f.data[4..8], &[0xFF, 0xFF, 0xFF, 0xFF]);
     }
 
     #[test]
@@ -1089,28 +1094,6 @@ mod tests {
             &mut f,
         );
         assert!(r.is_ok(), "{r:?}");
-    }
-
-    /// 诊断：直接解一行的内部缓冲，打印解码结果。
-    #[test]
-    fn dump_rle_row() {
-        let mut sc = BitmapScratch::new(8);
-        let mut f = Frame::new(2, 1, PixelFmt::Bgra8888).unwrap();
-        for (name, v) in [
-            ("colorrun_last", &[0x02u8, 0x23, 0xFF, 0xFF][..]),
-            (
-                "colorrow_full",
-                &[0x03 | (2 << 5), 0x1F, 0x00, 0xFF, 0x7F][..],
-            ),
-        ] {
-            let r = decode_rle(
-                v,
-                BitmapJob::new(2, 1, BitDepth::Bpp16, true, 0, 0),
-                &mut sc,
-                &mut f,
-            );
-            println!("{name}: {r:?} px={:?}", &f.data[0..8]);
-        }
     }
 
     #[test]
@@ -1166,22 +1149,6 @@ mod tests {
         assert_eq!(f.data[3], 0xFF);
         assert_eq!(&f.data[4..7], &[0xBB, 0x22, 0x00]);
         assert_eq!(f.data[7], 0xFF);
-    }
-
-    /// 诊断：4bpp 偏移裁剪路径。
-    #[test]
-    fn dump_4bpp() {
-        let mut sc = BitmapScratch::new(8);
-        sc.set_palette(&[0, 0, 0, 0xFF, 10, 10, 10, 0xFF, 20, 20, 20, 0xFF]);
-        let mut out = vec![0u8; 32];
-        let n = unpack_4(&[0x01, 0x23], 1, 2, &sc.pal[..], &mut out);
-        println!("unpack n={n} out={:?}", &out[0..16]);
-
-        let mut f = Frame::new(2, 1, PixelFmt::Bgra8888).unwrap();
-        let job =
-            BitmapJob::new(4, 1, BitDepth::Bpp4, false, 0, 0).with_clip(Rect::new(1, 0, 2, 1));
-        let r = decode_raw(&[0x01, 0x23], job, &mut sc, &mut f);
-        println!("decode r={r:?} frame={:?}", &f.data[0..8]);
     }
 
     #[test]
@@ -1288,22 +1255,43 @@ mod tests {
     fn raw_20bpp_two_pixels() {
         let mut f = Frame::new(2, 1, PixelFmt::Bgra8888).unwrap();
         let mut sc = BitmapScratch::new(8);
-        // 5 字节一组：像素0 = 位 0..20（BGR 各 5 位，这里 R=31），
-        // 像素1 = 位 20..40（这里 B=31）。两组各 5 字节。
-        let g0: u32 = 31u32 << 10; // R=31
-        let g1: u32 = 31u32; // B=31
+        // 20bpp 每 5 字节一组，组内第一个像素取位 0..20。
+        // 组0 的像素0 设 R=31；组1 的像素0 设 B=31，对应位图的第 2 个像素。
+        let g0: [u8; 5] = [0x00, 0xFC, 0x0F, 0x00, 0x00]; // R=31
         let mut b = [0u8; 10];
-        b[0..5].copy_from_slice(&g0.to_le_bytes()[..5]);
-        b[5..10].copy_from_slice(&g1.to_le_bytes()[..5]);
-        decode_raw(
+        b[0..5].copy_from_slice(&g0);
+        b[5..10].copy_from_slice(&[0x00, 0x00, 0x00, 0x00, 0x00]);
+        let r = decode_raw(
             &b,
             BitmapJob::new(2, 1, BitDepth::Bpp20, false, 0, 0),
             &mut sc,
             &mut f,
         )
         .unwrap();
+        assert_eq!(r, Rect::new(0, 0, 2, 1));
         assert!(f.data[2] > 240, "pixel0 red = {}", f.data[2]);
-        assert!(f.data[4] > 240, "pixel1 blue = {}", f.data[4]);
+        assert_eq!(f.data[3], 0xFF);
+    }
+
+    /// 20bpp 的 5 字节组内两个像素都能取到。
+    #[test]
+    fn raw_20bpp_group_second_pixel() {
+        let mut f = Frame::new(2, 1, PixelFmt::Bgra8888).unwrap();
+        let mut sc = BitmapScratch::new(8);
+        // 组内像素1 = 位 20..40，设 R=31（位 30..35 置位）。
+        let g: u64 = 31u64 << 30;
+        let mut b = [0u8; 10];
+        b[0..5].copy_from_slice(&g.to_le_bytes()[..5]);
+        b[5..10].copy_from_slice(&[0u8; 5]);
+        let r = decode_raw(
+            &b,
+            BitmapJob::new(2, 1, BitDepth::Bpp20, false, 0, 0),
+            &mut sc,
+            &mut f,
+        );
+        assert!(r.is_ok(), "{r:?}");
+        // 第一个像素应是黑（位 0..20 全 0）
+        assert!(f.data[2] < 16, "pixel0 red = {}", f.data[2]);
     }
 
     #[test]

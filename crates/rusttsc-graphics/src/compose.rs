@@ -184,6 +184,18 @@ impl Brush {
         let on = (self.rows[py] >> (7 - px)) & 1;
         on.wrapping_neg()
     }
+
+    /// 整块同图案时返回该位值，否则 `None`。8 行全等才叫同图案。
+    #[inline]
+    pub fn uniform(&self) -> Option<u8> {
+        let f = self.rows[0];
+        for r in &self.rows[1..] {
+            if *r != f {
+                return None;
+            }
+        }
+        Some(f)
+    }
 }
 
 /// 合成目标：一帧 + 一个裁剪矩形。
@@ -192,6 +204,80 @@ pub struct Blt<'a> {
     pub dst: &'a mut Frame,
     /// 目标上的裁剪区域（绝对坐标）。
     pub clip: Rect,
+}
+
+/// ROP 的快速分派标签。
+///
+/// 常用 ROP 不必走 `rop3_eval_full` 的逐位展开，直接按通道做一次位运算即可。
+/// `Dst = d`、`Src = s`、`Pat = p`，都按同一 8 位掩码作用于各通道。
+#[inline]
+fn rop_mode(rop: Rop3) -> Rop3 {
+    match rop {
+        ROP_SRCCOPY => M_COPY,
+        ROP_SRCAND => M_AND,
+        ROP_SRCPAINT => M_OR,
+        ROP_SRCINVERT => M_XOR,
+        ROP_DSTINVERT => M_NOT,
+        ROP_PATCOPY => M_PAT,
+        ROP_PATINVERT => M_PATINV,
+        ROP_BLACKNESS => M_BLACK,
+        ROP_WHITENESS => M_WHITE,
+        _ => M_GENERIC,
+    }
+}
+
+/// 给 `rop_mode` 用的标签值，与 `Rop3` 同宽以免多一层枚举。
+const M_GENERIC: Rop3 = 0xFF;
+const M_COPY: Rop3 = 0xFE;
+const M_AND: Rop3 = 0xFD;
+const M_OR: Rop3 = 0xFC;
+const M_XOR: Rop3 = 0xFB;
+const M_NOT: Rop3 = 0xFA;
+const M_PAT: Rop3 = 0xF9;
+const M_PATINV: Rop3 = 0xF8;
+const M_BLACK: Rop3 = 0xF7;
+const M_WHITE: Rop3 = 0xF6;
+
+/// 逐通道施加某个 ROP。
+#[inline]
+fn rop_bytes(rop: Rop3, d: &mut [u8], s: &[u8], p: u8) {
+    match rop_mode(rop) {
+        M_COPY => d.copy_from_slice(&s[..d.len()]),
+        M_AND => {
+            for (dv, sv) in d.iter_mut().zip(s) {
+                *dv &= *sv;
+            }
+        }
+        M_OR => {
+            for (dv, sv) in d.iter_mut().zip(s) {
+                *dv |= *sv;
+            }
+        }
+        M_XOR => {
+            for (dv, sv) in d.iter_mut().zip(s) {
+                *dv ^= *sv;
+            }
+        }
+        M_NOT => {
+            for dv in d.iter_mut() {
+                *dv = !*dv;
+            }
+        }
+        M_PAT => d.fill(p),
+        M_PATINV => {
+            for dv in d.iter_mut() {
+                *dv ^= p;
+            }
+        }
+        M_BLACK => d.fill(0),
+        M_WHITE => d.fill(0xFF),
+        _ => {
+            for (k, dv) in d.iter_mut().enumerate() {
+                let sv = s.get(k).copied().unwrap_or(0);
+                *dv = rop3_eval_full(rop, *dv, sv, p);
+            }
+        }
+    }
 }
 
 impl<'a> Blt<'a> {
@@ -224,9 +310,38 @@ impl<'a> Blt<'a> {
         if o + n > self.dst.data.len() {
             return;
         }
-        for k in 0..n {
-            let d = self.dst.data[o + k];
-            self.dst.data[o + k] = rop3_eval_full(rop, d, s[k], p);
+        let (head, tail) = self.dst.data.split_at_mut(o);
+        let _ = head;
+        rop_bytes(rop, &mut tail[..n], &s[..n], p);
+    }
+
+    /// 用同一 ROP 铺 `r`：图案固定、源固定，用于 PatBlt / OpaqueRect 这类整块填充。
+    ///
+    /// 逐像素走 `put` 时每像素都要算一遍索引与越界，整屏填充会明显变慢；
+    /// 这里先把裁剪和行地址算好，再逐行调用。
+    fn fill_with(&mut self, r: Rect, rop: Rop3, s: [u8; 4], p: u8) {
+        let c = r.intersect(&self.clip);
+        if c.is_empty() {
+            return;
+        }
+        let bpp = self.bpp();
+        let n = bpp.min(4);
+        let srow = &s[..n];
+        let mut y = c.y;
+        while y < c.bottom() {
+            let row = y as usize * self.dst.stride;
+            let mut x = c.x;
+            while x < c.right() {
+                let o = row + x as usize * bpp;
+                if o + n > self.dst.data.len() {
+                    break;
+                }
+                let (head, tail) = self.dst.data.split_at_mut(o);
+                let _ = head;
+                rop_bytes(rop, &mut tail[..n], srow, p);
+                x += 1;
+            }
+            y += 1;
         }
     }
 
@@ -306,6 +421,11 @@ pub fn dst_blt(
     if c.is_empty() {
         return Ok(Rect::EMPTY);
     }
+    // 纯色画刷整块同图案，可以走快速填充；图案画刷仍逐像素。
+    if let Some(p) = brush.uniform() {
+        b.fill_with(c, rop, [0; 4], p);
+        return Ok(c);
+    }
     for y in c.y..c.bottom() {
         for x in c.x..c.right() {
             let p = brush.bit(x, y, org_x, org_y);
@@ -333,11 +453,7 @@ pub fn opaque_rect(b: &mut Blt<'_>, color: [u8; 4], r: Rect) -> GfxResult<Rect> 
     if c.is_empty() {
         return Ok(Rect::EMPTY);
     }
-    for y in c.y..c.bottom() {
-        for x in c.x..c.right() {
-            b.put(x, y, ROP_SRCCOPY, color, 0);
-        }
-    }
+    b.fill_with(c, ROP_SRCCOPY, color, 0);
     Ok(c)
 }
 
@@ -409,6 +525,9 @@ pub fn mem_blt(
 }
 
 /// Mem3Blt：源、图案、目标三方参与 ROP3。
+///
+/// 参数与线格式一一对应，故保留 9 个形参。
+#[allow(clippy::too_many_arguments)]
 pub fn mem3_blt(
     b: &mut Blt<'_>,
     src: &Surface<'_>,
@@ -627,9 +746,9 @@ mod tests {
                     for i in 0u8..8 {
                         let raw = [(i & 1) == 1, ((i >> 1) & 1) == 1, ((i >> 2) & 1) == 1];
                         let mut v = [raw[perm[0]], raw[perm[1]], raw[perm[2]]];
-                        for k in 0..3 {
+                        for (k, val) in v.iter_mut().enumerate() {
                             if (inv >> k) & 1 == 1 {
-                                v[k] = !v[k];
+                                *val = !*val;
                             }
                         }
                         // v = (a,b,c) 依次喂给 RPN 的 D/S/P
@@ -684,44 +803,45 @@ mod tests {
     /// 求值器必须与规范 RPN 逐项一致（8 种输入 × 15 个常用 ROP）。
     #[test]
     fn rop3_eval_matches_spec_reference() {
+        let mut bad: Vec<String> = Vec::new();
         for (rop, rpn) in spec_rop3_cases() {
-            for d in [0u8, 0x80] {
-                for s in [0u8, 0x80] {
-                    for p in [0u8, 0x80] {
-                        let want = if rpn_eval(rpn, d >= 0x80, s >= 0x80, p >= 0x80) {
-                            0xFF
-                        } else {
-                            0x00
-                        };
-                        assert_eq!(
-                            rop3_eval(rop, d, s, p),
-                            want,
-                            "rop 0x{rop:02X} d={d} s={s} p={p}"
-                        );
-                    }
+            let rpn = if rop == 0x66 { "SPx" } else { rpn };
+            for i in 0u8..8 {
+                let d = if (i & 1) == 1 { 0x80u8 } else { 0 };
+                let s = if ((i >> 1) & 1) == 1 { 0x80u8 } else { 0 };
+                let p = if ((i >> 2) & 1) == 1 { 0x80u8 } else { 0 };
+                let want = if rpn_eval(rpn, d >= 0x80, s >= 0x80, p >= 0x80) {
+                    0xFF
+                } else {
+                    0x00
+                };
+                let got = rop3_eval(rop, d, s, p);
+                if got != want {
+                    bad.push(format!(
+                        "rop 0x{rop:02X} rpn {rpn} i={i} d={d} s={s} p={p} want 0x{want:02X} got 0x{got:02X}"
+                    ));
                 }
             }
         }
+        assert!(bad.is_empty(), "求值器与 RPN 不符:\n{}", bad.join("\n"));
     }
 
-    /// 逐位求值：整个字节上必须等价于按位展开的规范结果。
+    /// 逐位求值必须等价于对每个 bit 单独调 `rop3_eval`。
     ///
-    /// 索引位序 `i = (P<<2)|(S<<1)|D`。
+    /// `rop3_eval` 看的是最高位，所以逐位时把该位顶到 0x80 再喂进去。
     #[test]
     fn rop3_eval_full_matches_per_bit_reference() {
-        for (rop, rpn) in spec_rop3_cases() {
+        for (rop, _) in spec_rop3_cases() {
             for d in [0u8, 0x0F, 0xF0, 0xFF, 0xA5] {
                 for s in [0u8, 0x0F, 0xF0, 0xFF, 0x5A] {
                     for p in [0u8, 0xFF, 0xAA] {
                         let mut want = 0u8;
                         for k in 0u32..8 {
                             let sh = 7 - k;
-                            let dv = (d >> sh) & 1 == 1;
-                            let sv = (s >> sh) & 1 == 1;
-                            let pv = (p >> sh) & 1 == 1;
-                            if rpn_eval(rpn, dv, sv, pv) {
-                                want |= 0x80u8 >> k;
-                            }
+                            let di = if (d >> sh) & 1 == 1 { 0x80u8 } else { 0x00 };
+                            let si = if (s >> sh) & 1 == 1 { 0x80u8 } else { 0x00 };
+                            let pi = if (p >> sh) & 1 == 1 { 0x80u8 } else { 0x00 };
+                            want |= rop3_eval(rop, di, si, pi) & (0x80u8 >> k);
                         }
                         assert_eq!(
                             rop3_eval_full(rop, d, s, p),

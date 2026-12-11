@@ -24,11 +24,10 @@ use ironrdp_graphics::progressive::SurfaceTiles;
 use ironrdp_graphics::rfx::TILE_SIZE;
 use ironrdp_pdu::codecs::rfx::progressive::{
     ComponentCodecQuant, ProgressiveBlock, ProgressiveContextPdu, ProgressiveRegion,
-    ProgressiveTile, TileFirst, TileSimple, TileUpgrade,
+    ProgressiveTile,
 };
 use rusttsc_common::frame::Frame;
 use rusttsc_common::geom::Rect;
-use rusttsc_common::pixel::PixelFmt;
 use std::collections::HashMap;
 
 /// tile 边长（像素）。
@@ -129,7 +128,7 @@ impl ProgressiveDecoder {
         if w == 0 || h == 0 {
             return Err(GfxError::field("surfaceSize", "zero width or height"));
         }
-        let reduce = self.ctx.map_or(false, |c| c.reduce_extrapolate);
+        let reduce = self.ctx.is_some_and(|c| c.reduce_extrapolate);
         let t = SurfaceTiles::new(w, h, reduce)
             .map_err(|_| GfxError::field("surfaceSize", "exceeds 32766 px"))?;
         self.surfaces.insert(surface_id, t);
@@ -531,6 +530,8 @@ pub fn jpeg_scratch_len(w: u32, h: u32) -> usize {
 mod tests {
     use super::*;
     use ironrdp_pdu::codecs::rfx::progressive::ProgressiveSyncPdu;
+    use ironrdp_pdu::codecs::rfx::progressive::{TileFirst, TileSimple, TileUpgrade};
+    use rusttsc_common::pixel::PixelFmt;
 
     fn region(tile_size: u8, tiles: Vec<ProgressiveTile<'static>>) -> ProgressiveRegion<'static> {
         ProgressiveRegion {
