@@ -174,6 +174,18 @@ pub fn is_locked(region: &[u8]) -> bool {
     !region.is_empty()
 }
 
+/// 最近一次系统调用的 errno（仅诊断用，不参与逻辑）。
+#[cfg(unix)]
+fn last_errno() -> i32 {
+    std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
+}
+
+/// 最近一次系统调用的错误码（仅诊断用）。
+#[cfg(not(unix))]
+fn last_errno() -> i32 {
+    0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -212,6 +224,11 @@ mod tests {
         if lock(&buf) {
             assert!(is_locked(&buf));
             assert!(unlock(&buf));
+        } else {
+            // 锁不上不是本层的缺陷：容器/CI 常常把 RLIMIT_MEMLOCK 设得很小，
+            // mlock 会被拒。把真实 errno 报出来，避免以后再当谜题查。
+            let e = last_errno();
+            assert_eq!(e, 0, "mlock failed with errno {e}");
         }
         buf[0] = 7;
         assert_eq!(buf[0], 7);
