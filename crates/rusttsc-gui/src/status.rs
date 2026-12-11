@@ -5,9 +5,10 @@ use std::time::Duration;
 use crate::present::Viewport;
 
 /// 连接生命周期。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ConnStage {
     /// 还没有开始连（例如缺少口令）。
+    #[default]
     Idle,
     /// 后台正在拨号。
     Connecting,
@@ -32,15 +33,8 @@ impl ConnStage {
     }
 }
 
-impl Default for ConnStage {
-    fn default() -> Self {
-        Self::Idle
-    }
-}
-
 /// 状态文本需要的全部读数。
-#[derive(Debug, Clone, Default)]
-pub struct StatusInput {
+#[derive(Debug, Clone, Default)]pub struct StatusInput {
     /// 目标 `host:port`。
     pub server: String,
     /// 连接阶段。

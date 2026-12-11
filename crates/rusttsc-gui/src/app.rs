@@ -28,10 +28,6 @@ const DEMO_FRAMES: u32 = 60;
 /// 状态栏 / 标题的刷新间隔。
 const STATUS_EVERY: Duration = Duration::from_millis(500);
 
-#[cfg(test)]
-#[global_allocator]
-static ALLOC: crate::stats::CountingAlloc = crate::stats::CountingAlloc;
-
 /// 主线程消息。
 #[derive(Debug)]
 pub enum AppEvent {
@@ -316,8 +312,7 @@ impl App {
         // 还没连上（或 --demo）：重画自检图案，证明渲染链路是通的。
         if self.demo_frames > 0 {
             let text = demo::boot_text(self.frames_drawn);
-            let mut img = self.fb.image_mut();
-            demo::paint(&mut img, &text);
+            demo::paint(self.fb.image_mut(), &text);
             self.fb.mark_full();
             self.demo_frames = self.demo_frames.saturating_sub(1);
             self.canvas_dirty = true;
@@ -644,13 +639,10 @@ impl App {
         if evs.is_empty() {
             return;
         }
-        match self.conn.as_ref() {
-            Some(c) => {
-                if !c.send_input(evs) {
-                    tracing::debug!("input queue full, batch dropped");
-                }
+        if let Some(c) = self.conn.as_ref() {
+            if !c.send_input(evs) {
+                tracing::debug!("input queue full, batch dropped");
             }
-            None => {}
         }
     }
 }
@@ -661,6 +653,7 @@ mod tests {
     use super::*;
     use crate::geom::Rect;
     use crate::stats::{alloc_counters, count_allocs};
+    use winit::event::ElementState;
 
     fn args() -> crate::cli::Args {
         crate::cli::Args::from_env_and_args(
@@ -679,11 +672,17 @@ mod tests {
     }
 
     /// 测试里需要一个 proxy：建一个不启动的事件循环拿代理即可（不创建窗口）。
+    ///
+    /// winit 每个进程只允许存在一个事件循环，所以这里全局只建一次。
     fn proxy() -> EventLoopProxy<AppEvent> {
-        winit::event_loop::EventLoop::<AppEvent>::with_user_event()
-            .build()
-            .expect("event loop for tests")
-            .create_proxy()
+        static P: std::sync::OnceLock<EventLoopProxy<AppEvent>> = std::sync::OnceLock::new();
+        P.get_or_init(|| {
+            winit::event_loop::EventLoop::<AppEvent>::with_user_event()
+                .build()
+                .expect("event loop for tests")
+                .create_proxy()
+        })
+        .clone()
     }
 
     #[test]

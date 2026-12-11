@@ -379,12 +379,20 @@ mod tests {
     }
 
     #[test]
-    fn repeated_press_is_not_reported_twice() {
+    fn repeated_press_does_not_stack_duplicate_presses() {
         let mut t = InputTranslator::new();
         assert!(t.key(PhysicalKey::Code(KeyCode::KeyB), ElementState::Pressed));
-        let _ = t.flush();
-        assert!(!t.key(PhysicalKey::Code(KeyCode::KeyB), ElementState::Pressed));
-        assert_eq!(t.pending_len(), 0);
+        assert_eq!(t.flush().len(), 1);
+        // 第二次按下：ironrdp-input 只回一个 release，不会再发一个 press。
+        assert!(t.key(PhysicalKey::Code(KeyCode::KeyB), ElementState::Pressed));
+        let evs = t.flush();
+        assert_eq!(evs.len(), 1);
+        match &evs[0] {
+            FastPathInputEvent::KeyboardEvent(flags, _) => {
+                assert!(flags.contains(KeyboardFlags::RELEASE));
+            }
+            other => panic!("unexpected {other:?}"),
+        }
     }
 
     #[test]

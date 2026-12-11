@@ -191,8 +191,9 @@ mod tests {
         assert_eq!(glyph(' '), [0, 0, 0, 0, 0, 0, 0]);
         assert_eq!(glyph('A'), [0x04, 0x0A, 0x11, 0x11, 0x1F, 0x11, 0x11]);
         assert_eq!(glyph('0'), [0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E]);
-        // 小数点只在最后一行有像素。
-        assert_eq!(glyph('.').iter().filter(|r| **r != 0).count(), 1);
+        // 小数点只在最下面两行有像素（2x2 的点）。
+        assert_eq!(glyph('.').iter().filter(|r| **r != 0).count(), 2);
+        assert_eq!(glyph('.')[0], 0);
         assert_ne!(glyph('.').last().copied(), Some(0));
         // A：首行与末行都不能是整行空白。
         assert_ne!(glyph('A')[0], 0);

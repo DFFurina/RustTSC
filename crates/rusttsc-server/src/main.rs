@@ -142,6 +142,14 @@ fn run(cli: Cli) -> Result<()> {
         return Err(ServerError::cfg("service.name must not be empty"));
     }
 
+    // 由 SCM 拉起时（没有 --foreground）必须走服务 dispatcher：不向 SCM 回报
+    // START_PENDING/RUNNING 的话，`sc start` 会在 30 秒后以 1053 失败。
+    // 服务名非空且非前台 = 服务模式。
+    #[cfg(windows)]
+    if !cli.foreground {
+        return service::run_as_service(cfg);
+    }
+
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()

@@ -38,7 +38,7 @@ pub fn paint(f: &mut Frame, text: &str) {
                 // 上八分之一：彩条 + 竖向渐变。
                 let i = (x * BARS.len() as u32 / w.max(1)) as usize;
                 let base = BARS[i.min(BARS.len() - 1)];
-                shade(base, (y as f32 / bar_h as f32 * 0.6 + 0.4) as f32)
+                shade(base, y as f32 / bar_h as f32 * 0.6 + 0.4)
             } else if y % grid_step == 0 || x % grid_step == 0 {
                 shade(0x00ff_ff00, 0.35)
             } else {
