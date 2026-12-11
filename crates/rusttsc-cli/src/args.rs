@@ -209,6 +209,8 @@ pub struct Cli {
     pub timeout_sec: u64,
     /// 打印一帧 X.224 Connection Request 的十六进制字节。
     pub dump_cr: bool,
+    /// 走完整协议栈（rusttsc-net）拨号，并在会话循环里跑这么多秒；0 表示只连接。
+    pub dial: Option<u64>,
 }
 
 impl Default for Cli {
@@ -250,6 +252,7 @@ impl Default for Cli {
             metrics: false,
             timeout_sec: 10,
             dump_cr: false,
+            dial: None,
         }
     }
 }
@@ -422,6 +425,13 @@ impl Cli {
                 "dump-plan" => c.dump_plan = true,
                 "dump-cr" => c.dump_cr = true,
                 "metrics" => c.metrics = true,
+                "dial" => {
+                    // /dial 等价于 /dial:0，只建立连接不进会话循环。
+                    c.dial = Some(match &val {
+                        Some(v) => parse_u32("dial", v)? as u64,
+                        None => 0,
+                    });
+                }
                 "timeout" => c.timeout_sec = parse_u32("timeout", &need!("timeout"))? as u64,
                 other => return Err(ArgError::Unknown(other.to_string())),
             }

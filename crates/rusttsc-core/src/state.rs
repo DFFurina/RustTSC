@@ -811,7 +811,7 @@ mod tests {
         s.queue_input(InputEvent::mouse_move(1, 1));
         s.queue_input(InputEvent::mouse_move(2, 2));
         let b = s.flush_input().expect("bytes");
-        assert!(b.len() > 0, "coalesced batch must still encode");
+        assert!(!b.is_empty(), "coalesced batch must still encode");
     }
 
     #[test]

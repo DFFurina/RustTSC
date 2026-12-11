@@ -15,6 +15,9 @@ tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter", "ansi"]
 rusttsc-common = { path = "../rusttsc-common" }
 rusttsc-core = { path = "../rusttsc-core" }
 rusttsc-client = { path = "../rusttsc-client" }
+rusttsc-net = { path = "../rusttsc-net" }
+tokio = { version = "1", features = ["rt", "macros", "time", "sync"] }
+tokio-util = { version = "0.7", features = ["rt"] }
 
 [lints]
 workspace = true

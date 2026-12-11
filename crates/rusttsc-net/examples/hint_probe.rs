@@ -3,7 +3,6 @@
 //! If this fails, `rusttsc-server` (which delegates to `ironrdp-server`) will never
 //! answer our Connection Request, no matter how correct the rest of the stack is.
 
-use ironrdp_async::FramedRead;
 use ironrdp_pdu::{decode, find_size, nego::ConnectionRequest, x224::X224, X224_HINT};
 use ironrdp_tokio::TokioFramed;
 use tokio::io::{AsyncRead, ReadBuf};

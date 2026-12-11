@@ -252,7 +252,7 @@ pub fn connect_once(c: &Cli, attempts: usize) -> Result<RunReport> {
     let timeout = Duration::from_secs(c.timeout_sec.max(1));
     let read_timeout = Duration::from_millis(400);
 
-    let t1 = Instant::now();
+    // dial 自己回报 resolve / connect 两段耗时，这里不再另起计时。
     let (t, outcome) = TcpTransport::dial(&params, timeout, read_timeout)
         .map_err(|e| CliError::Net(format!("{}: {e}", params.endpoint())))?;
     stages.push(("resolve", outcome.resolve));
@@ -362,6 +362,16 @@ pub fn run(c: Cli) -> Result<()> {
             cr.len(),
             rusttsc_common::util::hex(cr)
         );
+        return Ok(());
+    }
+
+    // /dial 走完整协议栈（TLS + NLA + 连接序列 + 会话循环），与上面的轻量探测分开。
+    if let Some(secs) = c.dial {
+        let report = crate::net::dial(&c, secs)?;
+        println!("{}", report.describe());
+        if report.failure.is_some() {
+            return Err(CliError::Net(report.failure.unwrap_or_default()));
+        }
         return Ok(());
     }
 

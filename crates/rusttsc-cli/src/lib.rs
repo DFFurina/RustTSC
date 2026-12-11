@@ -4,6 +4,7 @@ use std::process::ExitCode;
 
 pub mod args;
 pub mod error;
+pub mod net;
 pub mod run;
 
 /// 入口，返回进程退出码。
@@ -77,6 +78,9 @@ DIAGNOSTICS:
   /log:<level>            off|error|warn|info|debug|trace (default info)
   /dump-plan              print the connection plan and exit
   /metrics                print live metrics to stderr
+  /dial:<sec>             full-stack connect through rusttsc-net; runs the session
+                          loop for <sec> seconds when > 0 (TLS + NLA + connection
+                          sequence, the path the GUI uses)
   /timeout:<sec>          per-stage timeout (default 10)
 
   /help, /?               show this text
