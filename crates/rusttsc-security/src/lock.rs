@@ -318,8 +318,14 @@ mod tests {
     #[test]
     fn trait_round_up_uses_backend_page_size() {
         let f = FakeLock::default();
-        assert_eq!(f.round_up_to_page(1), SYSTEM_PAGE_SIZE);
-        assert_eq!(f.page_size(), SYSTEM_PAGE_SIZE);
+        // 不能拿 SYSTEM_PAGE_SIZE 当期望值：那只是编译期回退值，macOS arm64 的
+        // 真实页大小是 16384，Windows/Linux 才是 4096。断言的是「按后端报的页大小
+        // 向上取整」这条性质，与具体数值无关。
+        let p = f.page_size();
+        assert!(p.is_power_of_two(), "page size must be a power of two: {p}");
+        assert_eq!(f.round_up_to_page(1), p);
+        assert_eq!(f.round_up_to_page(p), p);
+        assert_eq!(f.round_up_to_page(p + 1), p * 2);
     }
 
     #[test]
