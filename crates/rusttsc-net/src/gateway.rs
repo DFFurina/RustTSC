@@ -117,8 +117,11 @@ pub fn tsg_encode(kind: TsgKind, payload: &[u8], out: &mut Vec<u8>) -> Result<()
     Ok(())
 }
 
+/// 解出来的一条 TSG 记录：类型、载荷、消耗字节。
+pub type TsgRecord<'a> = (TsgKind, &'a [u8], usize);
+
 /// 从缓冲里解一个 TSG 包。返回 `(类型, 载荷切片, 消耗字节)`；不足一个包返回 `None`。
-pub fn tsg_decode(buf: &[u8]) -> Result<Option<(TsgKind, &[u8], usize)>, NetError> {
+pub fn tsg_decode(buf: &[u8]) -> Result<Option<TsgRecord<'_>>, NetError> {
     if buf.len() < TSG_HEADER_LEN {
         return Ok(None);
     }
@@ -142,11 +145,7 @@ pub fn build_out_request(cfg: &GatewayCfg, session_guid: &str) -> String {
     req.push_str("Cache-Control: no-cache\r\n");
     req.push_str("Pragma: no-cache\r\n");
     req.push_str("Content-Type: application/rdp\r\n");
-    if cfg.tls {
-        req.push_str("Connection: Keep-Alive\r\n");
-    } else {
-        req.push_str("Connection: Keep-Alive\r\n");
-    }
+    req.push_str("Connection: Keep-Alive\r\n");
     req.push_str(&format!("X-Session-ID: {session_guid}\r\n"));
     if let GwAuth::Basic { user, pass } = &cfg.auth {
         let token = b64_encode(format!("{user}:{pass}").as_bytes());

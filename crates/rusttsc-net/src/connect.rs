@@ -586,7 +586,7 @@ mod tests {
 
     #[tokio::test]
     async fn dial_tcp_reaches_a_local_listener() {
-        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+        use tokio::io::AsyncWriteExt as _;
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();

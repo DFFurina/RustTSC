@@ -40,7 +40,14 @@ pub fn store_bgra_u32(
 }
 
 /// RGB565 → u32。
-pub fn rgb565_to_u32(dst: &mut [u32], dstride: usize, src: &[u16], sstride: usize, w: usize, h: usize) {
+pub fn rgb565_to_u32(
+    dst: &mut [u32],
+    dstride: usize,
+    src: &[u16],
+    sstride: usize,
+    w: usize,
+    h: usize,
+) {
     #[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
     if simd_ok() {
         crate::simd::rgb565_to_u32(dst, dstride, src, sstride, w, h);
@@ -50,7 +57,14 @@ pub fn rgb565_to_u32(dst: &mut [u32], dstride: usize, src: &[u16], sstride: usiz
 }
 
 /// u32 → RGB565。
-pub fn u32_to_rgb565(dst: &mut [u16], dstride: usize, src: &[u32], sstride: usize, w: usize, h: usize) {
+pub fn u32_to_rgb565(
+    dst: &mut [u16],
+    dstride: usize,
+    src: &[u32],
+    sstride: usize,
+    w: usize,
+    h: usize,
+) {
     scalar::u32_to_rgb565(dst, dstride, src, sstride, w, h);
 }
 
@@ -121,7 +135,7 @@ pub mod scalar {
         w: usize,
         h: usize,
     ) {
-        let n = rows(dst.len(), dstride, src.len(), sstride * 4, h);
+        let n = rows(dst.len(), dstride, src.len(), sstride, h);
         for y in 0..n {
             let srow = &src[y * sstride..y * sstride + w];
             let drow = &mut dst[y * dstride..y * dstride + w * 4];
@@ -166,7 +180,8 @@ pub mod scalar {
             let drow = &mut dst[y * dstride..y * dstride + w];
             for (d, s) in drow.iter_mut().zip(srow.iter()) {
                 let v = *s;
-                *d = (((v >> 19) & 0x1f) << 11 | ((v >> 10) & 0x3f) << 5 | ((v >> 3) & 0x1f)) as u16;
+                *d =
+                    (((v >> 19) & 0x1f) << 11 | ((v >> 10) & 0x3f) << 5 | ((v >> 3) & 0x1f)) as u16;
             }
         }
     }
@@ -193,12 +208,16 @@ mod tests {
         let src = sample_bgra(w, h);
         let mut mid = vec![0u32; w * h];
         load_bgra_u32(&mut mid, w, &src, w * 4, w, h);
-        assert!(mid.iter().all(|p| p >> 24 == 0));
+
+        assert!(
+            mid.iter().all(|p| p >> 24 == 0),
+            "alpha channel must stay zero"
+        );
         let mut back = vec![0u8; w * h * 4];
         store_bgra_u32(&mut back, w * 4, &mid, w, w, h);
         for i in 0..w * h {
-            assert_eq!(&back[i * 4..i * 4 + 3], &src[i * 4..i * 4 + 3]);
-            assert_eq!(back[i * 4 + 3], 0);
+            assert_eq!(&back[i * 4..i * 4 + 3], &src[i * 4..i * 4 + 3], "pixel {i}");
+            assert_eq!(back[i * 4 + 3], 0, "alpha at {i}");
         }
     }
 

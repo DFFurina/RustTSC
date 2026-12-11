@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use rusttsc_net::chan::ChanCfg;
 use rusttsc_net::{
     CertPolicy, ConnectOpts, GatewayCfg, GwAuth, GwTransport, NetMetrics, ProxyCfg, SessionCfg,
-    SessionEvent, SessionIo, TlsOpts,
+    SessionEvent, TlsOpts,
 };
 
 #[derive(Debug)]

@@ -45,7 +45,7 @@ pub const TS_REQUEST_HINT: TsRequestHint = TsRequestHint;
 
 impl PduHint for TsRequestHint {
     fn find_size(&self, bytes: &[u8]) -> DecodeResult<Option<(bool, usize)>> {
-        Ok(der_total_len(bytes)?)
+        der_total_len(bytes)
     }
 }
 

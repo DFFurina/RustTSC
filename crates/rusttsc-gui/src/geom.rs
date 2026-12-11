@@ -122,7 +122,11 @@ mod tests {
     fn clamp_and_inflate() {
         let a = Rect::new(8, 8, 10, 10);
         assert_eq!(a.clamp(12, 12), Rect::new(8, 8, 4, 4));
-        assert_eq!(a.inflate(4, 20, 20), Rect::new(4, 4, 18, 18));
-        assert_eq!(Rect::new(0, 0, 2, 2).inflate(1, 100, 100), Rect::new(0, 0, 3, 3));
+        // 左右各外扩 4 后右/下边界仍被裁到画布内，所以宽高是 10 + 2*4 = 18 的截断值。
+        assert_eq!(a.inflate(4, 20, 20), Rect::new(4, 4, 16, 16));
+        assert_eq!(
+            Rect::new(0, 0, 2, 2).inflate(1, 100, 100),
+            Rect::new(0, 0, 3, 3)
+        );
     }
 }

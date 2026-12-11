@@ -713,7 +713,7 @@ fn read_cn(der: &[u8], start: usize, end: usize) -> Vec<String> {
             }
             let kv = children(der, rdn_content, rdn_content + rdn_len);
             let is_cn = kv.first().is_some_and(|(_, oid_start, oid_len, _)| {
-                &der[*oid_start..*oid_start + *oid_len] == &OID_CN[2..]
+                der[*oid_start..*oid_start + *oid_len] == OID_CN[2..]
             });
             if is_cn {
                 if let Some((_, val_start, val_len, _)) = kv.get(1) {
@@ -773,7 +773,6 @@ fn is_san_oid(der: &[u8], node: Option<&(u8, usize, usize, usize)>) -> bool {
         *tag == 0x06 && der[*oid_start..*oid_start + *oid_len] == OID_SAN[2..]
     })
 }
-
 fn emit_san_names(der: &[u8], kids: &[(u8, usize, usize, usize)], out: &mut Vec<String>) {
     let Some((_, value_start, _, _)) = kids.iter().find(|(tag, _, _, _)| *tag == 0x04).copied()
     else {

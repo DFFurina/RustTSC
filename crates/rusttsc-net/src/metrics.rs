@@ -125,7 +125,7 @@ impl NetMetrics {
             tx_pdus: self.inner.tx_pdus.load(Ordering::Relaxed),
             rx_pdus: self.inner.rx_pdus.load(Ordering::Relaxed),
             dropped_frames: self.inner.dropped_frames.load(Ordering::Relaxed),
-            avg_decode_us: if frames == 0 { 0 } else { decode_sum / frames },
+            avg_decode_us: decode_sum.checked_div(frames).unwrap_or(0),
             avg_rtt_us: self.inner.rtt_ewma_us.load(Ordering::Relaxed),
             decoded_frames: frames,
         }

@@ -2,10 +2,10 @@
 //! `std::arch` 内在函数本身是 unsafe，而像素转换在热路径上，必须用它。
 #![allow(unsafe_code)]
 
-#[cfg(target_arch = "x86_64")]
-use core::arch::x86_64 as arch;
 #[cfg(target_arch = "x86")]
 use core::arch::x86 as arch;
+#[cfg(target_arch = "x86_64")]
+use core::arch::x86_64 as arch;
 
 /// 一次处理的像素数（128 位）。
 const L4: usize = 4;
@@ -22,7 +22,14 @@ fn rows(dst_len: usize, dstride: usize, src_len: usize, sstride: usize, h: usize
 const MASK: i32 = 0x00ff_ffff;
 
 /// BGRA8888 字节行 → u32 行，SSE2 版。
-pub fn load_bgra_u32(dst: &mut [u32], dstride: usize, src: &[u8], sstride: usize, w: usize, h: usize) {
+pub fn load_bgra_u32(
+    dst: &mut [u32],
+    dstride: usize,
+    src: &[u8],
+    sstride: usize,
+    w: usize,
+    h: usize,
+) {
     let n = rows(dst.len(), dstride, src.len(), sstride, h);
     for y in 0..n {
         let srow = &src[y * sstride..y * sstride + w * 4];
@@ -52,8 +59,15 @@ pub fn load_bgra_u32(dst: &mut [u32], dstride: usize, src: &[u8], sstride: usize
 }
 
 /// u32 行 → BGRA8888 字节行，SSE2 版。
-pub fn store_bgra_u32(dst: &mut [u8], dstride: usize, src: &[u32], sstride: usize, w: usize, h: usize) {
-    let n = rows(dst.len(), dstride, src.len(), sstride * 4, h);
+pub fn store_bgra_u32(
+    dst: &mut [u8],
+    dstride: usize,
+    src: &[u32],
+    sstride: usize,
+    w: usize,
+    h: usize,
+) {
+    let n = rows(dst.len(), dstride, src.len(), sstride, h);
     for y in 0..n {
         let srow = &src[y * sstride..y * sstride + w];
         let drow = &mut dst[y * dstride..y * dstride + w * 4];
@@ -83,7 +97,14 @@ pub fn store_bgra_u32(dst: &mut [u8], dstride: usize, src: &[u32], sstride: usiz
 }
 
 /// RGB565 行 → u32 行，SSE2 版。
-pub fn rgb565_to_u32(dst: &mut [u32], dstride: usize, src: &[u16], sstride: usize, w: usize, h: usize) {
+pub fn rgb565_to_u32(
+    dst: &mut [u32],
+    dstride: usize,
+    src: &[u16],
+    sstride: usize,
+    w: usize,
+    h: usize,
+) {
     let n = rows(dst.len(), dstride, src.len(), sstride, h);
     for y in 0..n {
         let srow = &src[y * sstride..y * sstride + w];
@@ -106,9 +127,9 @@ pub fn rgb565_to_u32(dst: &mut [u32], dstride: usize, src: &[u16], sstride: usiz
             }
             while x < w {
                 let v = *sp as u32;
-                *dp = (super::expand5(v >> 11) << 16)
-                    | (super::expand6((v >> 5) & 0x3f) << 8)
-                    | super::expand5(v & 0x1f);
+                *dp = (crate::pixfmt::expand5(v >> 11) << 16)
+                    | (crate::pixfmt::expand6((v >> 5) & 0x3f) << 8)
+                    | crate::pixfmt::expand5(v & 0x1f);
                 sp = sp.add(1);
                 dp = dp.add(1);
                 x += 1;

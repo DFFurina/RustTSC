@@ -387,19 +387,19 @@ mod tests {
 
             let mut head = [0u8; 4];
             sock.read_exact(&mut head).await.unwrap();
+            let mut request = head.to_vec();
             let tail_len = match head[3] {
                 0x01 => 4 + 2,
                 0x04 => 16 + 2,
                 _ => {
-                    let mut len = [0u8; 1];
-                    sock.read_exact(&mut len).await.unwrap();
-                    usize::from(len[0]) + 2
+                    let mut len_byte = [0u8; 1];
+                    sock.read_exact(&mut len_byte).await.unwrap();
+                    request.push(len_byte[0]);
+                    usize::from(len_byte[0]) + 2
                 }
             };
             let mut tail = vec![0u8; tail_len];
             sock.read_exact(&mut tail).await.unwrap();
-
-            let mut request = head.to_vec();
             request.extend_from_slice(&tail);
 
             sock.write_all(&[0x05, rep, 0x00, 0x01, 0, 0, 0, 0, 0, 0])
@@ -428,7 +428,11 @@ mod tests {
             .windows(11)
             .position(|w| w == b"rdp.example")
             .expect("host must appear in the request");
-        assert_eq!(request[pos - 1], 11, "domain length must precede the host");
+        assert_eq!(
+            request[pos - 1] as usize,
+            b"rdp.example".len(),
+            "domain length must precede the host; request={request:?}"
+        );
         assert_eq!(&request[pos + 11..pos + 13], &3389u16.to_be_bytes());
     }
 

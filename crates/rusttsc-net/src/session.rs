@@ -334,9 +334,10 @@ mod tests {
 
     #[test]
     fn queues_have_sane_bounds() {
-        assert!(OUT_QUEUE >= 64);
-        assert!(INPUT_BATCH >= 8);
-        assert!(EVENT_QUEUE >= 32);
+        // 编译期断言：队列深度写小了直接编不过。
+        const _: () = assert!(OUT_QUEUE >= 64);
+        const _: () = assert!(INPUT_BATCH >= 8);
+        const _: () = assert!(EVENT_QUEUE >= 32);
     }
 
     #[test]
