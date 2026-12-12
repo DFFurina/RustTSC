@@ -756,7 +756,7 @@ impl App {
 mod tests {
     use super::*;
     use crate::geom::Rect;
-    use crate::stats::{alloc_counters, count_allocs};
+    use crate::stats::count_allocs;
     use winit::event::ElementState;
 
     fn args() -> crate::cli::Args {
@@ -858,6 +858,7 @@ mod tests {
     /// 覆盖：脏区标记 → 合并 → 缩放 → 画布行拷贝 → 状态栏文字。
     /// 不含窗口后端（softbuffer 的 `buffer_mut`/`present` 归它自己管，这里断言不了）。
     /// 计时区间里不允许出现测试自己造的东西，所以字符串与缓冲全部预先备好。
+    /// 计数只数本线程（见 `stats::count_allocs`）：并行跑别的测试时它们也在分配，不能算进来。
     #[test]
     fn steady_state_frame_pipeline_allocates_nothing() {
         let mut fb = FrameBuf::new(1280, 720).expect("frame");
@@ -878,10 +879,8 @@ mod tests {
             p.draw_bar(bar);
             p.to_softbuffer(&mut canvas, 1280);
         }
-        let _ = alloc_counters();
-
-        // 标定：纯计算循环里如果也数到分配，说明别的测试线程在往同一个计数器上加，
-        // 这时只能按「几乎为 0」判；单线程跑（--test-threads=1）时是严格 0。
+        // 标定：纯计算循环里本线程一次都不该分配。这一段同时验证计数器是线程本地的——
+        // 并行跑单测时别的线程在分配，全局计数会动，本线程的不会。
         let (calib, _) = count_allocs(|| {
             let mut x = 0u64;
             for i in 0..200_000u64 {
@@ -889,7 +888,7 @@ mod tests {
             }
             std::hint::black_box(x)
         });
-        let tolerance = if calib == 0 { 0 } else { 100 };
+        assert_eq!(calib, 0, "calibration loop allocated {calib} times");
 
         // 先记下已呈现帧数，最后断言增量，避免把预热帧数写死（写死过一次，错了 8）。
         let presents_before = p.stats().presents;
@@ -912,9 +911,7 @@ mod tests {
         });
         assert_eq!(frames, 200);
 
-        // 某些平台上第一次跑会带上一次性的延迟分配（运行时、系统库的懒初始化），
-        // 那些不是帧管线的分配。再测一次，取两次里较小的那个——真正的热路径分配
-        // 不会因为重测就消失，一次性的会。
+        // 再跑一遍：真正的热路径分配不会因为重测就消失，所以两遍都必须是 0。
         let (allocs2, _) = count_allocs(|| {
             let mut a = 0u32;
             for i in 0..200u32 {
@@ -933,11 +930,15 @@ mod tests {
         });
         let best = allocs.min(allocs2);
         println!(
-            "steady-state allocs={best} (first={allocs}, second={allocs2}, calibration={calib}, tolerance={tolerance})"
+            "steady-state allocs={best} (first={allocs}, second={allocs2}, calibration={calib})"
         );
-        assert!(
-            best <= tolerance,
-            "frame pipeline allocated {best} times over 200 frames (first {allocs}, second {allocs2}, tolerance {tolerance}, calibration {calib})"
+        assert_eq!(
+            allocs, 0,
+            "frame pipeline allocated {allocs} times over 200 frames (calibration {calib})"
+        );
+        assert_eq!(
+            allocs2, 0,
+            "frame pipeline allocated {allocs2} times over 200 frames on the repeat run (calibration {calib})"
         );
         assert_eq!(
             p.stats().presents - presents_before,

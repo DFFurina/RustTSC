@@ -1,5 +1,6 @@
 //! 帧率统计与测试用的分配计数。
 
+use std::cell::Cell;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
@@ -57,7 +58,7 @@ pub(crate) static ALLOCS: AtomicU64 = AtomicU64::new(0);
 pub(crate) static REALLOCS: AtomicU64 = AtomicU64::new(0);
 pub(crate) static DEALLOCS: AtomicU64 = AtomicU64::new(0);
 
-/// 读计数器。
+/// 读全局计数器，用于观察整个进程的分配总量。
 pub fn alloc_counters() -> (u64, u64, u64) {
     (
         ALLOCS.load(Ordering::Relaxed),
@@ -66,14 +67,46 @@ pub fn alloc_counters() -> (u64, u64, u64) {
     )
 }
 
-/// 跑一段代码，返回它期间的新增分配次数（alloc + realloc + alloc_zeroed）。
+thread_local! {
+    /// 本线程自己的分配计数（alloc + realloc）。
+    ///
+    /// 单测并行跑，全局计数会把别的测试线程的分配也算进来；「稳态每帧零分配」要断言的是
+    /// 这条线程上的帧管线，所以另记一份线程本地的。`Cell` 且 `const` 初始化：不需要析构，
+    /// 首次访问也不分配，可以在全局分配器里直接读写。
+    static TL_ALLOCS: Cell<u64> = const { Cell::new(0) };
+    static TL_REALLOCS: Cell<u64> = const { Cell::new(0) };
+}
+
+/// 记一次本线程的分配；只由计数分配器（`alloc_probe.rs`，仅测试期编译）调用。
+#[cfg(test)]
+#[inline]
+pub(crate) fn note_alloc() {
+    let _ = TL_ALLOCS.try_with(|c| c.set(c.get() + 1));
+}
+
+/// 记一次本线程的重新分配；只由计数分配器调用。
+#[cfg(test)]
+#[inline]
+pub(crate) fn note_realloc() {
+    let _ = TL_REALLOCS.try_with(|c| c.set(c.get() + 1));
+}
+
+/// 读本线程的分配计数 `(alloc, realloc)`。
+pub fn thread_alloc_counters() -> (u64, u64) {
+    (
+        TL_ALLOCS.try_with(|c| c.get()).unwrap_or(0),
+        TL_REALLOCS.try_with(|c| c.get()).unwrap_or(0),
+    )
+}
+
+/// 跑一段代码，返回它期间**本线程**新增的分配次数（alloc + realloc + alloc_zeroed）。
 ///
-/// 单位测试是并行的，别的测试线程的分配会被算进来；所以调用方应该只看
-/// 「相对基线没涨」或者 `--test-threads=1`。
+/// 别的线程在测区里分配的不会被算进来，所以稳态断言可以钉死在 0，不用放容差。
 pub fn count_allocs<R>(f: impl FnOnce() -> R) -> (u64, R) {
-    let (a0, r0, _) = alloc_counters();
+    // 先读一次，把线程本地存储可能的一次性初始化放在测区之外。
+    let (a0, r0) = thread_alloc_counters();
     let out = f();
-    let (a1, r1, _) = alloc_counters();
+    let (a1, r1) = thread_alloc_counters();
     ((a1 - a0) + (r1 - r0), out)
 }
 
@@ -97,8 +130,31 @@ mod tests {
             let v: Vec<u8> = Vec::with_capacity(4096);
             std::hint::black_box(v.len())
         });
-        // 全局分配器在测试二进制里是系统分配器，这里只验证计数器本身可用。
-        assert!(n < 1000, "unexpected allocation storm: {n}");
+        // 只数本线程：这一个 Vec 就该数到一次，不再是「不到 1000 就算过」。
+        assert_eq!(n, 1, "one Vec must count as exactly one allocation: {n}");
+    }
+
+    #[test]
+    fn count_allocs_ignores_other_threads() {
+        // 另一个线程在这段测区里不停地分配，本线程的计数必须纹丝不动。
+        let (tx, rx) = std::sync::mpsc::channel::<()>();
+        let noisy = std::thread::spawn(move || {
+            while rx.try_recv().is_err() {
+                let v: Vec<u8> = vec![0u8; 4096];
+                std::hint::black_box(v.len());
+            }
+        });
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let (n, _) = count_allocs(|| {
+            let mut x = 0u64;
+            for i in 0..2_000_000u64 {
+                x = x.wrapping_add(i).rotate_left(3);
+            }
+            std::hint::black_box(x)
+        });
+        let _ = tx.send(());
+        noisy.join().expect("join noisy thread");
+        assert_eq!(n, 0, "another thread's allocations must not be counted: {n}");
     }
 
     #[test]
