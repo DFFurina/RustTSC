@@ -652,3 +652,57 @@ GUI     session closed reason=local shutdown
 `ActiveStage` 自己单测完全正常。所以回归判据只能靠**端到端跑**（本节上面那条 30 s 输出），
 单测覆盖的是修好之后的**状态机契约**（该发什么、什么时候算结束），
 而「这个坑有没有被绕过去」只能由端到端那条输出兜住。
+
+## 20. 动态分辨率：**逐级跟随已实测**（替换第 18 节那份撤回的结论）
+
+第 18 节撤回的那条现在补上了，而且这次是**逐级**验证，不是只看一次重激活。
+
+做法：服务端窗口模式采集一个 1633x1016 的 `powershell` 窗口（**桌面要大于客户端请求**，
+否则「不放大」策略会把请求夹到桌面尺寸，看不出跟随）；客户端 420x320 起，连上后
+用 `SetWindowPos` 分五级改窗口外框，每级停 3 秒。
+
+服务端原样日志（摘录，去掉 PDU dump）：
+
+```
+DEBUG desktop size negotiated want=Size { w: 420, h: 320 } screen=Size { w: 1633, h: 1016 }
+DEBUG desktop resize requested want=Size { w: 1280, h: 800 } curr=Size { w: 420, h: 320 }
+DEBUG Display resize desktop_size=DesktopSize { width: 1280, height: 800 }
+DEBUG desktop size negotiated want=Size { w: 1280, h: 800 } screen=Size { w: 1633, h: 1016 }
+DEBUG desktop resize requested want=Size { w: 484, h: 341 } curr=Size { w: 1280, h: 800 }
+DEBUG Display resize desktop_size=DesktopSize { width: 484, height: 341 }
+DEBUG desktop size negotiated want=Size { w: 484, h: 341 } screen=Size { w: 1633, h: 1016 }
+DEBUG desktop resize requested want=Size { w: 734, h: 481 } curr=Size { w: 484, h: 341 }
+DEBUG Display resize desktop_size=DesktopSize { width: 734, height: 481 }
+DEBUG desktop size negotiated want=Size { w: 734, h: 481 } screen=Size { w: 1633, h: 1016 }
+DEBUG desktop resize requested want=Size { w: 984, h: 621 } curr=Size { w: 734, h: 481 }
+DEBUG Display resize desktop_size=DesktopSize { width: 984, height: 621 }
+DEBUG desktop size negotiated want=Size { w: 984, h: 621 } screen=Size { w: 1633, h: 1016 }
+DEBUG desktop resize requested want=Size { w: 1234, h: 781 } curr=Size { w: 984, h: 621 }
+DEBUG Display resize desktop_size=DesktopSize { width: 1234, height: 781 }
+DEBUG desktop size negotiated want=Size { w: 1234, h: 781 } screen=Size { w: 1633, h: 1016 }
+```
+
+客户端侧对**每一次**都记录了重激活：
+
+```
+DEBUG End of client loop: Ok(DeactivationReactivation { desktop_size: DesktopSize { width: 1280, height: 800 } })
+DEBUG End of client loop: Ok(DeactivationReactivation { desktop_size: DesktopSize { width: 484, height: 341 } })
+DEBUG End of client loop: Ok(DeactivationReactivation { desktop_size: DesktopSize { width: 734, height: 481 } })
+DEBUG End of client loop: Ok(DeactivationReactivation { desktop_size: DesktopSize { width: 984, height: 621 } })
+DEBUG End of client loop: Ok(DeactivationReactivation { desktop_size: DesktopSize { width: 1234, height: 781 } })
+```
+
+**逐级对应关系**（窗口外框 → 客户区 → 服务端桌面，三者差边框，数值精确对上）：
+
+| 窗口外框 | 客户区 | 服务端 `Display resize` |
+| --- | --- | --- |
+| 500x380 | 484x341 | **484x341** |
+| 750x520 | 734x481 | **734x481** |
+| 1000x660 | 984x621 | **984x621** |
+| 1250x820 | 1234x781 | **1234x781** |
+
+**并且双向都成立**：会话按客户端启动参数协商到 420x320，随后先被放大到 1280x800
+（GUI 默认窗口尺寸），再逐级缩小——**放大、缩小两个方向、共五个不同尺寸全部跟随**。
+
+**仍未覆盖**：多显示器布局；重激活期间剪贴板/音频通道是否仍连着；比 1633x1016 更大的请求
+（会命中「不放大」策略，属于设计行为而非缺陷）。
