@@ -347,3 +347,60 @@ DXGI 那条路在**双输出重复**时会失败并回退 GDI（`0x80070057`）�
 `busy_clipboard_fails_within_the_budget` 只在**本机剪贴板空闲**时证明「函数在 `Duration` 量级
 内返回、不再有 30 秒等待」；真·被占用时的行为没有实测。原来的
 `roundtrip_text_when_clipboard_free` 保持不变（占用时自行跳过）。
+
+## 14. 第三方客户端（官方 mstsc）连我们的服务端：连接序列全部走通（实测）
+
+把服务端证书导入受信任根之后，用系统自带的 `mstsc`（`C:\Windows\System32\mstsc.exe`）连我们：
+服务端配置 `tls.enabled=true`、`nla.enabled=false`、采集一个专门起的 `cmd` 窗口。
+
+服务端 debug 日志（原样，只删了时间戳与无关行）：
+
+```
+INFO session accepted peer=127.0.0.1:60676
+DEBUG ConnectionRequest { nego_data: None, flags: RequestFlags(0x0), protocol: SecurityProtocol(SSL | HYBRID | HYBRID_EX) }
+DEBUG Response { flags: ResponseFlags(EXTENDED_CLIENT_DATA_SUPPORTED), protocol: SecurityProtocol(SSL) }
+DEBUG ConnectInitial { ... ClientGccBlocks { core: ClientCoreData { version: RdpVersion(524299), desktop...
+DEBUG Honoring client-requested desktop size requested=DesktopSize { width: 800, height: 600 } previous=DesktopSize { width: 540, height: 531 }
+DEBUG ConnectResponse { user_id: 1002, ... }
+DEBUG ErectDomainPdu { sub_height: 0, sub_interval: 0 }
+DEBUG AttachUserRequest / AttachUserConfirm { result: 0, initiator_id: 1002 }
+DEBUG ChannelJoinRequest/Confirm  1002 1003 1004 1005 1006 1007 1008 —— 七个通道全部 result: 0
+DEBUG Wait for PDU connector.state=SecureSettingsExchange hint=X224Hint
+DEBUG ClientInfoPdu { security_header: BasicSecurityHeader { flags: BasicSecurityHeaderFlags(INFO_PKT) }, client_info: ... }
+DEBUG ServerSetErrorInfoPdu(ProtocolIndependentCode(ServerDeniedConnection))
+DEBUG session ended with error ... [invalid credentials] general error
+```
+
+**这证明了什么**：X.224 协商、GCC `ConnectInitial` 解析（连 mstsc 的 `version=524299` 与它请求的
+800x600 桌面尺寸都读对了）、`ConnectResponse`、MCS `ErectDomain` / `AttachUser` / **七个通道
+Join 全部成功**、`ClientInfoPdu` 解析——**微软自己的客户端接受了我们发的每一个 PDU**。
+唯一停下的地方是凭据：mstsc 发的是**空用户名**（`credentials: Credentials { username: "", domain: None }`），
+服务端正确拒绝。**mstsc 的登录框我没有自动化**（`cmdkey` 预置的凭据它不会自动发），
+所以「mstsc 显示画面」这一步仍然没有证据。
+
+## 15. NLA/CredSSP：NTLM 三趟认证成功，最后一步失败（实测）
+
+`nla.enabled=true` 的服务端 + 自研客户端，服务端原样日志：
+
+```
+DEBUG ConnectionRequest { nego_data: Some(Cookie(Cookie("probe"))), protocol: SecurityProtocol(HYBRID | HYBRID_EX) }
+DEBUG Response { flags: ResponseFlags(EXTENDED_CLIENT_DATA_SUPPORTED), protocol: SecurityProtocol(HYBRID_EX) }
+DEBUG Wait for PDU acceptor.state=Credssp { protocol: SecurityProtocol(HYBRID_EX) } hint=CredsspTsRequestHint
+DEBUG TsRequest { version: 6, nego_tokens: Some([78, 84, 76, 77, 83, 83, 80, 0, 1, ...]) }   ← NTLM NEGOTIATE
+DEBUG  return=Ok(AcquireCredentialsHandleResult { credentials_handle: None, expiry: None })
+DEBUG Send ts_request { version: 6, nego_tokens: Some([78, 84, 76, 77, 83, 83, 80, 0, 2, ...]) }   ← NTLM CHALLENGE
+DEBUG TsRequest { version: 6, nego_tokens: Some([78, 84, 76, 77, 83, 83, 80, 0, 3, ...]) }   ← NTLM AUTHENTICATE
+DEBUG  return=Ok(ContextNames { username: Username { value: "probe", format: DownLevelLogonName, sep_idx: None } })
+DEBUG credential candidate matched candidate_index=0
+DEBUG Send ts_request { version: 6, nego_tokens: None, auth_info: None, error_code: Some(NStatusCode(0xc0070308)), client_nonce: Some([...]) }
+DEBUG session ended with error ... [Credssp server error] the security package returned an empty token
+```
+
+**这证明了 F3 的修复是有效的**：以前凭据根本到不了 acceptor（`no credentials while doing credssp`），
+现在 `Changing credentials` / `AcquireCredentialsHandle` / `credential candidate matched` 都真的发生了，
+**NTLM 三趟交换完整跑完、`ContextNames` 返回了用户名 `probe`**。
+
+**卡在 CredSSP 的最后一步**：`the security package returned an empty token`（`0xc0070308`）。
+这不是我们这一层能改的——`sspi` crate 在 accept 侧的第三次调用返回了空 token，
+而 CredSSP 的收尾要求服务端回 `pub_key_auth` / 回显 client nonce。
+所以 **NLA 路径目前仍不可用**，且原因是依赖内部行为，不是配置。
