@@ -497,13 +497,20 @@ pub fn dxgi_probe() -> DxgiProbe {
                             None,
                         )
                     } else {
-                        // IDXGIAdapter1 与 IDXGIAdapter 是同一个 COM 指针（单继承向上转换），
-                        // 这里只把指针类型换掉，不加一次 QueryInterface。
-                        let ad_ptr: *mut c_void = ad.as_raw();
-                        let ad_ref: &windows::Win32::Graphics::Dxgi::IDXGIAdapter = &*(ad_ptr
-                            as *const windows::Win32::Graphics::Dxgi::IDXGIAdapter);
+                        // 规范写法：指定 adapter 时必须配 D3D_DRIVER_TYPE_UNKNOWN。
+                        //
+                        // 这里要用 `QueryInterface` 拿 `IDXGIAdapter`，**不能裸转指针**：原来写的是
+                        // `&*(ad.as_raw() as *const IDXGIAdapter)`，那是凭空造一个引用、不增引用
+                        // 计数、也不查 IID。`IDXGIAdapter1` 与 `IDXGIAdapter` 只共享 IUnknown 的
+                        // 三个方法，vtable 索引一旦对不上调用就是 UB——本机实测这个测试在 debug
+                        // 下 3/3 稳定 STATUS_ACCESS_VIOLATION。
+                        let Ok(ad_ref) = ad.cast::<windows::Win32::Graphics::Dxgi::IDXGIAdapter>()
+                        else {
+                            attempts.push(format!("{adesc} / {odesc}: adapter QueryInterface failed"));
+                            continue;
+                        };
                         D3D11CreateDevice(
-                            Some(ad_ref),
+                            Some(&ad_ref),
                             windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_UNKNOWN,
                             windows::Win32::Foundation::HMODULE(std::ptr::null_mut()),
                             D3D11_CREATE_DEVICE_BGRA_SUPPORT,
