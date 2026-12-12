@@ -13,6 +13,12 @@
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 /// 取串行锁；中毒也继续（测试里 panic 不该把后续测试一起带走）。
+///
+/// `allow(dead_code)` 是必要的：调用它的测试全都是 `#[cfg(windows)]`（GDI 取屏、DXGI 探测、
+/// 剪贴板、SendInput），所以**非 Windows 上这个函数没有任何调用点**。第一次提交时没加，
+/// 本地 Windows 的 `clippy --all-targets` 是干净的，只有 Linux CI 的 `lib test` target 才报
+/// `dead-code`——这正是跨平台 CI 存在的价值。
+#[allow(dead_code)]
 pub fn lock() -> MutexGuard<'static, ()> {
     static L: OnceLock<Mutex<()>> = OnceLock::new();
     L.get_or_init(|| Mutex::new(()))
