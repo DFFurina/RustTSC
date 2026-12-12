@@ -13,12 +13,29 @@ pub mod callback;
 pub mod pointer;
 mod session;
 
-use jni::objects::{JClass, JObject, JString, JValue};
+use jni::objects::{JObject, JString, JValue};
 use jni::sys::{jboolean, jfloat, jint, jstring};
 use jni::JNIEnv;
 
 /// 像 `JavaVM` 一样，`JNIEnv` 只在调用线程上用；这里不做任何跨线程保存。
 const NATIVE_CLASS: &str = "dev/rusttsc/android/Native";
+
+/// 建一次 panic hook。release profile 是 `panic = "abort"`，
+/// panic 之后进程必死，但 hook 能在死之前把 panic 正文经回调送到状态行，
+/// 用户至少知道崩在哪一行，而不是屏幕直接黑掉。
+fn install_panic_hook() {
+    use std::sync::Once;
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        let prev = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            // 回调本身也可能再 panic（那就只剩 prev 了），所以包一层 catch_unwind。
+            let text = format!("native panic: {info}");
+            let _ = std::panic::catch_unwind(|| session::report_panic(&text));
+            prev(info);
+        }));
+    });
+}
 
 /// 把 Rust 字符串交给 JVM；新建失败时返回空指针，Kotlin 侧拿到的就是 null。
 fn to_jstring(env: &mut JNIEnv, s: &str) -> jstring {
@@ -50,24 +67,35 @@ fn reply(env: &mut JNIEnv, r: Result<(), String>) -> jstring {
 }
 
 /// 版本串：Kotlin 侧用它确认 .so 已装载。
+///
+/// **第二个参数是「单例实例」，不是类。** Kotlin 的 `Native` 是 `object`，它的
+/// `external fun` 全是实例方法，JNI 传进来的一律是 `Native.INSTANCE`（`jobject`）。
+/// `JClass` / `JObject` 在 jni 0.21 里都是同一根指针的透明包装，不主动解引用就没区别；
+/// 但这里统一写成 `JObject`，免得后面有人以为拿到的是类。
 #[no_mangle]
 pub extern "system" fn Java_dev_rusttsc_android_Native_version(
     mut env: JNIEnv,
-    _class: JClass,
+    _this: JObject,
 ) -> jstring {
+    install_panic_hook();
     let _ = NATIVE_CLASS;
     to_jstring(&mut env, concat!("RustTSC android ", env!("CARGO_PKG_VERSION")))
 }
 
 /// 建会话配置。字段顺序与 Kotlin 侧 `Native.SessionCfg` 的构造参数一致。
 ///
-/// 类由调用方传进来（`cls`）：native 线程上 `FindClass` 用的 classloader 看不到应用的
-/// 类，只有应用自己的线程里传过来的 `jclass` 才可靠。第一、二个参数名 `_env` / `cls`
-/// 就摆成这个顺序，改签名时别把它们换位。
+/// **第二个参数是「单例实例」，不是类。** Kotlin 的 `Native` 是 `object`，它的
+/// `external fun` 都是**实例方法**，所以 JNI 传进来的是 `Native.INSTANCE`（`jobject`），
+/// 不是 `jclass`。这里必须先 `get_object_class` 换成真正的类再用：
+/// 直接把实例当类传给 `GetMethodID`/`NewObject`，ART 会按 Class 去解引用它，
+/// 结果是 **SIGSEGV 进程崩溃**（实测：点 Connect 就闪退）。
+///
+/// 失败时返回 **null**（不是错误串）：Kotlin 侧的返回类型是 `SessionCfg?`，
+/// 回一个 String 会被当成 `SessionCfg` 使用。错误原因由调用方按 null 处理。
 #[no_mangle]
 pub extern "system" fn Java_dev_rusttsc_android_Native_sessionCfg(
     mut _env: JNIEnv,
-    cls: JClass,
+    this: JObject,
     host: JString,
     port: jint,
     user: JString,
@@ -80,7 +108,7 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_sessionCfg(
     let env = &mut _env;
     let host_s = from_jstring(env, &host);
     if host_s.trim().is_empty() {
-        return to_jstring(env, "error: host is empty");
+        return std::ptr::null_mut();
     }
     let domain_s = from_jstring(env, &domain);
     let cfg = session::SessionCfg {
@@ -104,23 +132,23 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_sessionCfg(
 
     let host = match env.new_string(&cfg.host) {
         Ok(v) => v,
-        Err(e) => return to_jstring(env, &format!("error: {e}")),
+        Err(_) => return std::ptr::null_mut(),
     };
     let user = match env.new_string(&cfg.user) {
         Ok(v) => v,
-        Err(e) => return to_jstring(env, &format!("error: {e}")),
+        Err(_) => return std::ptr::null_mut(),
     };
     let pass = match env.new_string(&cfg.password) {
         Ok(v) => v,
-        Err(e) => return to_jstring(env, &format!("error: {e}")),
+        Err(_) => return std::ptr::null_mut(),
     };
     let dom = match env.new_string(cfg.domain.as_deref().unwrap_or("")) {
         Ok(v) => v,
-        Err(e) => return to_jstring(env, &format!("error: {e}")),
+        Err(_) => return std::ptr::null_mut(),
     };
     let cert = match env.new_string(&cfg.cert) {
         Ok(v) => v,
-        Err(e) => return to_jstring(env, &format!("error: {e}")),
+        Err(_) => return std::ptr::null_mut(),
     };
     let args = [
         JValue::Object(host.as_ref()),
@@ -132,10 +160,15 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_sessionCfg(
         JValue::Int(jint::from(cfg.width)),
         JValue::Int(jint::from(cfg.height)),
     ];
+    // 实例 -> 类；这一步是上面那段注释说的关键，别改回直接用 `this`。
+    let cls = match env.get_object_class(&this) {
+        Ok(c) => c,
+        Err(_) => return std::ptr::null_mut(),
+    };
     let sig = "(Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;II)V";
-    match env.new_object(cls, sig, &args) {
+    match env.new_object(&cls, sig, &args) {
         Ok(obj) => obj.into_raw(),
-        Err(e) => to_jstring(env, &format!("error: {e}")),
+        Err(_) => std::ptr::null_mut(),
     }
 }
 
@@ -145,10 +178,11 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_sessionCfg(
 #[no_mangle]
 pub extern "system" fn Java_dev_rusttsc_android_Native_start(
     mut env: JNIEnv,
-    _class: JClass,
+    _this: JObject,
     cfg: JObject,
     cb: JObject,
 ) -> jstring {
+    install_panic_hook();
     // 字段从 Java 侧的对象读回来：配置只有一份来源，Rust 不长期持有 Kotlin 对象。
     let cfg_ref = &cfg;
     let string_field = |env: &mut JNIEnv, name: &str| -> Option<String> {
@@ -198,7 +232,7 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_start(
 #[no_mangle]
 pub extern "system" fn Java_dev_rusttsc_android_Native_stop(
     _env: JNIEnv,
-    _class: JClass,
+    _this: JObject,
 ) -> jboolean {
     if session::stop() {
         jni::sys::JNI_TRUE
@@ -211,7 +245,7 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_stop(
 #[no_mangle]
 pub extern "system" fn Java_dev_rusttsc_android_Native_alive(
     _env: JNIEnv,
-    _class: JClass,
+    _this: JObject,
 ) -> jboolean {
     if session::live() {
         jni::sys::JNI_TRUE
@@ -224,7 +258,7 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_alive(
 #[no_mangle]
 pub extern "system" fn Java_dev_rusttsc_android_Native_setScale(
     _env: JNIEnv,
-    _class: JClass,
+    _this: JObject,
     scale: jfloat,
 ) {
     if scale.is_finite() && scale > 0.0 {
@@ -232,11 +266,30 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_setScale(
     }
 }
 
+/// 动态分辨率：把手机当前可用尺寸作为 `DisplayReq` 投给会话线程。
+///
+/// 会话循环自己会查 DisplayControl 通道协商出来没有，所以这里只负责投递，
+/// 通道没开或队列满时静默丢弃（尺寸变化会再来一次）。返回有没有被受理。
+#[no_mangle]
+pub extern "system" fn Java_dev_rusttsc_android_Native_resize(
+    _env: JNIEnv,
+    _this: JObject,
+    width: jint,
+    height: jint,
+    dpi: jint,
+) -> jboolean {
+    if session::send_display(width, height, dpi) {
+        jni::sys::JNI_TRUE
+    } else {
+        jni::sys::JNI_FALSE
+    }
+}
+
 /// 指针操作。`action`：0 移动 / 1 按下 / 2 抬起 / 3 垂直滚轮 / 4 水平滚轮。
 #[no_mangle]
 pub extern "system" fn Java_dev_rusttsc_android_Native_pointer(
     _env: JNIEnv,
-    _class: JClass,
+    _this: JObject,
     x: jint,
     y: jint,
     action: jint,
@@ -275,7 +328,7 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_pointer(
 #[no_mangle]
 pub extern "system" fn Java_dev_rusttsc_android_Native_key(
     _env: JNIEnv,
-    _class: JClass,
+    _this: JObject,
     vk: jint,
     scan: jint,
     down: jboolean,
@@ -298,7 +351,7 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_key(
 #[no_mangle]
 pub extern "system" fn Java_dev_rusttsc_android_Native_text(
     _env: JNIEnv,
-    _class: JClass,
+    _this: JObject,
     ch: jint,
     down: jboolean,
 ) -> jboolean {

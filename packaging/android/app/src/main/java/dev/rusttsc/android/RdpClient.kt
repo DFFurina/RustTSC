@@ -1,6 +1,5 @@
 package dev.rusttsc.android
 
-import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
@@ -9,10 +8,13 @@ import android.view.MotionEvent
 // 一次会话的 Kotlin 侧：接 native 回调，转成 View 的像素与输入。
 //
 // 回调都在 native 的网络线程上；像素进 FrameStore（内部换页+锁），键盘走
-// `Activity.dispatchKeyEvent`（Android 发的虚拟键码就是 Windows VK），触摸按等比
-// 视口换算成远端桌面坐标。
+// `Activity.dispatchKeyEvent` → `KeyMap` 换成 Windows VK，触摸按等比视口换算成远端
+// 桌面坐标。中文等输入法字符经 `text()`（隐式输入框的 InputConnection）走 Unicode 键盘事件。
 //
-// 已知不足：软键盘（IME）输入没接，中文输入法打不出字；见 README「未验证部分」。
+// 这一层不许让异常逃出去：回调是 native 经 JNI 调进来的，抛出去会被 ART 记成
+// 「异常穿过 JNI 边界」，release 下直接 abort 整个进程（屏幕黑掉，什么都看不到）。
+// 所以每个回调与每条 native 调用都包了兜底捕获，出错只记进状态行。
+
 class RdpClient(
     private val view: FrameView,
     private val onStatus: (String) -> Unit,
@@ -21,7 +23,8 @@ class RdpClient(
 ) : Native.Callbacks {
 
     private val ui = Handler(Looper.getMainLooper())
-    private var live = false
+    // native 线程写、UI 线程读，必须是 volatile，否则输入会被 stale 值挡住。
+    @Volatile private var live = false
 
     /// 会话是否在跑。
     val connected: Boolean get() = live
@@ -29,28 +32,34 @@ class RdpClient(
     // ---- native 回调 ----
 
     override fun onSize(w: Int, h: Int) {
-        view.frames.setSize(w, h)
-        view.postInvalidate()
+        guard("onSize") { view.frames.setSize(w, h) }
     }
 
     override fun onFrame(bgra: ByteArray, x: Int, y: Int, w: Int, h: Int, scale: Float) {
-        view.frames.blit(bgra, x, y, w, h)
+        guard("onFrame") { view.frames.blit(bgra, x, y, w, h) }
     }
 
-    override fun onStatus(text: String) {
-        when {
-            text.startsWith("state=connected") || text.startsWith("state=live") -> live = true
-            text.startsWith("state=closed") || text.startsWith("state=failed") -> {
-                live = false
-                ui.post { onClosed(text) }
+    override fun onStatus(text: String?) {
+        // 参数在 Java 侧是 platform type：native 分配失败时会回 null，这里别直接解引用。
+        val line = text ?: "state=unknown (native sent null)"
+        guard("onStatus") {
+            when {
+                line.startsWith("state=connected") || line.startsWith("state=live") -> live = true
+                line.startsWith("state=closed") || line.startsWith("state=failed") -> {
+                    live = false
+                    ui.post { guard("onClosed") { onClosed(line) } }
+                }
             }
+            ui.post { guard("onStatus/UI") { onStatus(line) } }
         }
-        ui.post { onStatus(text) }
     }
 
-    override fun onError(text: String) {
-        live = false
-        ui.post { onError(text) }
+    override fun onError(text: String?) {
+        val line = text ?: "native error (null message)"
+        guard("onError") {
+            live = false
+            ui.post { guard("onError/UI") { onError(line) } }
+        }
     }
 
     // ---- 输入 ----
@@ -58,81 +67,133 @@ class RdpClient(
     /// 触摸：单指左键，第二指右键；坐标按视口换算后回传。
     fun touch(ev: MotionEvent): Boolean {
         if (!live) return false
-        val (x, y) = view.toDesktop(ev.x, ev.y)
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                Native.pointer(x, y, Native.ACT_MOVE, 0, 0)
-                Native.pointer(x, y, Native.ACT_DOWN, Native.BTN_LEFT, 0)
-            }
-            MotionEvent.ACTION_POINTER_DOWN -> {
-                if (ev.pointerCount >= 2) {
-                    Native.pointer(x, y, Native.ACT_DOWN, Native.BTN_RIGHT, 0)
+        return guard("touch") {
+            val (x, y) = view.toDesktop(ev.x, ev.y)
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    Native.pointer(x, y, Native.ACT_MOVE, 0, 0)
+                    Native.pointer(x, y, Native.ACT_DOWN, Native.BTN_LEFT, 0)
                 }
-            }
-            MotionEvent.ACTION_MOVE -> Native.pointer(x, y, Native.ACT_MOVE, 0, 0)
-            MotionEvent.ACTION_POINTER_UP -> {
-                if (ev.pointerCount >= 2) {
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    if (ev.pointerCount >= 2) {
+                        Native.pointer(x, y, Native.ACT_DOWN, Native.BTN_RIGHT, 0)
+                    }
+                }
+                MotionEvent.ACTION_MOVE -> Native.pointer(x, y, Native.ACT_MOVE, 0, 0)
+                MotionEvent.ACTION_POINTER_UP -> {
+                    if (ev.pointerCount >= 2) {
+                        Native.pointer(x, y, Native.ACT_UP, Native.BTN_RIGHT, 0)
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    // 抬起时把两个键都放掉，免得远端卡在按下状态。
+                    Native.pointer(x, y, Native.ACT_UP, Native.BTN_LEFT, 0)
                     Native.pointer(x, y, Native.ACT_UP, Native.BTN_RIGHT, 0)
                 }
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                // 抬起时把两个键都放掉，免得远端卡在按下状态。
-                Native.pointer(x, y, Native.ACT_UP, Native.BTN_LEFT, 0)
-                Native.pointer(x, y, Native.ACT_UP, Native.BTN_RIGHT, 0)
-            }
-        }
-        return true
+            true
+        } ?: true
     }
 
     /// 滚轮：一格按 120 单位（与 RDP 一致）。
     fun scroll(ev: MotionEvent): Boolean {
         if (!live) return false
-        val (x, y) = view.toDesktop(ev.x, ev.y)
-        val v = ev.getAxisValue(MotionEvent.AXIS_VSCROLL) * 120f
-        val h = ev.getAxisValue(MotionEvent.AXIS_HSCROLL) * 120f
-        if (v != 0f) Native.pointer(x, y, Native.ACT_WHEEL_V, 0, v.toInt())
-        if (h != 0f) Native.pointer(x, y, Native.ACT_WHEEL_H, 0, h.toInt())
-        return true
+        return guard("scroll") {
+            val (x, y) = view.toDesktop(ev.x, ev.y)
+            val v = ev.getAxisValue(MotionEvent.AXIS_VSCROLL) * 120f
+            val h = ev.getAxisValue(MotionEvent.AXIS_HSCROLL) * 120f
+            if (v != 0f) Native.pointer(x, y, Native.ACT_WHEEL_V, 0, v.toInt())
+            if (h != 0f) Native.pointer(x, y, Native.ACT_WHEEL_H, 0, h.toInt())
+            true
+        } ?: true
     }
 
-    /// 键盘：Android 的 `keyCode` 就是 Windows VK，直接当 VK 发。
+    /// 键盘：先用 `KeyMap` 把 Android 键码换成 Windows VK；换不出来就退回 Unicode 字符。
+    ///
+    /// 返回 true 表示这条键已经被远端接手（Activity 不要再交给本地控件）。
     fun key(ev: KeyEvent): Boolean {
         if (!live) return false
-        val down = ev.action == KeyEvent.ACTION_DOWN
-        return Native.key(ev.keyCode, ev.scanCode, down, isExtended(ev.keyCode))
+        val vk = KeyMap.vk(ev.keyCode)
+        if (vk != 0) {
+            val down = ev.action == KeyEvent.ACTION_DOWN
+            return guard("key") {
+                Native.key(vk, ev.scanCode, down, KeyMap.isExtended(ev.keyCode))
+            } ?: true
+        }
+        // 表里没有的键：取它面上的字符（Shift 已经算进去），按 Unicode 键盘事件发。
+        val ch = KeyMap.unicodeChar(ev)
+        if (ch != 0 && ev.action == KeyEvent.ACTION_DOWN) {
+            guard("key/text") { Native.text(ch, false) }
+            return true
+        }
+        // 完全无字符又无 VK 的键（媒体键以外的新键）：不拦，交回本地。
+        return false
+    }
+
+    /// 直接发一个 Windows VK（输入法删除走这里：`VK_BACK` 的按下+抬起）。
+    ///
+    /// 与 `key(KeyEvent)` 的区别：这里的参数已经是 Windows VK，不再查 Android 键码表。
+    fun keyCode(vk: Int, down: Boolean) {
+        if (!live) return
+        guard("keyCode") { Native.key(vk, 0, down, false) }
+    }
+
+    /// 输入法提交的一串字符：每个字符发一对「按下 + 抬起」Unicode 事件。
+    ///
+    /// RDP 的 Unicode 键盘事件是 16 位码元，代理对（emoji 等增补平面字符）这里发不出去。
+    fun sendText(text: CharSequence) {
+        if (!live) return
+        guard("sendText") {
+            for (c in text) {
+                val code = c.code
+                Native.text(code, false)
+                Native.text(code, true)
+            }
+        }
+    }
+
+    /// 设备尺寸变化：把手机当前可用尺寸交给服务端做动态分辨率。
+    fun resize(width: Int, height: Int, dpi: Int) {
+        guard("resize") { Native.resize(width, height, dpi) }
     }
 
     /// 虚拟鼠标键（没有触摸板时用）。
     fun button(mask: Int, down: Boolean) {
         if (!live) return
-        val (x, y) = view.desktopCenter()
-        Native.pointer(x, y, if (down) Native.ACT_DOWN else Native.ACT_UP, mask, 0)
+        guard("button") {
+            val (x, y) = view.desktopCenter()
+            Native.pointer(x, y, if (down) Native.ACT_DOWN else Native.ACT_UP, mask, 0)
+        }
     }
 
-    /// 这些键在 RDP 里算扩展键（E0 前缀）。
-    private fun isExtended(code: Int): Boolean = when (code) {
-        KeyEvent.KEYCODE_DPAD_LEFT,
-        KeyEvent.KEYCODE_DPAD_RIGHT,
-        KeyEvent.KEYCODE_DPAD_UP,
-        KeyEvent.KEYCODE_DPAD_DOWN,
-        KeyEvent.KEYCODE_MOVE_HOME,
-        KeyEvent.KEYCODE_MOVE_END,
-        KeyEvent.KEYCODE_PAGE_UP,
-        KeyEvent.KEYCODE_PAGE_DOWN,
-        KeyEvent.KEYCODE_INSERT,
-        KeyEvent.KEYCODE_FORWARD_DEL,
-        KeyEvent.KEYCODE_NUM_LOCK,
-        KeyEvent.KEYCODE_CTRL_RIGHT,
-        KeyEvent.KEYCODE_ALT_RIGHT,
-        KeyEvent.KEYCODE_META_LEFT,
-        KeyEvent.KEYCODE_META_RIGHT,
-        -> true
-        else -> false
+    /// 松开所有按键：切到后台或画面被抢走时调，免得远端一直保持按住。
+    fun releaseAll() {
+        if (!live) return
+        guard("releaseAll") {
+            val (x, y) = view.desktopCenter()
+            Native.pointer(x, y, Native.ACT_UP, Native.BTN_LEFT, 0)
+            Native.pointer(x, y, Native.ACT_UP, Native.BTN_RIGHT, 0)
+            Native.pointer(x, y, Native.ACT_UP, Native.BTN_MIDDLE, 0)
+        }
     }
 
-    /// 停止会话。
+    /// 停止会话。回调由 native 侧经 `onStatus(state=closed)` 送来，这里不重复通知。
     fun stop() {
         live = false
-        Native.stop()
+        guard("stop") { Native.stop() }
+    }
+
+    /// 所有 native 调用的兜底：异常只记进状态行，绝不逃出 JNI 边界。
+    private fun <T> guard(where: String, body: () -> T): T? = try {
+        body()
+    } catch (e: Throwable) {
+        val line = "$where failed: $e"
+        // 报告本身失败了就只剩日志，不能再抛。
+        try {
+            ui.post { onError(line) }
+        } catch (_: Throwable) {
+            // 忽略：UI 线程已经不在了。
+        }
+        null
     }
 }

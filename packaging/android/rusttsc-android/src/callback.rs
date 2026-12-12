@@ -44,13 +44,23 @@ impl Caller {
     ///
     /// 工作线程用 daemon 挂载：线程结束不需要显式 detach，也不会拖住 JVM 退出。
     /// 已经挂过的线程只是取回 `JNIEnv`，没有额外代价。
+    ///
+    /// Kotlin 那侧抛出来的 Java 异常（Kotlin 侧已经包了一层兜底，正常不该有）会留成
+    /// 「挂起异常」：`PopLocalFrame` 在有挂起异常时是未定义行为，而且挂起异常会跟着
+    /// 这条线程的下一次 JNI 调用继续报。所以这里出错就先 `exception_clear`，再退本地帧。
     fn with_env<T>(&self, f: impl FnOnce(&mut JNIEnv) -> JniResult<T>) -> Result<T, String> {
         let mut env = self
             .vm
             .attach_current_thread_as_daemon()
             .map_err(|e| format!("attach thread: {e}"))?;
-        env.with_local_frame(LOCAL_FRAME, f)
-            .map_err(|e| format!("jni call: {e}"))
+        let out = env.with_local_frame(LOCAL_FRAME, |env| match f(env) {
+            Ok(v) => Ok(v),
+            Err(e) => {
+                let _ = env.exception_clear();
+                Err(e)
+            }
+        });
+        out.map_err(|e| format!("jni call: {e}"))
     }
 
     /// 桌面尺寸：首帧尺寸与动态分辨率收尾时各报一次。

@@ -18,7 +18,7 @@ use ironrdp_pdu::geometry::InclusiveRectangle;
 use ironrdp_pdu::input::fast_path::FastPathInputEvent;
 use ironrdp_session::image::DecodedImage;
 use rusttsc_net::session::{session_io, SessionEvent};
-use rusttsc_net::{CertPolicy, ChanCfg, ConnectOpts, FrameTap, TlsOpts};
+use rusttsc_net::{CertPolicy, ChanCfg, ConnectOpts, DisplayReq, FrameTap, TlsOpts};
 use tokio_util::sync::CancellationToken;
 
 use crate::callback::Caller;
@@ -26,10 +26,14 @@ use crate::pointer::{self, Pointer, PointerOp};
 
 /// 一帧超过这个边长的桌面直接拒绝，免得被服务端报的尺寸骗爆内存。
 const MAX_SIDE: u32 = 8192;
+/// 动态分辨率请求的边长上限：与协议里 4096 的常见上限对齐，也挡住离谱的表单值。
+const MAX_DISPLAY_SIDE: i32 = 4096;
 /// 指标与心跳的推送间隔。
 const HEARTBEAT: Duration = Duration::from_millis(500);
 /// 输入队列深度（满了就丢，UI 线程不能被阻塞）。
 const OPS_QUEUE: usize = 256;
+/// 动态分辨率请求队列深度（最新的尺寸优先，满了丢旧的没意义，直接丢新的）。
+const DISPLAY_QUEUE: usize = 4;
 
 /// 连接参数（Kotlin 侧的表单传进来）。
 #[derive(Debug, Clone)]
@@ -64,12 +68,37 @@ fn cert_policy(name: &str, host: &str) -> CertPolicy {
     match name {
         "insecure" => CertPolicy::Insecure,
         "tofu" => CertPolicy::Tofu {
-            // 安卓上没有用户配置目录，指纹库放应用私有目录够用（单机单文件）。
-            store: std::path::PathBuf::from(format!("/data/local/tmp/rusttsc-{host}.pin")),
+            store: tofu_store(host),
         },
         _ => CertPolicy::Strict,
     }
 }
+
+/// `tofu` 指纹库的文件名：主机名里可能带斜杠、冒号或 `..`，全部换成下划线。
+///
+/// 直接用 host 拼路径的话，恶意/手滑的 host 能把文件写到自己目录之外（`/` 或 `..`）。
+fn tofu_store(host: &str) -> std::path::PathBuf {
+    let mut name: String = host
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .take(64)
+        .collect();
+    if name.is_empty() || name.chars().all(|c| c == '.' || c == '_') {
+        name = "unknown".to_string();
+    }
+    std::path::PathBuf::from(format!("{DIR}/rusttsc-{name}.pin", DIR = PIN_DIR))
+}
+
+/// 指纹库目录。Android 侧没有可写的工程目录，落在 /data/local/tmp 下（开发位置）。
+///
+/// 发布版应该改成应用私有目录：把 `filesDir` 经 JNI 传进来即可，这里保留常量便于替换。
+const PIN_DIR: &str = "/data/local/tmp";
 
 /// 会话的共享状态：控制通道 + Kotlin 回调。
 struct Shared {
@@ -84,6 +113,9 @@ static CUR: Mutex<Option<Arc<Shared>>> = Mutex::new(None);
 
 /// 输入的进程级入口：JNI 线程投，会话线程取。
 static OPS: Mutex<Option<std_mpsc::SyncSender<Op>>> = Mutex::new(None);
+
+/// 动态分辨率请求的进程级入口：JNI 线程投，会话线程取。
+static DISPLAY: Mutex<Option<std_mpsc::SyncSender<DisplayReq>>> = Mutex::new(None);
 
 /// 长跑线程之间共享的计数，工作线程与 JNI 线程都能读。
 #[derive(Debug, Default)]
@@ -154,7 +186,9 @@ impl Frame {
         Some(f)
     }
 
-    /// 尺寸变了就重建缓冲；返回 `false` 表示尺寸非法。
+    /// 尺寸变了就重建缓冲；返回 `None` 表示尺寸非法。
+    ///
+    /// 乘出来超 `usize` 就不建（32 位 ABI 上 8192×8192×4 正好在边上，防的是别的路径）。
     fn resize(&mut self, w: u32, h: u32) -> Option<()> {
         if w == 0 || h == 0 || w > MAX_SIDE || h > MAX_SIDE {
             return None;
@@ -182,12 +216,26 @@ impl Frame {
     }
 
     /// 把一块区域推给 Kotlin。
+    ///
+    /// 坐标都得落在缓冲里：这里算的是切片下标，算错了就是越界 panic（release 是 abort）。
     fn push(&self, x0: u32, y0: u32, x1: u32, y1: u32) {
         let Some(out) = self.cb.as_ref() else {
             return;
         };
+        // 参数没夹干净就直接丢，不冒险算下标。
+        if x1 < x0 || y1 < y0 || x1 >= self.w || y1 >= self.h {
+            self.m.skipped.fetch_add(1, Ordering::Relaxed);
+            return;
+        }
         let (rw, rh) = (x1 - x0 + 1, y1 - y0 + 1);
-        let mut block = Vec::with_capacity(rw as usize * rh as usize * 4);
+        let Some(cap) = (rw as usize)
+            .checked_mul(rh as usize)
+            .and_then(|n| n.checked_mul(4))
+        else {
+            self.m.skipped.fetch_add(1, Ordering::Relaxed);
+            return;
+        };
+        let mut block = Vec::with_capacity(cap);
         for y in y0..=y1 {
             let base = y as usize * self.w as usize * 4 + x0 as usize * 4;
             let Some(row) = self.buf.get(base..base + rw as usize * 4) else {
@@ -204,6 +252,15 @@ impl Frame {
         }
         self.m.rects.fetch_add(1, Ordering::Relaxed);
         self.m.bytes.fetch_add(block.len() as u64, Ordering::Relaxed);
+    }
+
+    /// 把一块区域原样推给 Kotlin（调用方已经保证坐标在画布内，越界就跳过这一块）。
+    fn push_clamped(&self, x0: u32, y0: u32, x1: u32, y1: u32) {
+        if x0 > x1 || y0 > y1 || x1 >= self.w || y1 >= self.h {
+            self.m.skipped.fetch_add(1, Ordering::Relaxed);
+            return;
+        }
+        self.push(x0, y0, x1, y1);
     }
 
     /// 把 `[x0..=right] × [y0..=bottom]` 从解码器画布整理进连续 BGRA8 缓冲。
@@ -230,16 +287,23 @@ impl Frame {
         let rows = (src.len() / sstride) as u32;
         let last_y = bottom.min(self.h.saturating_sub(1)).min(rows.saturating_sub(1));
         let last_x = right.min(self.w.saturating_sub(1));
+        if x0 > last_x || y0 > last_y {
+            self.m.skipped.fetch_add(1, Ordering::Relaxed);
+            return;
+        }
         for y in y0..=last_y {
             let so = y as usize * sstride;
             let dofs = y as usize * self.w as usize * 4;
             for x in x0..=last_x {
-                let i = so + x as usize * 4;
-                let di = dofs + x as usize * 4;
-                let (Some(p), Some(d)) = (
-                    src.get(i..i + 4),
-                    self.buf.get_mut(di..di + 4),
-                ) else {
+                // 乘法都在 usize 上做：32 位 ABI 上 `x * 4` 用 u32 会回绕，回绕之后
+                // `src.get(..)` 反而可能落在缓冲里，写出来的就是错位的花屏。
+                let Some(i) = (x as usize).checked_mul(4).and_then(|o| so.checked_add(o)) else {
+                    continue;
+                };
+                let Some(di) = (x as usize).checked_mul(4).and_then(|o| dofs.checked_add(o)) else {
+                    continue;
+                };
+                let (Some(p), Some(d)) = (src.get(i..i + 4), self.buf.get_mut(di..di + 4)) else {
                     continue;
                 };
                 let v = u32::from_le_bytes([p[0], p[1], p[2], p[3]]);
@@ -261,18 +325,20 @@ impl FrameTap for Frame {
         // 画布尺寸跟着解码器走：协商尺寸和它不一致时必须重建，否则拷贝会串行。
         let (iw, ih) = (u32::from(image.width()), u32::from(image.height()));
         let resized = (self.w, self.h) != (iw, ih);
-        if resized && self.resize(iw, ih).is_none() {
-            self.m.skipped.fetch_add(1, Ordering::Relaxed);
-            return;
-        }
         if resized {
-            // 重建后的第一帧整屏推一次：缓冲是新的，而服务端这一帧的脏矩形只覆盖
+            // 先把缓冲改成新尺寸，再整屏推：缓冲是新的，而服务端这一帧的脏矩形只覆盖
             // 变化区域，只推那一块的话 Kotlin 侧的 Bitmap 会留着上一次的旧像素。
+            // 顺序反了的话 blit 会按旧的行距写新缓冲，推出去就是错行。
+            if self.resize(iw, ih).is_none() {
+                self.m.skipped.fetch_add(1, Ordering::Relaxed);
+                return;
+            }
             self.blit(image, 0, 0, iw.saturating_sub(1), ih.saturating_sub(1));
-            self.push(0, 0, iw.saturating_sub(1), ih.saturating_sub(1));
+            self.push_clamped(0, 0, iw.saturating_sub(1), ih.saturating_sub(1));
             return;
         }
         // 越界的脏矩形只裁不崩：夹到画布内，夹完为空就跳过。
+        // 边界是无符号的，夹不到 0 以下；上界一律按画布尺寸收。
         let x0 = u32::from(rect.left);
         let y0 = u32::from(rect.top);
         let x1 = u32::from(rect.right).min(iw.saturating_sub(1));
@@ -282,7 +348,7 @@ impl FrameTap for Frame {
             return;
         }
         self.blit(image, x0, y0, x1, y1);
-        self.push(x0, y0, x1, y1);
+        self.push_clamped(x0, y0, x1, y1);
     }
 }
 
@@ -333,25 +399,36 @@ pub fn open(cfg: SessionCfg, caller: Caller) -> Result<(), String> {
         }
         *cur = Some(Arc::clone(&shared));
     }
-    // 上一次会话的输入出口先断掉，免得新会话收到旧队列里的事件。
+    // 上一次会话的两个出口先断掉，免得新会话收到旧队列里的事件。
     if let Ok(mut g) = OPS.lock() {
+        *g = None;
+    }
+    if let Ok(mut g) = DISPLAY.lock() {
         *g = None;
     }
 
     let (ops_tx, ops_rx) = std_mpsc::sync_channel::<Op>(OPS_QUEUE);
+    let (disp_tx, disp_rx) = std_mpsc::sync_channel::<DisplayReq>(DISPLAY_QUEUE);
     let runner = Arc::clone(&shared);
-    std::thread::Builder::new()
+    let spawned = std::thread::Builder::new()
         .name("rusttsc-session".into())
         .spawn(move || {
             status(&runner, "state=connecting");
-            if let Err(e) = worker(&runner, cfg, metrics, scale, ops_rx) {
+            if let Err(e) = worker(&runner, cfg, metrics, scale, ops_rx, disp_rx) {
                 error(&runner, &e);
                 status(&runner, &format!("state=failed reason={e}"));
             }
-        })
-        .map_err(|e| format!("spawn session thread: {e}"))?;
+        });
+    if let Err(e) = spawned {
+        // 线程没起来：别把一对没人读的队列留在全局槽里，否则后面每条输入都静默消失。
+        let _ = CUR.lock().map(|mut g| g.take());
+        return Err(format!("spawn session thread: {e}"));
+    }
     if let Ok(mut g) = OPS.lock() {
         *g = Some(ops_tx);
+    }
+    if let Ok(mut g) = DISPLAY.lock() {
+        *g = Some(disp_tx);
     }
     Ok(())
 }
@@ -363,6 +440,9 @@ pub fn stop() -> bool {
         Err(_) => None,
     };
     if let Ok(mut g) = OPS.lock() {
+        *g = None;
+    }
+    if let Ok(mut g) = DISPLAY.lock() {
         *g = None;
     }
     match shared {
@@ -393,6 +473,41 @@ pub fn send(ops: Vec<Op>) -> bool {
         ok &= tx.try_send(op).is_ok();
     }
     ok
+}
+
+/// 投一条动态分辨率请求（手机当前可用尺寸）。尺寸不合法或没有会话时返回 `false`。
+///
+/// 边长夹到 16..=4096：协议里没有 0 或负数尺寸，太小的桌面也没意义。
+pub fn send_display(width: i32, height: i32, dpi: i32) -> bool {
+    if width <= 0 || height <= 0 {
+        return false;
+    }
+    let req = DisplayReq {
+        width: width.clamp(16, MAX_DISPLAY_SIDE) as u32,
+        height: height.clamp(16, MAX_DISPLAY_SIDE) as u32,
+        dpi: if dpi <= 0 { 96 } else { dpi.min(480) as u32 },
+    };
+    let tx = match DISPLAY.lock() {
+        Ok(g) => g.clone(),
+        Err(_) => None,
+    };
+    let Some(tx) = tx else { return false };
+    // 队列满了说明上一批尺寸还没被会话线程取走：丢掉新的那条，下一次尺寸变化会再报。
+    tx.try_send(req).is_ok()
+}
+
+/// panic 兜底：把 panic 正文送到 Kotlin 的状态行。
+///
+/// release profile 是 `panic = "abort"`，这里之后进程还是会 abort，但用户能看到
+/// 「native panic: ...」这一行，比屏幕直接黑掉好定位。函数本身不许 panic。
+pub fn report_panic(text: &str) {
+    let Ok(guard) = CUR.lock() else {
+        return;
+    };
+    if let Some(s) = guard.as_ref() {
+        status(s, text);
+        error(s, text);
+    }
 }
 
 /// 更新视口缩放倍率（Kotlin 尺寸变化时报一次，推帧时带上，只用于状态显示）。
@@ -428,6 +543,7 @@ fn worker(
     metrics: Arc<Metrics>,
     scale: Arc<AtomicU32>,
     ops: std_mpsc::Receiver<Op>,
+    disp: std_mpsc::Receiver<DisplayReq>,
 ) -> Result<(), String> {
     let mut opts = ConnectOpts::new(cfg.host.clone(), cfg.user.clone(), cfg.password.clone())
         .with_port(if cfg.port == 0 { 3389 } else { cfg.port })
@@ -518,6 +634,27 @@ fn worker(
             }
         });
 
+        // 动态分辨率：连上后先把客户端请求的尺寸报一次（服务端若允许会走
+        // Deactivation-Reactivation 改成这个尺寸），之后 Kotlin 侧每次尺寸变化再报。
+        let display_tx = handle.display.clone();
+        if display_ready(cfg.width, cfg.height) {
+            if let Err(e) = display_tx.try_send(DisplayReq {
+                width: u32::from(cfg.width),
+                height: u32::from(cfg.height),
+                dpi: 0,
+            }) {
+                tracing::debug!(error = %e, "initial display request dropped");
+            }
+        }
+        // 尺寸泵：标准库队列（JNI 线程投）→ 会话的 display 队列（读循环收）。
+        let disp_pump = tokio::spawn(async move {
+            while let Ok(req) = disp.recv() {
+                if display_tx.send(req).await.is_err() {
+                    break;
+                }
+            }
+        });
+
         let mut beat = tokio::time::interval(HEARTBEAT);
         beat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         let reason = loop {
@@ -552,6 +689,7 @@ fn worker(
         };
         cancel.cancel();
         pump.abort();
+        disp_pump.abort();
         Ok::<String, String>(reason)
     })
     .map(|reason| {
@@ -571,6 +709,11 @@ fn encode_op(ptr: &mut Pointer, op: Op) -> Option<FastPathInputEvent> {
         } => pointer::key_event(vk, scan, down, extended),
         Op::Char { ch, down } => pointer::unicode_event(ch, down),
     }
+}
+
+/// 客户端请求的尺寸能不能当动态分辨率的目标：0 表示「没填」，直接跳过。
+fn display_ready(width: u16, height: u16) -> bool {
+    width > 0 && height > 0
 }
 
 /// 网络错误压成一行（分类与阶段都保留）。
@@ -626,6 +769,63 @@ mod tests {
                 assert!(s.ends_with("rusttsc-rdp.example.pin"), "got {s}");
             }
             other => panic!("expected tofu, got {other:?}"),
+        }
+    }
+
+    /// 主机名里的分隔符不能把指纹库写出目录之外。
+    ///
+    /// 允许点号，所以文件名里可能出现 `..`；只要整串里没有 `/` 和 `\`，
+    /// 它就只是一个普通文件名，跨不出目录。
+    #[test]
+    fn a_tofu_store_path_stays_inside_the_directory() {
+        for host in ["../../etc/passwd", "a/b", "a\\b", "/etc/shadow", ".."] {
+            match cert_policy("tofu", host) {
+                CertPolicy::Tofu { store } => {
+                    let s = store.to_string_lossy().into_owned();
+                    assert!(s.starts_with("/data/local/tmp/rusttsc-"), "{host} -> {s}");
+                    assert_eq!(s.matches('/').count(), 4, "{host} -> {s}");
+                    assert!(!s.contains('\\'), "{host} -> {s}");
+                    let name = store.file_name().map(|n| n.to_string_lossy().into_owned());
+                    let Some(name) = name else {
+                        panic!("{host} -> no file name");
+                    };
+                    assert!(
+                        name.starts_with("rusttsc-") && name.ends_with(".pin"),
+                        "{host} -> {name}"
+                    );
+                }
+                other => panic!("expected tofu, got {other:?}"),
+            }
+        }
+    }
+
+    /// 空串或只剩点的 host 也不能拼出没有文件名的路径。
+    #[test]
+    fn an_empty_host_still_gets_a_file_name() {
+        match cert_policy("tofu", "..") {
+            CertPolicy::Tofu { store } => {
+                let s = store.to_string_lossy().into_owned();
+                assert!(s.ends_with("rusttsc-unknown.pin"), "got {s}");
+            }
+            other => panic!("expected tofu, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_display_request_needs_a_non_zero_size() {
+        assert!(!display_ready(0, 0));
+        assert!(!display_ready(1080, 0));
+        assert!(display_ready(1080, 1920));
+    }
+
+    /// 没有会话时动态分辨率请求直接丢弃，不能 panic，也不能投进空槽。
+    #[test]
+    fn a_display_request_without_a_session_is_dropped() {
+        let keep = DISPLAY.lock().ok().and_then(|mut g| g.take());
+        assert!(!send_display(1080, 1920, 420));
+        assert!(!send_display(0, 0, 420));
+        if let Ok(mut g) = DISPLAY.lock() {
+            *g = keep;
         }
     }
 

@@ -5,10 +5,27 @@ package dev.rusttsc.android
 //
 // 返回 String 的入口成功时回 null、失败时回错误正文；返回 Boolean 的入口表示
 // 「这条输入/这个操作有没有被受理」。
+//
+// 注意：[object] 的 `external fun` 是**实例方法**，JNI 第二个参数是 Native.INSTANCE 而不是类。
+// Rust 侧统一按实例收；要拿类必须 `getObjectClass`，不能再直接把第二个参数当 jclass 用。
 object Native {
+    // 装载结果：失败时整个 object 的 external 方法都会抛 UnsatisfiedLinkError，
+    // 所以先记下失败原因，让自检按钮能把「.so 没装好」显示出来，而不是崩在第一次调用上。
+    private var loadFailure: String? = null
+
     init {
-        System.loadLibrary("rusttsc_android")
+        try {
+            System.loadLibrary("rusttsc_android")
+        } catch (e: Throwable) {
+            loadFailure = e.toString()
+        }
     }
+
+    /// 库装载失败的原因；null 表示装载成功。
+    val loadError: String? get() = loadFailure
+
+    /// 库是否可用。
+    val loaded: Boolean get() = loadFailure == null
 
     // 指针动作编号，与 lib.rs 的 Java_..._pointer 一致。
     const val ACT_MOVE = 0
@@ -76,6 +93,9 @@ object Native {
 
     /// 报当前等比缩放倍率（状态显示用）。
     external fun setScale(scale: Float)
+
+    /// 动态分辨率请求：把手机当前可用尺寸报给服务端。
+    external fun resize(width: Int, height: Int, dpi: Int): Boolean
 
     /// 指针事件；返回有没有被受理。
     external fun pointer(x: Int, y: Int, action: Int, mask: Int, units: Int): Boolean
