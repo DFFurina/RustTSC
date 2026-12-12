@@ -220,7 +220,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-          cache-provider: basic
       - name: install ndk and the sdk pieces the build needs
         run: |
           # licenses 用 yes 灌；yes 提前退出会让 sdkmanager 返回非零，这里不算失败。
@@ -231,10 +230,10 @@ jobs:
       - name: install cargo-ndk
         run: cargo install cargo-ndk --locked --version 4.1.2
       # 四个 ABI 的 .so 直接落到 app/src/main/jniLibs/<abi>/。
+      # 这条命令不能折行写：run 是折叠标量，行尾反斜杠不会续行，会被当成参数传给 cargo。
       - name: build the four ABIs
         working-directory: packaging/android/rusttsc-android
-        run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86 -t x86_64 --platform 24 \
-              --output-dir ../app/src/main/jniLibs build --release
+        run: cargo ndk -t arm64-v8a -t armeabi-v7a -t x86 -t x86_64 --platform 24 --output-dir ../app/src/main/jniLibs build --release
       - name: check that all four ABIs are present
         working-directory: packaging/android
         run: |
