@@ -479,33 +479,52 @@ t=240s  srv WS=29.6M CPU=93.0s   gui WS=46.9M CPU=121.1s
 **仍未测**：分钟以上的更长会话（本轮 5 分钟够说明无泄漏趋势，但没到小时级）；
 断线重连；以及网络中断恢复。
 
-## 18. 动态分辨率：拖动窗口真的改了远端尺寸（端到端实测）
+## 18. 动态分辨率：**端到端没有验证成功**（上一版这一节的结论是错的）
 
-§13 之后两端都实现了 DisplayControl 的 MonitorLayout（客户端发、服务端 `request_layout` 收），
-本轮第一次拿到端到端证据。做法：服务端窗口模式采集一个持续刷新的 `powershell` 窗口，
-客户端 `--self-test 120000`，连上后用 `SetWindowPos` 把 GUI 窗口从 `1024x768` 改到 `700x500`。
+**先纠正上一版。** 我在这节里写过「拖动窗口真的改了远端尺寸」并列了服务端日志，但那是**误读**：
+那段 `desktop resize requested ... curr=Size { w: 640, h: 768 }` 发生在**会话建立阶段**，
+是**初始**尺寸协商（`request_initial_size`），不是窗口缩放触发的 resize。当时我把时序看错了。
 
-服务端原样日志（只摘关键行）：
+### 重做之后的真实情况
+
+带 `--trace` 抓 GUI 侧 stderr（之前一直没抓到，这是关键缺失），拿到的是：
 
 ```
-DEBUG client asked for a larger desktop than this machine has; sending native size wanted=1024x768 native=640x861
-DEBUG desktop size negotiated want=Size { w: 640, h: 768 } screen=Size { w: 540, h: 861 }
-DEBUG client asked for a larger desktop than this machine has; sending native size wanted=2560x1600 native=640x861
-DEBUG desktop resize requested want=Size { w: 640, h: 861 } curr=Size { w: 640, h: 768 }
-DEBUG Display resize desktop_size=DesktopSize { width: 640, height: 861 }
-DEBUG End of client loop: Ok(DeactivationReactivation { desktop_size: DesktopSize { width: 640, height: 861 } })
+INFO  connection established server=127.0.0.1 connect_ms=44.0728
+INFO  remote pixel tap attached desktop=1280x800
+WARN  dvc routing failed error=disconnected: channel Microsoft::Windows::RDS::DisplayControl endpoint closed
+INFO  first frame presented first_frame_ms="195.638"
+INFO  session live desktop=1280x800 nla=false remote_pixels=true
+INFO  session closed reason=session event stream closed        ← 会话在这里就结束了
 ```
 
-**这条链路是完整的**：窗口尺寸变化 → GUI 组 MonitorLayout 经 DisplayControl 通道发出 →
-服务端 `request_layout` → 夹紧（本机桌面只有 640x861，客户端要的更大，所以按本机尺寸发）→
-`DisplayUpdate::Resize` → **ironrdp-server 真的执行了 DeactivationReactivation** 并用新尺寸
-重发 Demand Active（日志里能看到重发的那份 `Bitmap { desktop_width: 640, desktop_height: 861,
-desktop_resize_flag: true }`）。
+服务端同一时刻：
 
-**一处要说明的**：这次实测里客户端请求的尺寸比本机桌面大，所以最终解析到的是**本机桌面尺寸**
-而不是客户端要的尺寸——这恰好走的是「不放大」那条分支，也就是 §17 记的那个策略。要验证
-「往小拖真的变小」需要**客户端窗口小于服务端桌面**的场景；本机桌面只有 640x861（因为服务端
-在采一个被缩放的窗口），而 GUI 的最小客户区比它还大，所以**没测到"变小"那一半**。
+```
+Start channel=DrdynvcServer([0:FreeRDP::Advanced::Input (Pending),
+                            1:Microsoft::Windows::RDS::DisplayControl (Pending), 2:ECHO ...])
+Got DVC Capabilities Response PDU: ... version: V2
+Got DVC Create Response PDU: channel_id: 0, creation_status: CreationStatus(32)   ← 端口 0 建失败
+Got DVC Create Response PDU: channel_id: 1, creation_status: CreationStatus(0)    ← DisplayControl 建成功
+Got DVC Create Response PDU: channel_id: 2, creation_status: CreationStatus(32)
+INFO session closed peer=127.0.0.1:50099 elapsed_ms=252 ready=true rejected=false verdict=ok frames=2
+```
 
-结论：**通道、编码、夹紧、推送、DeactivationReactivation 全通，`Ready` 之后的 resize 生效**；
-「客户端窗口小于服务端桌面」的组合未验证。
+**两条事实**：
+
+1. **`Microsoft::Windows::RDS::DisplayControl` 通道服务端建成功了**（`creation_status: 0`，端口号 1），
+   所以通道协商这一环没问题；客户端那条 `endpoint closed` 是**接收端已 drop** 的告警
+   （`chan.rs:370`，`try_send` 遇到 `Closed`），在会话收尾时出现。
+2. **会话只活了 252 ms 就结束了**，而 GUI 的 `--self-test` 还在跑，日志明确写
+   `session closed reason=session event stream closed`。也就是说**客户端这边的会话提前终止**，
+   窗口后来那次 `SetWindowPos` 发生时**连接已经没了**，resize 请求自然发不出去。
+
+### 结论
+
+**动态分辨率的端到端效果仍然没有验证**，而且现在多了一条更值钱的线索：
+**会话在建立后立刻被一端关闭**，这本身是个要查的 bug（不然动态分辨率、以及任何长会话功能都无从谈起）。
+
+代码层面（编码正确性、节流、夹紧、服务端 `request_layout` 的接线）**有单测覆盖**，那部分不受影响；
+**从「窗口尺寸变化」到「远端分辨率改变」这条端到端链路，目前是断的，且断点未定位**。
+
+上一版这节写的「链路完整、DeactivationReactivation 真的执行了」不成立，删除。
