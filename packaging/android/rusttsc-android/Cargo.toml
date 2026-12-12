@@ -20,8 +20,22 @@ crate-type = ["cdylib"]
 [dependencies]
 # JNI 绑定；函数名必须与 Kotlin 类 dev.rusttsc.android.Native 的 external 方法一一对应。
 jni = "0.21"
-rusttsc-cli = { path = "../../../crates/rusttsc-cli" }
+
+# 客户端协议栈：连接、会话循环与 FrameTap 都在 rusttsc-net 里。
+rusttsc-net = { path = "../../../crates/rusttsc-net" }
+# 远端帧缓冲与像素格式（Frame/PixelFmt）。
+rusttsc-common = { path = "../../../crates/rusttsc-common" }
+# 连接计划（dumpPlan 用），原先借道 rusttsc-cli，现在直接调 core。
 rusttsc-core = { path = "../../../crates/rusttsc-core" }
+# FrameTap 的签名就是这两个 crate 的类型（DecodedImage / InclusiveRectangle），
+# 版本必须与 rusttsc-net 依赖的完全一致，同版本由 Cargo 合并成同一个 crate 实例。
+ironrdp-pdu = "0.9"
+ironrdp-graphics = "0.9"
+ironrdp-session = "0.11"
+
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "macros"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+tracing = "0.1"
 
 # 手机端体积优先：opt-level=z + 全量 LTO + strip。
 [profile.release]

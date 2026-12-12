@@ -2,14 +2,87 @@ package dev.rusttsc.android
 
 // 与 librusttsc_android.so 的 JNI 入口一一对应。
 // Rust 侧函数名：Java_dev_rusttsc_android_Native_<方法名>（见 rusttsc-android/src/lib.rs）。
+//
+// 返回 String 的入口成功时回 null、失败时回错误正文；返回 Boolean 的入口表示
+// 「这条输入/这个操作有没有被受理」。
 object Native {
     init {
         System.loadLibrary("rusttsc_android")
     }
 
+    // 指针动作编号，与 lib.rs 的 Java_..._pointer 一致。
+    const val ACT_MOVE = 0
+    const val ACT_DOWN = 1
+    const val ACT_UP = 2
+    const val ACT_WHEEL_V = 3
+    const val ACT_WHEEL_H = 4
+
+    // 鼠标键掩码，与 MotionEvent.BUTTON_* 一致（左 1 / 右 2 / 中 4）。
+    const val BTN_LEFT = 1
+    const val BTN_RIGHT = 2
+    const val BTN_MIDDLE = 4
+
+    /// 连接参数。字段名与 Rust 侧按名字反射读取的一致。
+    class SessionCfg(
+        val host: String,
+        val port: Int,
+        val user: String,
+        val password: String,
+        val domain: String,
+        val cert: String,
+        val width: Int,
+        val height: Int,
+    )
+
+    /// 会话出口。实现在 [RdpClient] 里；native 的网络线程直接调这些方法。
+    interface Callbacks {
+        /// 远端桌面尺寸（首帧与动态分辨率收尾时各来一次）。
+        fun onSize(w: Int, h: Int)
+
+        /// 一个脏矩形的 BGRA8 像素：`bgra` 是 `w×h` 的连续字节，(x,y) 是它在桌面里的位置。
+        /// `scale` 是当前等比缩放倍率，只用于显示决策。
+        fun onFrame(bgra: ByteArray, x: Int, y: Int, w: Int, h: Int, scale: Float)
+
+        /// 一行状态文本（`state=...` 开头）。
+        fun onStatus(text: String)
+
+        /// 一行错误文本。
+        fun onError(text: String)
+    }
+
     /// 库版本串，用来确认 .so 装载成功。
     external fun version(): String
 
-    /// 连接计划文本，等价于命令行 `rusttsc --dump-plan <host>`。
-    external fun dumpPlan(host: String): String
+    /// 建会话配置（Rust 侧建对象并填好字段）；host 为空时返回 null。
+    external fun sessionCfg(
+        host: String,
+        port: Int,
+        user: String,
+        password: String,
+        domain: String,
+        cert: String,
+        width: Int,
+        height: Int,
+    ): SessionCfg?
+
+    /// 起会话：成功返回 null，失败返回错误串。立刻返回，连接在后台线程上做。
+    external fun start(cfg: SessionCfg, cb: Callbacks): String?
+
+    /// 停会话；返回是否真的停掉了。
+    external fun stop(): Boolean
+
+    /// 会话是否在跑。
+    external fun alive(): Boolean
+
+    /// 报当前等比缩放倍率（状态显示用）。
+    external fun setScale(scale: Float)
+
+    /// 指针事件；返回有没有被受理。
+    external fun pointer(x: Int, y: Int, action: Int, mask: Int, units: Int): Boolean
+
+    /// 键盘事件，`vk` 是 Android 虚拟键码（即 Windows VK）。
+    external fun key(vk: Int, scan: Int, down: Boolean, extended: Boolean): Boolean
+
+    /// 有字符的按键（映射不出 VK 时用）。
+    external fun text(ch: Int, down: Boolean): Boolean
 }

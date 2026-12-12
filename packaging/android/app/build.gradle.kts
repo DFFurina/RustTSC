@@ -1,5 +1,8 @@
 // app 模块：把 Rust 侧编出的 .so 与 Kotlin 壳一起打成 APK。
 // 怎么用：先 bash packaging/android/build-so.sh 生成 jniLibs，再 gradle :app:assembleDebug。
+//
+// Kotlin 侧只用系统 API，不引 AndroidX：画面是 SurfaceView + Bitmap（见 FrameView.kt），
+// 表单与输入都在 MainActivity.kt / RdpClient.kt 里，native 出口在 Native.kt。
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
