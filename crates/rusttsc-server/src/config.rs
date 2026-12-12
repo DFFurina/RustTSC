@@ -356,6 +356,12 @@ pub struct AuthCfg {
     pub verify_local_account: bool,
     /// 是否无条件放行凭据校验；默认 false（没配账号时默认拒绝）。
     pub allow_anonymous: bool,
+    /// 没配账号时，是否允许拿客户端给的凭据去校验**本机账号**（`LogonUserW`）。
+    ///
+    /// 默认 `false`：那会让一台"没配账号"的机器对外变成一个可尝试登录的入口。
+    /// 打开后仍受 `max_fails` / `fail_window_sec` / `lock_sec` 限速约束。
+    #[serde(default)]
+    pub check_local_account: bool,
 }
 
 impl Default for AuthCfg {
@@ -369,6 +375,7 @@ impl Default for AuthCfg {
             lock_sec: 300,
             verify_local_account: false,
             allow_anonymous: false,
+            check_local_account: false,
         }
     }
 }

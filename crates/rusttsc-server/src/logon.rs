@@ -24,7 +24,9 @@ pub enum LogonFault {
     /// 登录时段不在允许范围内（ERROR_INVALID_LOGON_HOURS）。
     InvalidLogonHours,
     /// 该账号不被允许这种登录类型（ERROR_LOGON_TYPE_NOT_GRANTED / ERROR_INVALID_LOGON_TYPE）。
-    LogonTypeNotGranted,
+    /// 登录类型不被允许。带上原始码：1385 与 1367 是同一类原因但码不同，
+    /// 折叠成一个变体会让 `code()` 丢失原始值（round-trip 测试就是这么抓到的）。
+    LogonTypeNotGranted(u32),
     /// 本机账号校验不可用（非 Windows）。
     Unavailable,
     /// 其它 Win32 错误码，原样带上。
@@ -42,7 +44,7 @@ impl LogonFault {
             Self::AccountDisabled => "account disabled",
             Self::AccountRestricted => "account restricted",
             Self::InvalidLogonHours => "logon hours restricted",
-            Self::LogonTypeNotGranted => "logon type not granted",
+            Self::LogonTypeNotGranted(_) => "logon type not granted",
             Self::Unavailable => "local account check unavailable",
             Self::Other(_) => "logon failed",
         }
@@ -58,7 +60,7 @@ impl LogonFault {
             Self::AccountDisabled => WIN32_ERROR_ACCOUNT_DISABLED,
             Self::AccountRestricted => WIN32_ERROR_ACCOUNT_RESTRICTION,
             Self::InvalidLogonHours => WIN32_ERROR_INVALID_LOGON_HOURS,
-            Self::LogonTypeNotGranted => WIN32_ERROR_LOGON_TYPE_NOT_GRANTED,
+            Self::LogonTypeNotGranted(code) => code,
             Self::Unavailable => 0,
             Self::Other(code) => code,
         }
@@ -101,7 +103,7 @@ pub const fn classify(code: u32) -> LogonFault {
         WIN32_ERROR_ACCOUNT_RESTRICTION => LogonFault::AccountRestricted,
         WIN32_ERROR_INVALID_LOGON_HOURS => LogonFault::InvalidLogonHours,
         WIN32_ERROR_LOGON_TYPE_NOT_GRANTED | WIN32_ERROR_INVALID_LOGON_TYPE => {
-            LogonFault::LogonTypeNotGranted
+            LogonFault::LogonTypeNotGranted(code)
         }
         other => LogonFault::Other(other),
     }
@@ -153,8 +155,8 @@ mod tests {
 
     #[test]
     fn logon_type_variants_share_one_fault() {
-        assert_eq!(classify(1385), LogonFault::LogonTypeNotGranted);
-        assert_eq!(classify(1367), LogonFault::LogonTypeNotGranted);
+        assert_eq!(classify(1385), LogonFault::LogonTypeNotGranted(1385));
+        assert_eq!(classify(1367), LogonFault::LogonTypeNotGranted(1367));
     }
 
     #[test]

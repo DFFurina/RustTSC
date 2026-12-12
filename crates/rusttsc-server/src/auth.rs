@@ -81,9 +81,13 @@ impl ServerAuth {
             domain: Some(self.cfg.auth.domain.clone()).filter(|d| !d.is_empty()),
         };
         // 域沿用精确匹配；用户名按 ASCII 大小写不敏感比，贴近 Windows 账号名语义。
+        //
+        // 客户端的空域串也要归一成 None：只归一配置侧是不够的，客户端发
+        // `Some("")` 而配置侧是 `None` 时同样永远匹配不上——这一条测试抓到过一次。
+        let got_domain = creds.domain.clone().filter(|d| !d.is_empty());
         let same = creds.password == expected.password
             && username_eq(&creds.username, &expected.username)
-            && creds.domain == expected.domain;
+            && got_domain == expected.domain;
         Some(if same { Ok(()) } else { Err(AuthReject::ConfiguredAccountMismatch) })
     }
 
@@ -100,18 +104,38 @@ impl ServerAuth {
     }
 
     /// 校验一组凭据。
+    ///
+    /// 优先级是**互斥**的，不能叠加：
+    /// 1. 配了账号 → 只比配置账号。此时**不再回落到本机校验**——否则匹配失败会被
+    ///    本机校验的失败覆盖，日志里看到的是 `LocalAccount(...)` 而不是「配置账号不
+    ///    匹配」，排查时会被带偏；而且那等于拿没配过的账号去试一次真实登录。
+    /// 2. 没配账号 → 只由 `allow_anonymous` 决定。默认拒绝，这是安全默认；
+    ///    放行必须显式打开。这条分支**不调用**本机校验：那会让「没配账号」的机器
+    ///    对外表现为一个可爆破的登录入口。
     pub fn decide(&self, creds: &Credentials) -> core::result::Result<(), AuthReject> {
-        if let Some(r) = self.match_configured(creds) {
-            return r;
+        if self.configured() {
+            return self
+                .match_configured(creds)
+                .unwrap_or(Err(AuthReject::ConfiguredAccountMismatch));
         }
-        match self.check_local(creds) {
-            Ok(()) => Ok(()),
-            Err(reject) if self.cfg.auth.allow_anonymous => {
-                debug!(reason = reject.reason(), "anonymous login allowed by config");
-                Ok(())
+        // 没配账号时，先看是否显式允许拿本机账号校验（默认关）。
+        if self.cfg.auth.check_local_account {
+            match self.check_local(creds) {
+                Ok(()) => return Ok(()),
+                Err(reject) => {
+                    if self.cfg.auth.allow_anonymous {
+                        debug!(reason = reject.reason(), "anonymous login allowed by config");
+                        return Ok(());
+                    }
+                    return Err(reject);
+                }
             }
-            Err(reject) => Err(reject),
         }
+        if self.cfg.auth.allow_anonymous {
+            debug!(user = %creds.username, "anonymous login allowed by config");
+            return Ok(());
+        }
+        Err(AuthReject::AnonymousDenied)
     }
 }
 
