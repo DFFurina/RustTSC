@@ -33,6 +33,9 @@ fn init_logging(level: LogLevel) {
         .try_init();
 }
 
+/// 送往服务端的键盘布局 ID。0 是「没有布局」，会让服务端退回自己的默认值。
+const DEFAULT_KEYBOARD_LAYOUT: u32 = 0x0000_0409;
+
 /// 把命令行翻译成会话配置。
 pub fn session_cfg(c: &Cli) -> SessionCfg {
     let mut cfg = SessionCfg {
@@ -40,7 +43,7 @@ pub fn session_cfg(c: &Cli) -> SessionCfg {
         height: c.height,
         color_depth: c.bpp,
         client_name: "RustTSC".to_string(),
-        keyboard_layout: 0,
+        keyboard_layout: DEFAULT_KEYBOARD_LAYOUT,
         protocols: protocol_order(c),
         channels: channels_for(c),
         send_monitor_data: c.multimon,
@@ -423,13 +426,19 @@ pub fn run(c: Cli) -> Result<()> {
     Ok(())
 }
 
-#[cfg(test)]
 mod tests {
     use super::*;
 
     fn cli(args: &[&str]) -> Cli {
         let owned: Vec<String> = args.iter().map(|s| s.to_string()).collect();
         Cli::parse(&owned).expect("args")
+    }
+
+    #[test]
+    fn session_cfg_sends_a_real_keyboard_layout() {
+        // 曾经这里硬编码 0，服务端因此拿不到客户端的键盘布局。
+        let c = cli(&["rusttsc", "h"]);
+        assert_ne!(session_cfg(&c).keyboard_layout, 0);
     }
 
     #[test]

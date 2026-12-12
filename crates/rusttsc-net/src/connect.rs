@@ -470,6 +470,10 @@ where
 /// 按参数建连接器配置。
 ///
 /// 口令不塞进连接器：NLA 由本层实现，连接器那份只用来生成 X.224 里的用户名 cookie。
+/// 送往服务端的键盘布局 ID。0 表示「没有布局」而不是「未知」，服务端会退回自己的
+/// 默认值，非美式键盘的字符合成就错了，所以这里给一个真实存在的布局（en-US）。
+const DEFAULT_KEYBOARD_LAYOUT: u32 = 0x0000_0409;
+
 pub fn build_config(opts: &ConnectOpts) -> Config {
     Config {
         credentials: Credentials::UsernamePassword {
@@ -485,7 +489,7 @@ pub fn build_config(opts: &ConnectOpts) -> Config {
         enable_credssp: opts.enable_credssp,
         keyboard_type: KeyboardType::IbmEnhanced,
         keyboard_subtype: 0,
-        keyboard_layout: 0,
+        keyboard_layout: DEFAULT_KEYBOARD_LAYOUT,
         keyboard_functional_keys_count: 12,
         ime_file_name: String::new(),
         dig_product_id: String::new(),

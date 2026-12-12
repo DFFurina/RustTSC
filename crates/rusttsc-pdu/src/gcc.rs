@@ -263,6 +263,14 @@ pub struct CsCore {
 /// 固定部分长度（不含 4 字节头）。
 pub const CS_CORE_FIXED_LEN: usize = 128;
 
+/// 键盘布局 ID 的兜底值：`0x0409` = en-US。
+///
+/// `TS_UD_CS_CORE::keyboardLayout` 是客户端**当前键盘布局**的 ID。发 `0` 不是
+/// 「未知」，而是「没有布局」：服务端拿不到有效布局就退回自己的默认值，非美式键盘的
+/// 字符合成会错。所以兜底要给一个真实存在的布局 ID，客户端各条发送路径统一取它，
+/// 别再各自写 `0`（实测过：GCC 层用 0x0409、而 net/cli 两条路径各自硬编码 0）。
+pub const DEFAULT_KEYBOARD_LAYOUT: u32 = 0x0000_0409;
+
 impl CsCore {
     /// 构造一个只填固定字段的块。
     pub fn new(w: u16, h: u16) -> Self {
@@ -274,7 +282,7 @@ impl CsCore {
             desktop_height: h,
             color_depth: 0xCA01,
             sas_sequence: 0xAA03,
-            keyboard_layout: 0x0000_0409,
+            keyboard_layout: DEFAULT_KEYBOARD_LAYOUT,
             client_build: 0,
             client_name,
             keyboard_type: 4,
@@ -1188,6 +1196,17 @@ pub fn parse_user_data<'a>(data: &'a [u8]) -> Result<(UserData<'a>, usize)> {
 }
 
 #[cfg(test)]
+
+    #[test]
+    fn default_keyboard_layout_is_a_real_layout() {
+        // 0 是「没有布局」而不是「未知」。发 0 会让服务端退回自己的默认值，
+        // 非美式键盘的字符合成就错了——这条锁住兜底值不能是 0。
+        assert_ne!(DEFAULT_KEYBOARD_LAYOUT, 0);
+        assert_eq!(DEFAULT_KEYBOARD_LAYOUT, 0x0000_0409);
+        // 低 16 位才是语言 ID，高 16 位是设备句柄；这里只放语言 ID。
+        assert_eq!(DEFAULT_KEYBOARD_LAYOUT >> 16, 0);
+    }
+
 mod tests {
     use super::*;
     use crate::channel::{ChannelDef, ChannelOptions};
