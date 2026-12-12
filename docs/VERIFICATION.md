@@ -528,3 +528,56 @@ INFO session closed peer=127.0.0.1:50099 elapsed_ms=252 ready=true rejected=fals
 **从「窗口尺寸变化」到「远端分辨率改变」这条端到端链路，目前是断的，且断点未定位**。
 
 上一版这节写的「链路完整、DeactivationReactivation 真的执行了」不成立，删除。
+
+## 19. 【未解决，最高优先级】会话在建立后约 250 ms 静默终止（已二分到提交区间）
+
+这是目前**所有端到端验证的共同阻塞点**：动态分辨率、剪贴板、稳定性都测不了。
+
+### 二分结果（4 个 CI 二进制，同一配置，各跑 30 秒）
+
+本机留了 4 份 CI 出的 release 二进制，覆盖 4 个提交点：
+
+| 二进制目录 | 提交 | 结果 |
+| --- | --- | --- |
+| `D:\rusttsc-smoke\...\release` | `4f21daa` | **会话持续**（25 s 后仍在跑） |
+| `D:\rusttsc-mstsc\...\release` | `93b0392` | **会话持续** |
+| `D:\rusttsc-res\...\release` | `a584e5f` | **219 ms 后终止** |
+
+**回归落在 `93b0392` → `a584e5f` 之间**，也就是 `9e3050d`（动态分辨率那批，+857 行）
+与 `a584e5f`（只加了一个 `#[allow(dead_code)]`，基本无辜）。**嫌疑集中在 `9e3050d`。**
+
+### 失败特征（同配置好/坏对照）
+
+好的那次（跑满 20 秒）：
+```
+INFO rusttsc_gui::app: session live desktop=800x600
+STARTUP ... stage=live remote_updates=402 remote_blits=73 remote_skipped=329
+INFO rusttsc_gui::app: session closed reason=local shutdown
+INFO session closed elapsed_ms=20011 ready=true verdict=ok frames=119 bytes=10582528
+```
+
+坏的那次：
+```
+INFO rusttsc_gui::app: session live desktop=800x600
+INFO rusttsc_gui::app: session closed reason=session event stream closed     ← 253 ms 后
+STARTUP ... stage=closed remote_updates=1 remote_blits=1 remote_skipped=0
+INFO session closed elapsed_ms=219 ready=true verdict=ok frames=1 bytes=1536000
+```
+
+### 已经排除的
+
+- **不是动态分辨率这个功能本身**：客户端带 `--no-dynamic-resolution` 跑，**同样 255 ms 终止**。
+- **不是 DVC 通道协商失败**：服务端日志里 `Microsoft::Windows::RDS::DisplayControl` 的
+  `Create Response` 是 `creation_status: 0`（**建成功**，端口号 1）。客户端那条
+  `endpoint closed` 告警在**好的那次也出现**，所以它不是判据。
+- **不是服务端主动关的**：坏的那次服务端**没有**记录 `session closed`，也没有 panic。
+- **客户端侧没有 ERROR 行**：`--trace` 下 trace 到 `session live` 就断，**静默退出**。
+
+### 下一步（已派一个 agent 专门做，策略都写给它了）
+
+1. 在 `run_session` 的*每个*返回点加一条标明路径的日志，拿到「谁先关的、走哪行」。
+2. 逐块临时回退 `9e3050d` 的改动，看哪个块一撤就好——这是最有力的判据。
+3. 重点怀疑 `crates/rusttsc-net/src/session.rs` 约 290-332 行那条**新增的 select 分支**
+   `Some(req) = io.display.recv()`：`tokio::select!` 里用 `Some(x) = expr` 模式，
+   当发送端全部 drop 后 `recv()` 返回 `None`、该分支被永久禁用，语义上容易出问题。
+4. 退出路径的字符串来自 `session.rs` 约 451 行的 `None => break "session event stream closed"`。
