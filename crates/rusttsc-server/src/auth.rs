@@ -10,7 +10,7 @@
 //! 判定用的是同一份 `auth.max_fails` / `fail_window_sec` / `lock_sec`。
 
 use std::net::IpAddr;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use ironrdp_server::{CredentialDecision, CredentialValidationError, CredentialValidator, Credentials};
@@ -54,8 +54,17 @@ impl AuthReject {
 pub struct ServerAuth {
     cfg: Config,
     guard: Arc<LoginGuard>,
-    /// 本会话是否发生过凭据被拒；会话层据此决定按 IP 记一次登录失败。
-    rejected: AtomicBool,
+    /// 凭据被拒的**全局世代计数**。
+    ///
+    /// 不能用一个 `AtomicBool`「本会话是否拒过」：`ServerAuth` 是 `Arc` 全体会话共享的
+    /// 一份（`session.rs` 的 `Sessions.validator`），一个客户端的坏凭据会把标志置上，
+    /// 于是**其它**会话收尾时读到的也是 `true`，被记成登录失败——等于把刚修好的
+    /// 「看门狗超时不该计失败」又绕回来了。
+    ///
+    /// 改用世代计数：每个会话在开始前记下基线，收尾时比一次，只有**自己这条期间**
+    /// 发生过拒绝才算。`validate` 与会话收尾跑在同一条会话任务上（`run_connection`
+    /// 内同步调用），所以比较不会有竞态。
+    rejects: AtomicU64,
 }
 
 /// 全局失败桶的键：来源 IP 在 `CredentialValidator` 里拿不到，用未指定地址占位。
@@ -67,16 +76,21 @@ impl ServerAuth {
         Self {
             cfg,
             guard,
-            rejected: AtomicBool::new(false),
+            rejects: AtomicU64::new(0),
         }
     }
 
-    /// 本会话是否拒过凭据。
+    /// 当前拒绝世代。会话开始前取一次当基线。
+    pub fn rejects(&self) -> u64 {
+        self.rejects.load(Ordering::Relaxed)
+    }
+
+    /// 从 `base` 到现在这段期间是否发生过凭据拒绝。
     ///
-    /// 会话结束时用它区分「凭据真的被拒」和「握手被看门狗掐断/协议出错」：
+    /// 会话收尾用它区分「凭据真的被拒」和「握手被看门狗掐断/协议出错」：
     /// 只有前者该计入登录失败（见 `session.rs` 的会话收尾）。
-    pub fn rejected(&self) -> bool {
-        self.rejected.load(Ordering::Relaxed)
+    pub fn rejected_since(&self, base: u64) -> bool {
+        self.rejects() != base
     }
 
     /// 配置账号是否配置齐全（用户名 + 口令）。
@@ -172,14 +186,13 @@ impl ServerAuth {
     fn check(&self, credentials: &Credentials) -> CredentialDecision {
         match self.decide(credentials) {
             Ok(()) => {
-                // 同一条连接可能被校验多次；接受时清掉标志，避免上一次的失败一直挂着。
-                self.rejected.store(false, Ordering::Relaxed);
                 self.guard.success(GLOBAL_BUCKET);
                 info!(user = %credentials.username, "credentials accepted");
                 CredentialDecision::Accept
             }
             Err(reject) => {
-                self.rejected.store(true, Ordering::Relaxed);
+                // 每次拒绝都推进世代，会话收尾靠基线比较认出「自己这条被拒过」。
+                self.rejects.fetch_add(1, Ordering::Relaxed);
                 // 兜底计数：按 IP 的那份由会话层记，这里保证「有失败发生过」也有人看得到。
                 self.guard.fail(GLOBAL_BUCKET);
                 match reject.fault() {
@@ -300,14 +313,20 @@ mod tests {
     }
 
     #[test]
-    fn rejected_flag_tracks_the_validate_path() {
-        // 会话收尾要靠这个标志区分「凭据真被拒」和「握手被打断」，所以它必须
-        // 只在决策为拒绝时置位，且不依赖任何平台 API。
+    fn reject_generation_tracks_the_validate_path() {
+        // 会话收尾要判「凭据真被拒」还是「握手被掐断」：只认**自己这条会话期间**
+        // 发生过的拒绝，所以基线之外的世代变化才算数。
         let mut cfg = Config::default();
         cfg.auth.user = "alice".into();
         cfg.auth.password = Some("secret".into());
         let auth = ServerAuth::new(cfg.clone(), Arc::new(LoginGuard::new(cfg.auth.clone())));
-        assert!(!auth.rejected(), "fresh validator must not be marked as rejected");
+
+        // 一条干净会话：基线取得多少，收尾时就还是多少。
+        let baseline = auth.rejects();
+        assert!(
+            !auth.rejected_since(baseline),
+            "a session that saw nothing must not count as rejected"
+        );
 
         let wrong = Credentials {
             username: "alice".into(),
@@ -315,16 +334,29 @@ mod tests {
             domain: None,
         };
         assert_eq!(auth.check(&wrong), CredentialDecision::Reject);
-        assert!(auth.rejected(), "a rejection must latch the flag");
+        assert!(
+            auth.rejected_since(baseline),
+            "a rejection inside the window must be visible"
+        );
 
-        // 正确凭据回来后标志必须被清掉。
+        // 关键：另一条会话在**同一时刻之后**才开始。它必须看不到上一次的拒绝，
+        // 否则一个客户端的坏凭据会把所有其它会话都记成登录失败。
+        let second = auth.rejects();
+        assert!(
+            !auth.rejected_since(second),
+            "a later session must not inherit someone else's rejection"
+        );
+
         let right = Credentials {
             username: "alice".into(),
             password: "secret".into(),
             domain: None,
         };
         assert_eq!(auth.check(&right), CredentialDecision::Accept);
-        assert!(!auth.rejected(), "accepting must clear the latched flag");
+        assert!(
+            !auth.rejected_since(second),
+            "accepting must not move the generation"
+        );
     }
 
     #[test]

@@ -166,6 +166,10 @@ impl Sessions {
         self.guard.check(ip)?;
         let _permit = self.acquire(ip)?;
 
+        // 凭据拒绝世代基线。会话收尾用它算「本会话期间有没有被拒」——
+        // 差值为 0 就说明这条连接没被凭据挡住（可能是看门狗超时或协议错误）。
+        let rejects_at_start = self.validator.as_ref().map(|v| v.rejects()).unwrap_or(0);
+
         let trace = Arc::new(Mutex::new(SeqTrace::default()));
         let screen = self.hub.size();
         let target = Arc::new(Mutex::new(screen));
@@ -253,12 +257,15 @@ impl Sessions {
         // 登录失败只在凭据**真的被拒**时记账。
         //
         // 看门狗超时（TLS 下嗅探看不穿造成的假未就绪）、协议错误、空闲断开都不算：
-        // 实测里正常用户被掐 5 次就锁 5 分钟，而且成功也不清零。判据用校验器自己的
-        // `rejected()` 标志，不依赖嗅探出来的 `ready`。
+        // 实测里正常用户被掐 5 次就锁 5 分钟，而且成功也不清零。
+        //
+        // 判据是**世代差值**，不是「当前是否处于被拒状态」：`ServerAuth` 全体会话共享
+        // 一份，用一个布尔标志的话，一个客户端的坏凭据会把别的会话也记成失败。
+        // `rejects_at_start` 是本会话开始前取的基线。
         let rejected = self
             .validator
             .as_ref()
-            .map(|v| v.rejected())
+            .map(|v| v.rejected_since(rejects_at_start))
             .unwrap_or(false);
         let verdict = if rejected {
             self.guard.fail(ip);
