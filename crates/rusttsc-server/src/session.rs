@@ -549,6 +549,16 @@ impl Pump {
             let mut sent_bytes: u64 = 0;
             let mut cnt: u64 = 0;
             let t0 = Instant::now();
+            // 载荷缓冲跨矩形复用。整屏变化时 1080p 会切出几百个 64x64 块，原先是每个
+            // 矩形 `Vec::with_capacity` 新建一次，也就是每帧几百次堆分配，和「热路径
+            // 零分配」的约定冲突。
+            //
+            // 现在整帧只分配一次：先把全部矩形的行载荷首尾相接写进 `frame_buf`，
+            // 再用 `Bytes::slice` 为每个矩形切出**零拷贝**视图（`slice` 只做引用计数，
+            // 不复制像素）。代价是每个矩形的载荷在内存里不再独立成块，但接收方按
+            // `data` 逐矩形读，不关心它在哪个分配里。
+            let mut frame_buf: Vec<u8> = Vec::new();
+            let mut spans: Vec<(usize, usize, u32, u32, u32, u32)> = Vec::new();
             for r in rects {
                 let x = r.x.max(0) as u32;
                 let y = r.y.max(0) as u32;
@@ -557,32 +567,37 @@ impl Pump {
                 if w == 0 || h == 0 {
                     continue;
                 }
-                let (Some(width), Some(height)) = (
-                    core::num::NonZeroU16::new(w as u16),
-                    core::num::NonZeroU16::new(h as u16),
-                ) else {
-                    continue;
-                };
-                let stride = dst.stride;
-                let mut buf = Vec::with_capacity(w as usize * h as usize * 4);
+                let begin = frame_buf.len();
                 for row in 0..h as usize {
-                    let off = (y as usize + row) * stride + x as usize * 4;
-                    buf.extend_from_slice(&dst.data[off..off + w as usize * 4]);
+                    let off = (y as usize + row) * dst.stride + x as usize * 4;
+                    frame_buf.extend_from_slice(&dst.data[off..off + w as usize * 4]);
                 }
-                sent_bytes += buf.len() as u64;
-                cnt += 1;
-                let update = DisplayUpdate::Bitmap(ironrdp_server::BitmapUpdate {
-                    x: x as u16,
-                    y: y as u16,
-                    width,
-                    height,
-                    format: PixelFormat::BgrX32,
-                    data: Bytes::from(buf),
-                    stride: core::num::NonZeroUsize::new(w as usize * 4).expect("stride"),
-                });
-                if self.tx.send(update).await.is_err() {
-                    frames.give_dst(dst);
-                    return;
+                spans.push((begin, frame_buf.len() - begin, x, y, w, h));
+            }
+            if !spans.is_empty() {
+                let frame_ref = Bytes::from(frame_buf);
+                for (begin, len, x, y, w, h) in spans {
+                    let (Some(width), Some(height)) = (
+                        core::num::NonZeroU16::new(w as u16),
+                        core::num::NonZeroU16::new(h as u16),
+                    ) else {
+                        continue;
+                    };
+                    sent_bytes += len as u64;
+                    cnt += 1;
+                    let update = DisplayUpdate::Bitmap(ironrdp_server::BitmapUpdate {
+                        x: x as u16,
+                        y: y as u16,
+                        width,
+                        height,
+                        format: PixelFormat::BgrX32,
+                        data: frame_ref.slice(begin..begin + len),
+                        stride: core::num::NonZeroUsize::new(w as usize * 4).expect("stride"),
+                    });
+                    if self.tx.send(update).await.is_err() {
+                        frames.give_dst(dst);
+                        return;
+                    }
                 }
             }
             let us = t0.elapsed().as_micros() as u64;
