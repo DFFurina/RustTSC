@@ -190,7 +190,23 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
+      # 不用 android-actions/setup-android：它的 packages 默认值是 "tools platform-tools"，
+      # 而 `tools` 包在 SDK 仓库里已经下架，那次内置的 sdkmanager 调用必然退出 1
+      # （ci run 49002630328 就是挂在它的第 4 步，失败了后面全 skipped）。
+      # ubuntu-latest 自带 Android SDK，这里只把环境变量和 sdkmanager 的路径导出去。
+      - name: point at the preinstalled android sdk
+        run: |
+          sdk="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          [ -d "$sdk" ] || { echo "no android sdk at $sdk"; exit 1; }
+          # 个别镜像里这个目录属于 root，sdkmanager 写不进去，只在缺写权限时修一次。
+          [ -w "$sdk" ] || sudo chown -R "$(id -un)" "$sdk"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          # cmdline-tools 的目录名随版本变（latest / 16.0），所以直接找 sdkmanager 所在的 bin。
+          bin="$(find "$sdk/cmdline-tools" -maxdepth 3 -type f -name sdkmanager -printf '%h\n' 2>/dev/null | head -1)"
+          [ -n "$bin" ] || { echo "sdkmanager not found under $sdk/cmdline-tools"; exit 1; }
+          echo "$bin" >> "$GITHUB_PATH"
+          "$bin/sdkmanager" --version
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: >-
@@ -198,14 +214,22 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: packaging/android/rusttsc-android
-      - name: install ndk
+      # packaging/android 下没有 gradle wrapper，默认的 "wrapper" 模式会直接报错；
+      # runner 上的系统 gradle 版本也不保证 >= 8.9（AGP 8.7.3 的下限），
+      # 所以这里显式下载一个 8.9 并用它跑构建。
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+          cache-provider: basic
+      - name: install ndk and the sdk pieces the build needs
         run: |
+          # licenses 用 yes 灌；yes 提前退出会让 sdkmanager 返回非零，这里不算失败。
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "ndk;26.1.10909125" "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager "ndk;26.1.10909125" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/26.1.10909125" >> "$GITHUB_ENV"
-          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          gradle --version
       - name: install cargo-ndk
-        run: cargo install cargo-ndk --locked
+        run: cargo install cargo-ndk --locked --version 4.1.2
       # 四个 ABI 的 .so 直接落到 app/src/main/jniLibs/<abi>/。
       - name: build the four ABIs
         working-directory: packaging/android/rusttsc-android
@@ -222,7 +246,7 @@ jobs:
           done
       - name: assemble the apk
         working-directory: packaging/android
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
       - name: check the apk really carries all four ABIs
         working-directory: packaging/android
         run: |
