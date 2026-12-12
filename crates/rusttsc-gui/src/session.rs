@@ -13,11 +13,12 @@ use std::time::{Duration, Instant};
 
 use ironrdp_pdu::input::fast_path::FastPathInputEvent;
 use rusttsc_net::session::session_io;
-use rusttsc_net::{run_session, CertPolicy, ChanCfg, ConnectOpts, NetMetrics, SessionEvent};
+use rusttsc_net::{run_session, CertPolicy, ChanCfg, ConnectOpts, DisplayReq, NetMetrics, SessionEvent};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::frame::RemoteLayer;
+use crate::resize::ResizeThrottle;
 use crate::stats::Fps;
 use crate::tap::RemoteTap;
 
@@ -47,6 +48,8 @@ pub struct SessionConfig {
     pub nla: bool,
     /// 证书策略。
     pub cert: CertPolicy,
+    /// 窗口尺寸变化时请求服务端改分辨率（`display.dynamic_resolution`）。
+    pub dynamic_resolution: bool,
 }
 
 impl SessionConfig {
@@ -80,6 +83,15 @@ impl SessionConfig {
 pub enum CtrlMsg {
     /// 一批输入事件。
     Input(Vec<FastPathInputEvent>),
+    /// 请求把远端桌面改成这个尺寸；由 [`SessionBridge::request_resize`] 节流后才会发。
+    Resize {
+        /// 目标宽，物理像素。
+        width: u32,
+        /// 目标高，物理像素。
+        height: u32,
+        /// 折算物理尺寸用的 DPI。
+        dpi: u32,
+    },
     /// 结束会话。
     Shutdown,
 }
@@ -164,6 +176,10 @@ pub struct SessionBridge {
     frames: u64,
     /// 帧率。
     pub fps: Fps,
+    /// 窗口尺寸变化的节流器：拖动期间的请求折叠成少数几次。
+    throttle: ResizeThrottle,
+    /// `display.dynamic_resolution`：关掉就完全不发尺寸请求。
+    dyn_res: bool,
 }
 
 impl SessionBridge {
@@ -176,6 +192,7 @@ impl SessionBridge {
         let worker_signal = signal.clone();
         let metrics = Arc::new(Mutex::new(None));
         let worker_metrics = Arc::clone(&metrics);
+        let dyn_res = cfg.dynamic_resolution;
         let join = match std::thread::Builder::new()
             .name("rusttsc-session".into())
             .spawn(move || run_worker(cfg, ctrl_rx, ui_tx, worker_cancel, worker_signal, worker_metrics))
@@ -195,7 +212,68 @@ impl SessionBridge {
             metrics,
             frames: 0,
             fps: Fps::new(),
+            throttle: ResizeThrottle::new(),
+            dyn_res,
         }
+    }
+
+    /// 只建端点、不起后台线程的实例：单测里观察控制队列用。
+    #[cfg(test)]
+    pub fn for_test(dyn_res: bool) -> (Self, mpsc::Receiver<CtrlMsg>) {
+        let (tx, rx) = mpsc::channel(CTRL_QUEUE);
+        let (_ui_tx, ui_rx) = std::sync::mpsc::channel();
+        let bridge = Self {
+            tx,
+            rx: ui_rx,
+            cancel: CancellationToken::new(),
+            join: None,
+            signal: FrameSignal::detached(),
+            metrics: Arc::new(Mutex::new(None)),
+            frames: 0,
+            fps: Fps::new(),
+            throttle: ResizeThrottle::new(),
+            dyn_res,
+        };
+        (bridge, rx)
+    }
+
+    /// 窗口尺寸变化：节流后推一条改分辨率请求；返回 `true` 表示这一条真的发出去了。
+    ///
+    /// `now` 由调用方给，便于单测构造一段拖动序列。
+    pub fn request_resize(&mut self, w: u32, h: u32, dpi: u32, now: Instant) -> bool {
+        if !self.dyn_res {
+            return false;
+        }
+        match self.throttle.offer(w, h, now) {
+            Some(size) => self.push_resize(size, dpi),
+            None => false,
+        }
+    }
+
+    /// 到点后补发节流期间折叠下来的最后一次尺寸。
+    pub fn flush_resize(&mut self, now: Instant, dpi: u32) -> bool {
+        if !self.dyn_res {
+            return false;
+        }
+        match self.throttle.poll(now) {
+            Some(size) => self.push_resize(size, dpi),
+            None => false,
+        }
+    }
+
+    /// 节流窗口与最后一次尺寸都记在结构体里，这里不重建。
+    fn push_resize(&self, (width, height): (u32, u32), dpi: u32) -> bool {
+        let req = CtrlMsg::Resize {
+            width,
+            height,
+            dpi,
+        };
+        if self.tx.try_send(req).is_err() {
+            tracing::debug!(width, height, "resize request dropped, control queue is full");
+            return false;
+        }
+        tracing::debug!(width, height, dpi, "requesting a new desktop size");
+        true
     }
 
     /// 后台线程是否真的起来了。
@@ -316,6 +394,8 @@ fn run_worker(
         let session_cancel = CancellationToken::new();
         let cfg_session = connected.session_cfg();
         let (mut handle, mut io) = session_io(&cfg_session, metrics.clone(), session_cancel.clone());
+        // DisplayControl 的通道号只有服务端发 Create 时才定下来，会话循环要拿这一份。
+        io.display_chan = connected.display.clone();
 
         // 有远端像素层就挂上去（`--host` 路径）；没有则留 `None`，窗口画本地图案。
         match tap {
@@ -347,6 +427,12 @@ fn run_worker(
                     Some(CtrlMsg::Input(evs)) => {
                         if handle.input.send(evs).await.is_err() {
                             break "session input closed".to_string();
+                        }
+                    }
+                    Some(CtrlMsg::Resize { width, height, dpi }) => {
+                        // 会话循环自己会查通道有没有协商出来，这里只负责投递。
+                        if let Err(e) = handle.display.try_send(DisplayReq { width, height, dpi }) {
+                            tracing::debug!(error = %e, "display request dropped");
                         }
                     }
                     Some(CtrlMsg::Shutdown) | None => {
@@ -425,6 +511,7 @@ mod tests {
             require_tls13: false,
             nla: true,
             cert: CertPolicy::Strict,
+            dynamic_resolution: true,
         }
     }
 
@@ -481,8 +568,7 @@ mod tests {
 
     /// 连上之后窗口线程拿到的层与网络线程挂上去的是同一份像素与计数。
     #[test]
-    fn the_connected_layer_shares_one_frame_with_the_tap() {
-        let tap = RemoteTap::spawn(64, 32).expect("layer");
+    fn the_connected_layer_shares_one_frame_with_the_tap() {        let tap = RemoteTap::spawn(64, 32).expect("layer");
         let layer = tap.layer.clone();
         assert!(Arc::ptr_eq(&layer.frame, &tap.layer.frame));
         assert!(Arc::ptr_eq(&layer.sink, &tap.layer.sink));
@@ -500,5 +586,83 @@ mod tests {
             ..Default::default()
         };
         assert!(io.tap.is_some());
+    }
+
+    /// 一段 90 次 Resized 的拖动（约 1.4 秒）经节流后只推少数几条请求进会话。
+    #[test]
+    fn a_window_drag_is_throttled_before_reaching_the_session() {
+        let (mut b, mut rx) = SessionBridge::for_test(true);
+        let t0 = Instant::now();
+        let mut pushed = 0;
+        for i in 0..90u32 {
+            let now = t0 + Duration::from_millis(u64::from(i) * 16);
+            if b.request_resize(900 + i, 600, 96, now) {
+                pushed += 1;
+            }
+            if b.flush_resize(now, 96) {
+                pushed += 1;
+            }
+        }
+        assert!(
+            (4..=8).contains(&pushed),
+            "90 次 Resized 只该产生个位数请求，实际 {pushed}"
+        );
+
+        let mut got = Vec::new();
+        while let Ok(msg) = rx.try_recv() {
+            got.push(msg);
+        }
+        assert_eq!(got.len(), pushed, "发出去几条，控制队列里就该有几条");
+        match &got[0] {
+            CtrlMsg::Resize {
+                width,
+                height,
+                dpi,
+            } => assert_eq!((*width, *height, *dpi), (900, 600, 96), "第一次必须立刻发"),
+            other => panic!("unexpected {other:?}"),
+        }
+
+        // 松手后还能补发一次最后一次尺寸。
+        let after = t0 + Duration::from_secs(10);
+        assert!(b.flush_resize(after, 96));
+        let last = rx.try_recv().unwrap();
+        match last {
+            CtrlMsg::Resize { width, height, .. } => assert_eq!((width, height), (989, 600)),
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    /// `display.dynamic_resolution` 关掉时一条尺寸请求都不发。
+    #[test]
+    fn dynamic_resolution_off_sends_nothing() {
+        let (mut b, mut rx) = SessionBridge::for_test(false);
+        let t0 = Instant::now();
+        for i in 0..60u32 {
+            let now = t0 + Duration::from_millis(u64::from(i) * 16);
+            assert!(!b.request_resize(900 + i, 600, 96, now));
+            assert!(!b.flush_resize(now, 96));
+        }
+        assert!(rx.try_recv().is_err(), "关掉开关不许发尺寸请求");
+    }
+
+    /// 尺寸没变就不重复发，省得服务端被同一尺寸刷。
+    #[test]
+    fn the_same_size_is_never_pushed_twice() {
+        let (mut b, mut rx) = SessionBridge::for_test(true);
+        let t0 = Instant::now();
+        assert!(b.request_resize(1280, 800, 96, t0));
+        for i in 1..20u64 {
+            assert!(!b.request_resize(1280, 800, 96, t0 + Duration::from_millis(i * 50)));
+        }
+        assert!(!b.flush_resize(t0 + Duration::from_secs(5), 96));
+        assert!(matches!(
+            rx.try_recv().unwrap(),
+            CtrlMsg::Resize {
+                width: 1280,
+                height: 800,
+                ..
+            }
+        ));
+        assert!(rx.try_recv().is_err());
     }
 }

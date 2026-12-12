@@ -125,6 +125,7 @@ mod tests {
 
     #[test]
     fn roundtrip_text_when_clipboard_free() {
+        let _g = crate::test_support::lock();
         let Ok(_) = read_text() else {
             eprintln!("skip: clipboard busy");
             return;
@@ -139,6 +140,7 @@ mod tests {
 
     #[test]
     fn busy_clipboard_fails_within_the_budget() {
+        let _g = crate::test_support::lock();
         // F2 的判据：抢不到剪贴板时必须在预算内返回，不能像以前那样在会话线程上
         // 干等 30 秒。给一个很短的总预算，只验证「到点就返回」。
         let budget = Duration::from_millis(50);

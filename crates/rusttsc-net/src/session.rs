@@ -22,7 +22,9 @@ use ironrdp_tokio::{split_tokio_framed, TokioFramed};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use crate::chan::{ChanHub, ChanKind, ChanOut, ChanOutRx, PassthroughSvc, RawDvc};
+use crate::chan::{
+    ChanHub, ChanKind, ChanOut, ChanOutRx, DisplayChan, PassthroughSvc, RawDvc,
+};
 use crate::error::{NetError, Stage};
 use crate::metrics::NetMetrics;
 
@@ -32,6 +34,22 @@ pub const OUT_QUEUE: usize = 256;
 pub const EVENT_QUEUE: usize = 128;
 /// 输入批量上限。
 pub const INPUT_BATCH: usize = 32;
+/// 动态分辨率请求队列深度。
+pub const DISPLAY_QUEUE: usize = 8;
+
+/// 一次「把远端桌面改成这个尺寸」的请求。
+///
+/// 由 GUI 按窗口尺寸生成，会话循环把它编成 `DISPLAYCONTROL_MONITOR_LAYOUT_PDU`
+/// 从 DisplayControl 通道发出去。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DisplayReq {
+    /// 目标宽，物理像素。
+    pub width: u32,
+    /// 目标高，物理像素。
+    pub height: u32,
+    /// 折算物理尺寸用的 DPI，0 按 96。
+    pub dpi: u32,
+}
 
 /// 会话参数，直接取自连接协商结果。
 #[derive(Debug, Clone, Copy)]
@@ -99,6 +117,8 @@ pub struct SessionHandle {
     pub cancel: CancellationToken,
     /// 桌面尺寸。
     pub size: (u16, u16),
+    /// 动态分辨率请求入口：窗口尺寸变化时推一条进来。
+    pub display: mpsc::Sender<DisplayReq>,
 }
 
 impl SessionHandle {
@@ -129,6 +149,10 @@ pub struct SessionIo {
     pub events: mpsc::Sender<SessionEvent>,
     /// 帧捕获钩子，None 表示不取像素。外部构造点用 `..Default::default()` 可以省略它。
     pub tap: Option<Box<dyn FrameTap + Send>>,
+    /// 动态分辨率请求接收端。
+    pub display: mpsc::Receiver<DisplayReq>,
+    /// DisplayControl 通道状态，由调用方在连上后从 [`crate::Connected`] 取来填入。
+    pub display_chan: DisplayChan,
 }
 
 impl Default for SessionIo {
@@ -136,11 +160,15 @@ impl Default for SessionIo {
         // mpsc 的两端没有 Default，这里用容量 1 占位；真正会话必须走 session_io()。
         let (input_tx, input) = mpsc::channel(1);
         let (events, _events_rx) = mpsc::channel(1);
+        let (display_tx, display) = mpsc::channel(1);
         drop(input_tx);
+        drop(display_tx);
         Self {
             input,
             events,
             tap: None,
+            display,
+            display_chan: DisplayChan::new(),
         }
     }
 }
@@ -153,17 +181,21 @@ pub fn session_io(
 ) -> (SessionHandle, SessionIo) {
     let (input_tx, input_rx) = mpsc::channel(INPUT_BATCH);
     let (events_tx, events_rx) = mpsc::channel(EVENT_QUEUE);
+    let (display_tx, display_rx) = mpsc::channel(DISPLAY_QUEUE);
     let handle = SessionHandle {
         input: input_tx,
         events: events_rx,
         metrics,
         cancel,
         size: (cfg.width, cfg.height),
+        display: display_tx,
     };
     let io = SessionIo {
         input: input_rx,
         events: events_tx,
         tap: None,
+        display: display_rx,
+        display_chan: DisplayChan::new(),
     };
     (handle, io)
 }
@@ -252,6 +284,8 @@ where
 {
     // 画布尺寸必须跟协商结果一致，否则解码器按错误步长写会串行。
     let mut image = DecodedImage::new(cfg.pixel_format, cfg.width, cfg.height);
+    // DisplayControl 的通道号只有服务端发 Create 时才知道，发送前要查这一份。
+    let display_chan = io.display_chan.clone();
 
     loop {
         tokio::select! {
@@ -281,6 +315,9 @@ where
                 if let Some(bytes) = encode_outbound(&mut stage, &msg)? {
                     send_out(&out_tx, bytes).await?;
                 }
+            }
+            Some(req) = io.display.recv() => {
+                send_monitor_layout(&mut stage, &display_chan, req, &out_tx).await?;
             }
             Some(events) = io.input.recv() => {
                 let outputs = stage
@@ -352,6 +389,41 @@ async fn send_out(out_tx: &mpsc::Sender<Vec<u8>>, bytes: Vec<u8>) -> Result<(), 
         .send(bytes)
         .await
         .map_err(|_| NetError::Disconnected("session writer closed".into()))
+}
+
+/// 把一条 [`DisplayReq`] 编成 `DISPLAYCONTROL_MONITOR_LAYOUT_PDU` 并从 DisplayControl 通道发出去。
+///
+/// 通道还没被服务端打开时直接丢：没有通道号就发不出去，而且窗口拖完还会有下一次请求。
+async fn send_monitor_layout(
+    stage: &mut ActiveStage,
+    chan: &DisplayChan,
+    req: DisplayReq,
+    out_tx: &mpsc::Sender<Vec<u8>>,
+) -> Result<(), NetError> {
+    let Some(chan_id) = chan.chan_id() else {
+        tracing::debug!(
+            width = req.width,
+            height = req.height,
+            "display control channel is not open yet, monitor layout dropped"
+        );
+        return Ok(());
+    };
+    let payload = crate::chan::monitor_layout_bytes(chan, req.width, req.height, req.dpi)?;
+    let msg = ChanOut {
+        kind: ChanKind::DisplayControl,
+        chan_id,
+        payload,
+    };
+    if let Some(bytes) = encode_outbound(stage, &msg)? {
+        send_out(out_tx, bytes).await?;
+        tracing::debug!(
+            chan_id,
+            width = req.width,
+            height = req.height,
+            "monitor layout sent"
+        );
+    }
+    Ok(())
 }
 
 /// 把一条通道出站消息编码成可以写的字节。
@@ -432,6 +504,58 @@ mod tests {
     fn tap_is_off_by_default_and_defaultable() {
         let io = SessionIo::default();
         assert!(io.tap.is_none());
+    }
+
+    #[test]
+    fn default_io_has_no_display_channel() {
+        let io = SessionIo::default();
+        assert!(io.display.is_closed(), "占位端点不该被读到");
+        assert!(!io.display_chan.is_open());
+    }
+
+    #[test]
+    fn session_io_hands_out_a_display_request_channel() {
+        let cfg = SessionCfg {
+            width: 1024,
+            height: 768,
+            pixel_format: PixelFormat::BgrA32,
+            enable_server_pointer: false,
+            pointer_software_rendering: false,
+        };
+        let (handle, mut io) = session_io(&cfg, NetMetrics::new(), CancellationToken::new());
+        let req = DisplayReq {
+            width: 1280,
+            height: 800,
+            dpi: 96,
+        };
+        assert!(handle.display.try_send(req).is_ok());
+        assert_eq!(io.display.try_recv().unwrap(), req);
+        // 通道状态由调用方从 Connected 填进来，默认是未打开。
+        assert!(!io.display_chan.is_open());
+    }
+
+    #[test]
+    fn display_request_queue_is_bounded() {
+        let cfg = SessionCfg {
+            width: 800,
+            height: 600,
+            pixel_format: PixelFormat::BgrA32,
+            enable_server_pointer: false,
+            pointer_software_rendering: false,
+        };
+        let (handle, _io) = session_io(&cfg, NetMetrics::new(), CancellationToken::new());
+        let req = DisplayReq {
+            width: 1920,
+            height: 1080,
+            dpi: 144,
+        };
+        for i in 0..DISPLAY_QUEUE {
+            assert!(handle.display.try_send(req).is_ok(), "第 {i} 条应当入队");
+        }
+        assert!(
+            handle.display.try_send(req).is_err(),
+            "队列满要直接失败，不能阻塞 UI 线程"
+        );
     }
 
     #[test]

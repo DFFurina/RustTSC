@@ -701,6 +701,7 @@ mod tests {
     /// 探测要么给出采集源，要么给出带 adapter/output 信息的错误：报错必须可诊断。
     #[test]
     fn dxgi_probe_error_names_the_adapter() {
+        let _g = crate::test_support::lock();
         let p = dxgi_probe();
         match p.outcome {
             Ok(src) => assert_eq!(src.backend(), "dxgi"),
@@ -713,6 +714,7 @@ mod tests {
 
     #[test]
     fn gdi_capture_matches_screen_size() {
+        let _g = crate::test_support::lock();
         let cfg = CaptureCfg::default();
         let mut src = match GdiSource::open(&cfg) {
             Ok(s) => s,

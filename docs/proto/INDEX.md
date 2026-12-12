@@ -10,6 +10,7 @@
 | 文件 | 覆盖内容 | 何时读 |
 | --- | --- | --- |
 | [MS-RDPBCGR.md](MS-RDPBCGR.md) | 基础连接与图形远程处理：10 阶段连接序列（X.224 → MCS → 安全交换 → Client Info → Licensing → Demand/Confirm Active → 同步）、能力集类型与 ID、慢速通道图形输出（Bitmap/Palette/显示通知）、FastPath Update、输入 PDU、虚拟通道与 MPPC 压缩、断连与错误、自动重连、网络特征探测、服务端重定向、Multitransport | 写 `rusttsc-pdu` / `rusttsc-core` 的编解码与会话状态机时**必读** |
+| [MS-RDPEDISP.md](MS-RDPEDISP.md) | 动态分辨率：DisplayControl 动态通道的 `CAPS` / `MonitorLayout` 报文格式、字段单位与取值约束、客户端与服务端行为 | 动「窗口缩放改远端分辨率」时**必读** |
 | [security.md](security.md) | 安全层：Standard RDP Security 的加密等级与算法表、Non-FIPS 与 FIPS 密钥派生、MAC 与加密、会话密钥更新、安全包头、Client Random 加密、自动重连 cookie、专有证书签名；Enhanced Security 的 CredSSP 消息与时序；NTLM 原语 | 写 `rusttsc-crypto` 与 NLA 路径时必读 |
 | [README.md](README.md) | `_raw/` 为何不入库、官方原件怎么重新获取、抓取与抽取工具在哪 | 需要核对规范原文时读 |
 
@@ -37,7 +38,6 @@
 | `ms-rdpeudp`（UDP Transport） | UDP Shortpath | P3 |
 | `ms-rdperp`（RAIL） | RemoteApp | P2（已在 `docs/compat/remoteapp.md` 覆盖配置侧） |
 | `ms-tsgu`（RD Gateway） | 网关 | P2 |
-| `ms-rdpedisp`（Display Control） | 动态分辨率 | P2 |
 | `ms-rdpevor` / `ms-rdpefs` / `ms-rdpea` / `ms-rdpepc` / `ms-rdpemt` / `ms-rdpepnp` | 视频捕获 / 文件系统 / 音频 / 播放 / 多传输 / PnP | P3 |
 
 ## 建议实现顺序
@@ -61,6 +61,7 @@ ms-rdpegfx + ms-rdpedyc（待补） -> EGFX 通道（阶段 2）
 | Standard RDP Security | `crates/rusttsc-crypto` | 已有实现（RC4/3DES/MAC/密钥派生） |
 | 安全策略与凭据保护 | `crates/rusttsc-security` | 已有实现（策略/保险箱/脱敏/锁页） |
 | `.rdp` 与策略兼容层 | `crates/rusttsc-cfg` | 已有实现（含签名生成与校验） |
+| DisplayControl（动态分辨率） | `crates/rusttsc-pdu/src/disp.rs`、`crates/rusttsc-net/src/chan.rs`、`crates/rusttsc-gui/src/resize.rs` | 已有实现（客户端发 MonitorLayout；服务端 `request_layout` 见 `crates/rusttsc-server/src/session.rs`） |
 
 ## 未证实项
 

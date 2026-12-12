@@ -234,6 +234,11 @@ pub struct Connected {
     pub server: String,
     /// 指标。
     pub metrics: NetMetrics,
+    /// DisplayControl 通道状态：通道号与服务端 CAPS。
+    ///
+    /// DVC 由服务端发 Create Request 才打开，客户端只能在这里被动拿到通道号，
+    /// 所以 GUI 侧要把它交给会话循环才能发 MonitorLayout。
+    pub display: crate::chan::DisplayChan,
 }
 
 impl Connected {
@@ -298,10 +303,18 @@ pub async fn connect_with_cancel(
         connector.attach_static_channel(crate::chan::PassthroughSvc::new(*kind, hub.clone()));
     }
     let mut drdynvc = ironrdp_dvc::DrdynvcClient::new();
+    // DisplayControl 用专门的端点：它要在 start() 里记下通道号，透传端点会把号丢掉。
+    let display = crate::chan::DisplayChan::new();
     for kind in crate::chan::dvc_channel_kinds() {
-        drdynvc =
-            drdynvc.with_dynamic_channel(crate::chan::PassthroughDvc::new(*kind, hub.clone()));
+        if *kind == crate::chan::ChanKind::DisplayControl {
+            continue;
+        }
+        drdynvc = drdynvc.with_dynamic_channel(crate::chan::PassthroughDvc::new(*kind, hub.clone()));
     }
+    drdynvc = drdynvc.with_dynamic_channel(crate::chan::DisplayControlDvc::new(
+        display.clone(),
+        hub.clone(),
+    ));
     connector.attach_static_channel(drdynvc);
 
     let begin = guarded(
@@ -402,6 +415,7 @@ pub async fn connect_with_cancel(
         nla,
         server,
         metrics,
+        display,
     })
 }
 

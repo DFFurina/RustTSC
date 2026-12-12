@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
+use ironrdp_displaycontrol::pdu::DisplayControlMonitorLayout;
 use ironrdp_server::{
     DesktopSize, DisplayUpdate, PixelFormat, RdpServer, RdpServerDisplay, RdpServerDisplayUpdates,
     RdpServerSecurity, ServerEvent,
@@ -186,6 +187,7 @@ impl Sessions {
             profile,
             stats: Arc::clone(&self.codec),
             trace: Arc::clone(&trace),
+            up_tx: None,
         };
         let input = WinInput::new(
             Arc::clone(&mapper),
@@ -387,6 +389,8 @@ struct SessionDisplay {
     stats: Arc<CodecStats>,
     /// 握手追踪；拿到第一帧时用它标记会话可用。
     trace: Arc<Mutex<SeqTrace>>,
+    /// 帧下发通道的发送端；`updates()` 建通道时填入，供 `request_layout` 推 Resize。
+    up_tx: Option<mpsc::Sender<DisplayUpdate>>,
 }
 
 impl SessionDisplay {
@@ -396,6 +400,67 @@ impl SessionDisplay {
             .map(|s| *s)
             .unwrap_or_else(|_| self.hub.size())
     }
+}
+
+/// 按 `capture` 的上下限夹紧请求尺寸。
+///
+/// 返回 `None` 表示「不采纳这次请求，用本机尺寸」：配置里关掉了采纳客户端尺寸，
+/// 或者客户端给的是 0 宽/高。夹紧规则：
+/// 1. 先按 `min_width/min_height/max_width/max_height` 夹；
+/// 2. 不做放大——客户端要的比本机桌面还大时按本机桌面（放大只是把同一份信息摊成更多像素，
+///    见 `request_initial_size` 的说明）。
+///
+/// 这是尺寸协商的唯一一处夹紧逻辑，`request_initial_size` 与 `request_layout` 共用。
+fn clamp_size(screen: Size, want: Size, cfg: &crate::config::CaptureCfg) -> Option<Size> {
+    // 0 宽/高整条不采纳：沿用原来的行为，不在这里夹到下限（行为与改动前一致）。
+    if !cfg.honor_client_size || want.is_empty() {
+        return None;
+    }
+    let mut c = Size::new(
+        want.w
+            .clamp(u32::from(cfg.min_width), u32::from(cfg.max_width)),
+        want.h
+            .clamp(u32::from(cfg.min_height), u32::from(cfg.max_height)),
+    );
+    let cap_w = screen.w.max(u32::from(cfg.min_width));
+    let cap_h = screen.h.max(u32::from(cfg.min_height));
+    if c.w > cap_w || c.h > cap_h {
+        debug!(
+            wanted = format!("{}x{}", c.w, c.h),
+            native = format!("{}x{}", cap_w, cap_h),
+            "client asked for a larger desktop than this machine has; sending native size"
+        );
+        c.w = c.w.min(cap_w);
+        c.h = c.h.min(cap_h);
+    }
+    Some(c)
+}
+
+/// 从客户端发来的布局取尺寸；只认主显示器，没有主显示器就取第一个。
+///
+/// 客户端一个窗口里通常只报一块主显示器，多显示器按主显示器处理。
+fn layout_size(layout: &DisplayControlMonitorLayout) -> Option<Size> {
+    let entry = layout
+        .monitors()
+        .iter()
+        .find(|m| m.is_primary())
+        .or_else(|| layout.monitors().first())?;
+    let (w, h) = entry.dimensions();
+    Some(Size::new(w, h))
+}
+
+/// 这次布局请求要不要真的换尺寸：夹紧后与当前尺寸不同才换。
+///
+/// 尺寸没变还发 `DisplayUpdate::Resize` 的话，客户端每次飘一点鼠标都会触发一轮
+/// DeactivateAll/Reactivate，所以这个判断是必须的。
+fn layout_resize(
+    screen: Size,
+    curr: Size,
+    layout: &DisplayControlMonitorLayout,
+    cfg: &crate::config::CaptureCfg,
+) -> Option<Size> {
+    let want = clamp_size(screen, layout_size(layout)?, cfg)?;
+    (want != curr).then_some(want)
 }
 
 #[async_trait::async_trait]
@@ -410,34 +475,12 @@ impl RdpServerDisplay for SessionDisplay {
 
     async fn request_initial_size(&mut self, client_size: DesktopSize) -> DesktopSize {
         let screen = self.hub.size();
-        let mut want = Size::new(u32::from(client_size.width), u32::from(client_size.height));
-        if !self.cfg.capture.honor_client_size || want.is_empty() {
-            want = screen;
-        } else {
-            want.w = want.w.clamp(
-                u32::from(self.cfg.capture.min_width),
-                u32::from(self.cfg.capture.max_width),
-            );
-            want.h = want.h.clamp(
-                u32::from(self.cfg.capture.min_height),
-                u32::from(self.cfg.capture.max_height),
-            );
-            // 不做放大：客户端窗口比本机桌面大时按本机桌面发。
-            // 放大只是把同一份信息摊成更多像素——本机实测 540x1170 → 1920x1080 的双线性
-            // 缩放是 33.171 ms/帧，与自身尺寸的 3.089 ms 差了十倍；发出去的字节数也涨到
-            // 3.3 倍（见 GAPS.md 第 17 条）。客户端要更大的窗口应由客户端自己放大。
-            let cap_w = screen.w.max(u32::from(self.cfg.capture.min_width));
-            let cap_h = screen.h.max(u32::from(self.cfg.capture.min_height));
-            if want.w > cap_w || want.h > cap_h {
-                debug!(
-                    wanted = format!("{}x{}", want.w, want.h),
-                    native = format!("{}x{}", cap_w, cap_h),
-                    "client asked for a larger desktop than this machine has; sending native size"
-                );
-                want.w = want.w.min(cap_w);
-                want.h = want.h.min(cap_h);
-            }
-        }
+        let want = Size::new(u32::from(client_size.width), u32::from(client_size.height));
+        // 不做放大：客户端窗口比本机桌面大时按本机桌面发。
+        // 放大只是把同一份信息摊成更多像素——本机实测 540x1170 → 1920x1080 的双线性
+        // 缩放是 33.171 ms/帧，与自身尺寸的 3.089 ms 差了十倍；发出去的字节数也涨到
+        // 3.3 倍（见 GAPS.md 第 17 条）。客户端要更大的窗口应由客户端自己放大。
+        let want = clamp_size(screen, want, &self.cfg.capture).unwrap_or(screen);
         if let Ok(mut t) = self.target.lock() {
             *t = want;
         }
@@ -463,14 +506,49 @@ impl RdpServerDisplay for SessionDisplay {
             target: Arc::clone(&self.target),
             hub: Arc::clone(&self.hub),
             stats: Arc::clone(&self.stats),
-            tx,
+            tx: tx.clone(),
         };
         let task = tokio::spawn(pump.run());
+        // 同一个发送端留在显示处理器上：DisplayControl 的 MonitorLayout 走的是
+        // `request_layout`，它在另一个任务里跑，拿不到 pump 手里的 tx。
+        self.up_tx = Some(tx);
         Ok(Box::new(SessionUpdates {
             rx,
             task: Some(task),
             trace: Arc::clone(&self.trace),
         }))
+    }
+
+    /// 客户端通过 DisplayControl 请求新分辨率。
+    ///
+    /// 本方法是同步的，跑在 `spawn_blocking` 里（见 ironrdp-server `DisplayControlBackend`），
+    /// 所以只做三件事：夹紧、跟当前尺寸比较、`try_send` 一个 `DisplayUpdate::Resize`。
+    /// 尺寸没变就不发——每次发 Resize 都会走一遍 DeactivateAll/Reactivate。
+    fn request_layout(&mut self, layout: DisplayControlMonitorLayout) {
+        let screen = self.hub.size();
+        let curr = self.target_size();
+        let Some(want) = layout_resize(screen, curr, &layout, &self.cfg.capture) else {
+            debug!("display layout does not change the desktop size, no resize");
+            return;
+        };
+        if let Ok(mut t) = self.target.lock() {
+            *t = want;
+        }
+        if let Ok(mut m) = self.mapper.lock() {
+            *m = InputMapper::new(screen, want);
+        }
+        let update = DisplayUpdate::Resize(DesktopSize {
+            width: want.w as u16,
+            height: want.h as u16,
+        });
+        match self.up_tx.as_ref() {
+            // try_send 不阻塞：通道满或多帧在飞时丢弃这次请求即可，尺寸请求幂等。
+            Some(tx) => match tx.try_send(update) {
+                Ok(()) => debug!(?want, ?curr, "desktop resize requested"),
+                Err(e) => debug!(error = %e, "display update channel busy, resize dropped"),
+            },
+            None => debug!("display updates not started yet, resize dropped"),
+        }
     }
 }
 
@@ -755,5 +833,114 @@ mod tests {
     fn blank_frame_detection() {
         let f = Frame::new(4, 4, rusttsc_common::PixelFmt::Bgra8888).expect("frame");
         assert!(frame_is_blank(&f));
+    }
+
+    /// 夹紧：下限抬、上限压、不放大、关掉采纳时用本机尺寸。
+    #[test]
+    fn clamp_size_rules() {
+        let cfg = CaptureCfg {
+            honor_client_size: true,
+            min_width: 640,
+            min_height: 480,
+            max_width: 4096,
+            max_height: 2160,
+            ..CaptureCfg::default()
+        };
+        let screen = Size::new(1920, 1080);
+
+        // 小于下限 → 抬到下限。
+        assert_eq!(
+            clamp_size(screen, Size::new(320, 240), &cfg),
+            Some(Size::new(640, 480))
+        );
+        // 大于上限、也比本机桌面大：先压上限，再按「不放大」收到本机桌面。
+        assert_eq!(
+            clamp_size(screen, Size::new(8000, 8000), &cfg),
+            Some(screen)
+        );
+        // 本机桌面大于上限时，上限仍然生效。
+        assert_eq!(
+            clamp_size(Size::new(5120, 2880), Size::new(8000, 8000), &cfg),
+            Some(Size::new(4096, 2160))
+        );
+        // 比本机桌面大 → 不放大，按本机桌面。
+        assert_eq!(
+            clamp_size(screen, Size::new(2560, 1440), &cfg),
+            Some(screen)
+        );
+        // 区间内原样采纳。
+        assert_eq!(
+            clamp_size(screen, Size::new(1280, 720), &cfg),
+            Some(Size::new(1280, 720))
+        );
+        // 宽高都大：两边各自压到桌面尺寸。
+        assert_eq!(
+            clamp_size(Size::new(2560, 1440), Size::new(3840, 2160), &cfg),
+            Some(Size::new(2560, 1440))
+        );
+        // 长边超桌面、短边没超：按各自的界夹。
+        assert_eq!(
+            clamp_size(Size::new(3840, 2160), Size::new(4096, 1440), &cfg),
+            Some(Size::new(3840, 1440))
+        );
+        // 关掉「采纳客户端尺寸」→ 不采纳。
+        let off = CaptureCfg {
+            honor_client_size: false,
+            ..cfg.clone()
+        };
+        assert_eq!(clamp_size(screen, Size::new(1280, 720), &off), None);
+        // 0 尺寸 → 不采纳。
+        assert_eq!(clamp_size(screen, Size::new(0, 0), &cfg), None);
+    }
+
+    /// 尺寸没变时不产生 Resize；尺寸变了才换。
+    #[test]
+    fn layout_resize_only_on_change() {
+        let cfg = CaptureCfg {
+            honor_client_size: true,
+            min_width: 640,
+            min_height: 480,
+            max_width: 4096,
+            max_height: 2160,
+            ..CaptureCfg::default()
+        };
+        let screen = Size::new(1920, 1080);
+        let curr = Size::new(1280, 720);
+        let layout = |w, h| {
+            DisplayControlMonitorLayout::new_single_primary_monitor(w, h, None, None)
+                .expect("layout")
+        };
+
+        // 与当前尺寸相同 → 不换。
+        assert_eq!(layout_resize(screen, curr, &layout(1280, 720), &cfg), None);
+        // 合法的不同尺寸 → 换。
+        assert_eq!(
+            layout_resize(screen, curr, &layout(1600, 900), &cfg),
+            Some(Size::new(1600, 900))
+        );
+        // 夹紧后的结果正好等于当前尺寸 → 也不换（320x240 被抬到 640x480）。
+        assert_eq!(
+            layout_resize(screen, Size::new(640, 480), &layout(320, 240), &cfg),
+            None
+        );
+        assert_eq!(
+            layout_resize(screen, curr, &layout(320, 240), &cfg),
+            Some(Size::new(640, 480))
+        );
+        // 关掉采纳客户端尺寸 → 无论布局如何都不换。
+        let off = CaptureCfg {
+            honor_client_size: false,
+            ..cfg.clone()
+        };
+        assert_eq!(layout_resize(screen, curr, &layout(1600, 900), &off), None);
+        // 比桌面大的请求按桌面尺寸，正好等于当前尺寸时不换。
+        assert_eq!(
+            layout_resize(screen, screen, &layout(2560, 1440), &cfg),
+            None
+        );
+        assert_eq!(
+            layout_resize(screen, curr, &layout(2560, 1440), &cfg),
+            Some(screen)
+        );
     }
 }

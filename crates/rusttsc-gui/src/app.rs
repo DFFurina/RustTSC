@@ -355,6 +355,34 @@ impl App {
         self.fps_local.tick();
     }
 
+    /// 窗口 DPI：winit 的 `scale_factor` 是逻辑像素倍率，96 DPI 对应 1.0。
+    fn window_dpi(&self) -> u32 {
+        let s = self
+            .window
+            .as_ref()
+            .map(|w| w.scale_factor())
+            .unwrap_or(1.0);
+        (96.0 * s).round().clamp(48.0, 960.0) as u32
+    }
+
+    /// 窗口尺寸变化：本地先按缩放呈现，开关打开时同时请服务端把桌面改成这个尺寸。
+    fn on_resized(&mut self, w: u32, h: u32) {
+        let dpi = self.window_dpi();
+        if let Some(c) = self.conn.as_mut() {
+            if c.request_resize(w, h, dpi, Instant::now()) {
+                tracing::debug!(w, h, dpi, "resize request queued");
+            }
+        }
+    }
+
+    /// 到点补发节流期间折叠下来的最后一次尺寸。
+    fn flush_resize(&mut self) {
+        let dpi = self.window_dpi();
+        if let Some(c) = self.conn.as_mut() {
+            c.flush_resize(Instant::now(), dpi);
+        }
+    }
+
     /// 画一帧并呈现。
     fn present(&mut self, el: &ActiveEventLoop) {
         if self.self_test_done {
@@ -661,8 +689,9 @@ impl ApplicationHandler<AppEvent> for App {
     fn window_event(&mut self, el: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => self.shutdown(el),
-            WindowEvent::Resized(_) => {
+            WindowEvent::Resized(size) => {
                 self.canvas_dirty = true;
+                self.on_resized(size.width, size.height);
                 if let Some(w) = self.window.as_ref() {
                     w.request_redraw();
                 }
@@ -718,6 +747,7 @@ impl ApplicationHandler<AppEvent> for App {
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
         self.pump_session(el);
+        self.flush_resize();
         if let Some(deadline) = self.self_test_deadline {
             if Instant::now() >= deadline {
                 self.finish_self_test(el);

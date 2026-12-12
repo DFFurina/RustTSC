@@ -225,7 +225,7 @@ pub struct DisplaySettings {
     pub dpi_scale: u32,
     /// 是否使用多显示器
     pub use_multimon: bool,
-    /// 窗口尺寸变化时自动改分辨率
+    /// 窗口尺寸变化时自动改远端分辨率（走 DisplayControl 通道发 MonitorLayout）
     pub dynamic_resolution: bool,
 }
 

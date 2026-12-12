@@ -39,8 +39,8 @@ pub mod session;
 pub mod tls;
 
 pub use chan::{
-    ChanCfg, ChanCount, ChanEnds, ChanHub, ChanIn, ChanKind, ChanOut, ChanOutRx, ChanStats, Pri,
-    CHAN_SLOTS,
+    monitor_layout_bytes, ChanCfg, ChanCount, ChanEnds, ChanHub, ChanIn, ChanKind, ChanOut,
+    ChanOutRx, ChanStats, DisplayChan, DisplayControlDvc, Pri, CHAN_SLOTS, DVC_DISPLAY_CONTROL,
 };
 pub use connect::{
     connect, connect_with_cancel, dial_tcp, probe_tls, ConnectOpts, Connected, DialOpts, NetFramed,
@@ -52,7 +52,7 @@ pub use metrics::{MetricsSnap, NetMetrics};
 pub use proxy::ProxyCfg;
 pub use reconnect::{ArcCookie, Backoff, ExpLevel, ReconnectState};
 pub use session::{
-    run as run_session, FrameTap, SessionCfg, SessionEvent, SessionHandle, SessionIo,
+    run as run_session, DisplayReq, FrameTap, SessionCfg, SessionEvent, SessionHandle, SessionIo,
 };
 pub use tls::{CertPolicy, TlsBackend, TlsInfo, TlsOpts};
 

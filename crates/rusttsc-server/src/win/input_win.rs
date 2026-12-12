@@ -166,6 +166,7 @@ mod tests {
 
     #[test]
     fn extended_key_sets_flag() {
+        let _g = crate::test_support::lock();
         let i = key_input(0x48, true, false);
         let ki = unsafe { i.Anonymous.ki };
         assert_eq!(ki.wScan, 0x48);
@@ -178,6 +179,7 @@ mod tests {
 
     #[test]
     fn release_key_sets_flag() {
+        let _g = crate::test_support::lock();
         let i = key_input(0x1e, false, true);
         let ki = unsafe { i.Anonymous.ki };
         assert_eq!(
@@ -188,6 +190,7 @@ mod tests {
 
     #[test]
     fn wheel_delta_passes_through() {
+        let _g = crate::test_support::lock();
         let i = mouse_input(0, 0, MOUSEEVENTF_WHEEL.0, 120);
         let mi = unsafe { i.Anonymous.mi };
         assert_eq!(mi.mouseData, 120);
@@ -196,6 +199,7 @@ mod tests {
 
     #[test]
     fn xbutton_carries_button_index() {
+        let _g = crate::test_support::lock();
         let i = mouse_input(0, 0, MOUSEEVENTF_XDOWN.0, u32::from(XBUTTON2));
         let mi = unsafe { i.Anonymous.mi };
         assert_eq!(mi.mouseData, 2);

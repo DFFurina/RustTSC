@@ -35,6 +35,12 @@ ironrdp = { version = "0.17", default-features = false, features = ["core","pdu"
 # 是串行的，每帧 29~32 ms 就落在这一段（见 GAPS.md 第 14 条）。
 # @server-perf 的改动
 ironrdp-server = { version = "0.13", default-features = false, features = ["helper","nscodec","rayon"] }
+# DisplayControl 的布局类型：`RdpServerDisplay::request_layout` 的签名用的就是它，
+# 实现这个方法必须直接依赖（ironrdp-server 没有把它 re-export 出来）。
+# 版本跟着 ironrdp-server 0.13 的实际依赖（0.8，见 Cargo.lock），不能用 ironrdp 门面里的
+# 0.8/0.10 —— 版本不同时类型不兼容，签名对不上。
+# @srv-resize 的改动
+ironrdp-displaycontrol = "0.8"
 rusttsc-common = { path = "../rusttsc-common", version = "0.1.0" }
 rusttsc-core = { path = "../rusttsc-core", version = "0.1.0" }
 

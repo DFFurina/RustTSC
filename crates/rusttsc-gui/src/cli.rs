@@ -19,6 +19,8 @@ rusttsc-gui [options]
   --cert <policy>    strict | tofu | insecure, default strict
   --tls13            require TLS 1.3
   --no-nla           disable CredSSP/NLA
+  --no-dynamic-resolution
+                     keep the local scaling only, never ask the server for a new size
   --demo             draw the built-in test pattern instead of waiting for pixels
   --self-test <ms>   render, print a STARTUP line, then exit after <ms> milliseconds
   --trace            enable debug logging
@@ -56,6 +58,7 @@ impl Args {
                 require_tls13: false,
                 nla: true,
                 cert: CertPolicy::Strict,
+                dynamic_resolution: true,
             },
             error: None,
             demo: false,
@@ -105,6 +108,10 @@ impl Args {
                 }
                 "--no-nla" => {
                     a.session.nla = false;
+                    Ok(())
+                }
+                "--no-dynamic-resolution" => {
+                    a.session.dynamic_resolution = false;
                     Ok(())
                 }
                 "--demo" => {
@@ -159,6 +166,14 @@ mod tests {
         assert_eq!(a.session.cert, CertPolicy::Strict);
         assert!(a.session.nla);
         assert!(!a.session.require_tls13);
+        assert!(a.session.dynamic_resolution, "默认跟随窗口尺寸");
+        assert!(a.error.is_none());
+    }
+
+    #[test]
+    fn dynamic_resolution_can_be_turned_off() {
+        let a = parse(&["rusttsc-gui", "--no-dynamic-resolution"]);
+        assert!(!a.session.dynamic_resolution);
         assert!(a.error.is_none());
     }
 

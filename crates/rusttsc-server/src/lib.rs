@@ -27,6 +27,10 @@ pub mod selftest;
 pub mod service;
 pub mod session;
 #[cfg(test)]
+mod test_support;
+
+/// 计数分配器只在测试期编译（见该文件头的说明与下面的 `COUNTING_ALLOC`）。
+#[cfg(test)]
 mod test_alloc;
 pub mod tls;
 

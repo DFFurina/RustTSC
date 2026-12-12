@@ -7,7 +7,7 @@
 //! 出方向按优先级分三条有界队列（hi/mid/lo），写侧用 `biased` select 先取高优先级。
 //! 队列满时丢包并计数，不阻塞会话循环。
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use ironrdp_core::{impl_as_any, Encode, EncodeResult, WriteCursor};
@@ -15,6 +15,8 @@ use ironrdp_dvc::{DvcEncode, DvcMessage, DvcProcessor};
 use ironrdp_pdu::gcc::ChannelName;
 use ironrdp_pdu::PduResult;
 use ironrdp_svc::{SvcClientProcessor, SvcMessage, SvcProcessor};
+use rusttsc_pdu::cursor::{Reader, Writer};
+use rusttsc_pdu::disp::{self, DisplayCaps, MonitorLayout, MonitorLayoutPdu};
 use tokio::sync::mpsc;
 
 use crate::error::{NetError, Stage};
@@ -681,6 +683,173 @@ pub fn channel_stage() -> Stage {
     Stage::Post
 }
 
+/// DisplayControl 的动态通道名。
+pub const DVC_DISPLAY_CONTROL: &str = "Microsoft::Windows::RDS::DisplayControl";
+
+/// DisplayControl 通道的共享状态：通道号 + 服务端能力上限。
+///
+/// DVC 只由服务端发 Create Request 才会打开，客户端在 `DvcProcessor::start` 里才拿到通道号，
+/// 所以这份状态由 [`DisplayControlDvc`] 填、由会话循环读，两边共享同一个 `Arc`。
+#[derive(Debug, Clone, Default)]
+pub struct DisplayChan {
+    inner: Arc<DispState>,
+}
+
+#[derive(Debug, Default)]
+struct DispState {
+    /// DVC 通道号；0 表示还没协商出来（DVC 号从 1 开始）。
+    chan_id: AtomicU32,
+    /// 服务端 `MaxNumMonitors`。
+    max_monitors: AtomicU32,
+    /// 服务端 `MaxMonitorAreaFactorA`。
+    area_a: AtomicU32,
+    /// 服务端 `MaxMonitorAreaFactorB`。
+    area_b: AtomicU32,
+    /// 是否收到过服务端 CAPS。
+    caps_seen: AtomicBool,
+}
+
+impl DisplayChan {
+    /// 全零状态：通道未打开、没有 CAPS。
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// 记下协商出来的通道号，之后就能发 MonitorLayout。
+    pub fn open(&self, chan_id: u32) {
+        self.inner.chan_id.store(chan_id, Ordering::Release);
+    }
+
+    /// 通道号；没协商出来是 `None`。
+    pub fn chan_id(&self) -> Option<u32> {
+        match self.inner.chan_id.load(Ordering::Acquire) {
+            0 => None,
+            id => Some(id),
+        }
+    }
+
+    /// 通道是否已经打开。
+    pub fn is_open(&self) -> bool {
+        self.chan_id().is_some()
+    }
+
+    /// 记服务端 CAPS（§2.2.2.1）。
+    pub fn set_caps(&self, caps: DisplayCaps) {
+        self.inner
+            .max_monitors
+            .store(caps.max_monitors, Ordering::Release);
+        self.inner.area_a.store(caps.area_a, Ordering::Release);
+        self.inner.area_b.store(caps.area_b, Ordering::Release);
+        self.inner.caps_seen.store(true, Ordering::Release);
+    }
+
+    /// 服务端 CAPS；没收到过是 `None`。
+    pub fn caps(&self) -> Option<DisplayCaps> {
+        if !self.inner.caps_seen.load(Ordering::Acquire) {
+            return None;
+        }
+        Some(DisplayCaps {
+            max_monitors: self.inner.max_monitors.load(Ordering::Acquire),
+            area_a: self.inner.area_a.load(Ordering::Acquire),
+            area_b: self.inner.area_b.load(Ordering::Acquire),
+        })
+    }
+
+    /// §3.2.5.2：一次布局允许的最大面积（平方像素）。
+    ///
+    /// `None` 表示还没收到 CAPS（不设限）；服务端把三个字段发成 0 时也当不设限。
+    pub fn max_area(&self) -> Option<u64> {
+        match self.caps().map(|c| c.max_area()) {
+            Some(0) | None => None,
+            area => area,
+        }
+    }
+}
+
+/// DisplayControl DVC 端点：记录协商结果与服务端 CAPS，入站数据照旧转发给 hub。
+#[derive(Debug)]
+pub struct DisplayControlDvc {
+    chan: DisplayChan,
+    hub: ChanHub,
+}
+
+impl DisplayControlDvc {
+    /// 建端点。
+    pub fn new(chan: DisplayChan, hub: ChanHub) -> Self {
+        Self { chan, hub }
+    }
+
+    /// 共享状态（会话循环用这一份）。
+    pub fn handle(&self) -> DisplayChan {
+        self.chan.clone()
+    }
+}
+
+impl_as_any!(DisplayControlDvc);
+
+impl DvcProcessor for DisplayControlDvc {
+    fn channel_name(&self) -> &str {
+        DVC_DISPLAY_CONTROL
+    }
+
+    fn start(&mut self, channel_id: u32) -> PduResult<Vec<DvcMessage>> {
+        self.chan.open(channel_id);
+        tracing::debug!(channel_id, "display control channel is open");
+        Ok(Vec::new())
+    }
+
+    fn process(&mut self, channel_id: u32, payload: &[u8]) -> PduResult<Vec<DvcMessage>> {
+        // 服务端 CAPS（§2.2.2.1）：记下上限，发 MonitorLayout 前按 §3.2.5.2 夹紧面积。
+        if let Ok((kind, _)) = disp::peek_header(payload) {
+            if kind == disp::PDU_TYPE_CAPS {
+                if let Ok(caps) = DisplayCaps::parse(&mut Reader::new(payload)) {
+                    self.chan.set_caps(caps);
+                    tracing::debug!(?caps, "display control capabilities received");
+                }
+            }
+        }
+        if let Err(e) = self.hub.inbound(ChanIn {
+            kind: ChanKind::DisplayControl,
+            chan_id: channel_id,
+            payload: payload.to_vec(),
+        }) {
+            tracing::warn!(error = %e, "dvc routing failed");
+        }
+        Ok(Vec::new())
+    }
+}
+
+/// 构造一条单显示器 `DISPLAYCONTROL_MONITOR_LAYOUT_PDU`（§2.2.2.2），返回裸报文字节。
+///
+/// 尺寸先按 §2.2.2.2.1 夹进 `200..=8192` 并把宽取偶，收到服务端 CAPS 后再按 §3.2.5.2
+/// 的面积上限等比缩小。`dpi` 用来把像素折算成物理毫米，传 0 按 96 处理。
+/// 返回的字节还没做 DVC 封装，交给 [`crate::session`] 塞进 DisplayControl 通道。
+pub fn monitor_layout_bytes(chan: &DisplayChan, w_px: u32, h_px: u32, dpi: u32) -> Result<Vec<u8>, NetError> {
+    let (mut w, mut h) = disp::fit_size(w_px, h_px);
+    if let Some(area) = chan.max_area() {
+        let cur = u64::from(w) * u64::from(h);
+        if cur > area {
+            let s = (area as f64 / cur as f64).sqrt();
+            let nw = (w as f64 * s).floor().max(1.0) as u32;
+            let nh = (h as f64 * s).floor().max(1.0) as u32;
+            (w, h) = disp::fit_size(nw, nh);
+            tracing::debug!(area, from_w = w_px, from_h = h_px, to_w = w, to_h = h, "monitor layout scaled down to the server area limit");
+        }
+    }
+
+    let mut mon = MonitorLayout::primary(w, h);
+    if let Some((pw, ph)) = disp::physical_mm(w, h, dpi) {
+        mon.phys_w = pw;
+        mon.phys_h = ph;
+    }
+    let pdu = MonitorLayoutPdu::single(mon);
+    let mut buf = vec![0u8; pdu.wire_len()];
+    let mut out = Writer::new(&mut buf);
+    pdu.write(&mut out)
+        .map_err(|e| NetError::Protocol(format!("encode monitor layout: {e}")))?;
+    Ok(buf)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -957,5 +1126,182 @@ mod tests {
         let e = bad_channel(ChanKind::Rdpsnd);
         assert!(matches!(e, NetError::Protocol(_)));
         assert_eq!(channel_stage(), Stage::Post);
+    }
+
+    #[test]
+    fn the_wire_bytes_of_a_single_monitor_layout_are_exactly_these() {
+        // 1920x1080 @96 DPI：这就是 DisplayControl 通道上要发出去的 56 个字节。
+        let b = monitor_layout_bytes(&DisplayChan::new(), 1920, 1080, 96).unwrap();
+        assert_eq!(hex::encode(&b), "020000003800000028000000010000000100000000000000000000008007000038040000fc0100001e010000000000006400000064000000");
+    }
+
+    #[test]
+    fn display_chan_starts_closed_and_opens_on_a_channel_id() {
+        let chan = DisplayChan::new();
+        assert!(!chan.is_open());
+        assert_eq!(chan.chan_id(), None);
+        assert_eq!(chan.caps(), None);
+        assert_eq!(chan.max_area(), None);
+        chan.open(7);
+        assert!(chan.is_open());
+        assert_eq!(chan.chan_id(), Some(7));
+    }
+
+    #[test]
+    fn display_chan_remembers_the_server_caps() {
+        let chan = DisplayChan::new();
+        let caps = DisplayCaps {
+            max_monitors: 2,
+            area_a: 4096,
+            area_b: 2160,
+        };
+        chan.set_caps(caps);
+        assert_eq!(chan.caps(), Some(caps));
+        assert_eq!(chan.max_area(), Some(2 * 4096 * 2160));
+        // 三个字段都是 0 的服务端等于不设限。
+        chan.set_caps(DisplayCaps::default());
+        assert_eq!(chan.max_area(), None);
+    }
+
+    #[test]
+    fn display_control_dvc_opens_the_channel_and_reads_caps() {
+        let (hub, _ends, _out) = ChanHub::new(ChanCfg::default());
+        let chan = DisplayChan::new();
+        let mut dvc = DisplayControlDvc::new(chan.clone(), hub);
+        assert_eq!(dvc.channel_name(), DVC_DISPLAY_CONTROL);
+        assert_eq!(dvc.handle().chan_id(), None);
+
+        // 服务端 Create Request 才会走到 start，通道号只能从这里拿。
+        assert!(dvc.start(5).unwrap().is_empty());
+        assert_eq!(chan.chan_id(), Some(5));
+        assert!(chan.is_open());
+
+        // CAPS（§2.2.2.1）由服务端送来，解析后记进共享状态。
+        let caps = DisplayCaps {
+            max_monitors: 4,
+            area_a: 8192,
+            area_b: 8192,
+        };
+        let mut buf = vec![0u8; caps.wire_len()];
+        caps.write(&mut Writer::new(&mut buf)).unwrap();
+        assert!(dvc.process(5, &buf).unwrap().is_empty());
+        assert_eq!(chan.caps(), Some(caps));
+    }
+
+    #[test]
+    fn display_control_dvc_still_forwards_inbound_payloads() {
+        let (hub, mut ends, _out) = ChanHub::new(ChanCfg::default());
+        let mut dvc = DisplayControlDvc::new(DisplayChan::new(), hub.clone());
+        // 不是 CAPS 的载荷也要照旧转发给 hub（保持原来的透传语义）。
+        let payload = [0u8, 0, 0, 0, 8, 0, 0, 0];
+        dvc.process(3, &payload).unwrap();
+        assert_eq!(hub.stats().of(ChanKind::DisplayControl).inbound, 1);
+
+        let (_, rx) = ends
+            .inbound
+            .iter_mut()
+            .find(|(k, _)| *k == ChanKind::DisplayControl)
+            .unwrap();
+        let got = rx.try_recv().unwrap();
+        assert_eq!(got.kind, ChanKind::DisplayControl);
+        assert_eq!(got.chan_id, 3);
+        assert_eq!(got.payload, payload);
+    }
+
+    #[test]
+    fn monitor_layout_bytes_match_the_spec_on_the_wire() {
+        let chan = DisplayChan::new();
+        let b = monitor_layout_bytes(&chan, 1920, 1080, 96).unwrap();
+        assert_eq!(b.len(), 56, "8 字节头 + 8 字节布局头 + 40 字节显示器");
+        assert_eq!(&b[0..4], &2u32.to_le_bytes(), "Type = MONITOR_LAYOUT");
+        assert_eq!(&b[4..8], &56u32.to_le_bytes(), "Length");
+        assert_eq!(&b[8..12], &40u32.to_le_bytes(), "MonitorLayoutSize");
+        assert_eq!(&b[12..16], &1u32.to_le_bytes(), "NumMonitors = 1");
+        assert_eq!(&b[16..20], &1u32.to_le_bytes(), "Flags = PRIMARY");
+        assert_eq!(&b[20..24], &0i32.to_le_bytes(), "Left = 0");
+        assert_eq!(&b[24..28], &0i32.to_le_bytes(), "Top = 0");
+        assert_eq!(&b[28..32], &1920u32.to_le_bytes(), "Width");
+        assert_eq!(&b[32..36], &1080u32.to_le_bytes(), "Height");
+        assert_eq!(&b[36..40], &508u32.to_le_bytes(), "PhysicalWidth mm");
+        assert_eq!(&b[40..44], &286u32.to_le_bytes(), "PhysicalHeight mm");
+        assert_eq!(&b[44..48], &0u32.to_le_bytes(), "Orientation = 0");
+        assert_eq!(&b[48..52], &100u32.to_le_bytes(), "DesktopScaleFactor");
+        assert_eq!(&b[52..56], &100u32.to_le_bytes(), "DeviceScaleFactor");
+    }
+
+    #[test]
+    fn monitor_layout_bytes_round_trip_through_the_decoder() {
+        let chan = DisplayChan::new();
+        let b = monitor_layout_bytes(&chan, 1280, 800, 96).unwrap();
+        let pdu = MonitorLayoutPdu::parse(&mut Reader::new(&b)).unwrap();
+        assert_eq!(pdu.monitors.len(), 1);
+        assert_eq!(pdu.monitors[0].flags, disp::MONITOR_PRIMARY);
+        assert_eq!((pdu.monitors[0].width, pdu.monitors[0].height), (1280, 800));
+        // 再编码一次必须逐字节相同。
+        let mut again = vec![0u8; pdu.wire_len()];
+        pdu.write(&mut Writer::new(&mut again)).unwrap();
+        assert_eq!(again, b);
+    }
+
+    #[test]
+    fn monitor_layout_bytes_clamp_the_requested_window_size() {
+        let chan = DisplayChan::new();
+        let odd = monitor_layout_bytes(&chan, 1921, 5000, 96).unwrap();
+        let mon = MonitorLayoutPdu::parse(&mut Reader::new(&odd)).unwrap().monitors[0];
+        assert_eq!((mon.width, mon.height), (1920, 5000), "宽取偶、高不越界");
+
+        let tiny = monitor_layout_bytes(&chan, 10, 10, 96).unwrap();
+        let mon = MonitorLayoutPdu::parse(&mut Reader::new(&tiny)).unwrap().monitors[0];
+        assert_eq!((mon.width, mon.height), (200, 200), "夹到 200 下限");
+        assert_eq!((mon.phys_w, mon.phys_h), (53, 53));
+
+        let huge = monitor_layout_bytes(&chan, 99_999, 99_999, 96).unwrap();
+        let mon = MonitorLayoutPdu::parse(&mut Reader::new(&huge)).unwrap().monitors[0];
+        assert_eq!((mon.width, mon.height), (8192, 8192), "夹到 8192 上限");
+    }
+
+    #[test]
+    fn monitor_layout_bytes_respect_the_server_area_limit() {
+        let chan = DisplayChan::new();
+        // §3.2.5.2：布局面积不得超过 MaxNumMonitors × A × B。
+        let area: u64 = 640 * 480;
+        chan.set_caps(DisplayCaps {
+            max_monitors: 1,
+            area_a: 640,
+            area_b: 480,
+        });
+        let b = monitor_layout_bytes(&chan, 1920, 1080, 96).unwrap();
+        let mon = MonitorLayoutPdu::parse(&mut Reader::new(&b)).unwrap().monitors[0];
+        assert!(
+            u64::from(mon.width) * u64::from(mon.height) <= area,
+            "{}x{} exceeds the {area} pixel limit",
+            mon.width,
+            mon.height
+        );
+        assert!(mon.width % 2 == 0, "缩放后宽仍是偶数");
+        assert!((200..=8192).contains(&mon.width) && (200..=8192).contains(&mon.height));
+    }
+
+    #[test]
+    fn monitor_layout_pdu_survives_the_dvc_wrapper() {
+        use ironrdp_dvc::pdu::{DataPdu, DrdynvcClientPdu, DrdynvcDataPdu};
+
+        let payload = monitor_layout_bytes(&DisplayChan::new(), 1600, 900, 96).unwrap();
+        let dvc = DrdynvcClientPdu::Data(DrdynvcDataPdu::Data(DataPdu::new(9, payload.clone())));
+
+        let mut buf = vec![0u8; ironrdp_core::encode_vec(&dvc).unwrap().len()];
+        ironrdp_core::encode(&dvc, &mut buf).unwrap();
+
+        let back: DrdynvcClientPdu = ironrdp_core::decode(&buf).unwrap();
+        assert_eq!(back, dvc, "DVC 封装后解回来必须与原 PDU 一致");
+        if let DrdynvcClientPdu::Data(DrdynvcDataPdu::Data(p)) = &back {
+            assert_eq!(p.data(), payload.as_slice(), "载荷就是 MonitorLayout 报文字节");
+        } else {
+            panic!("expected a data PDU");
+        }
+        let mon = MonitorLayoutPdu::parse(&mut Reader::new(&payload))
+            .unwrap()
+            .monitors[0];
+        assert_eq!((mon.width, mon.height), (1600, 900));
     }
 }

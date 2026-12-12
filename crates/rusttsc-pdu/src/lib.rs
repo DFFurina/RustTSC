@@ -9,6 +9,7 @@
 
 pub mod channel;
 pub mod cursor;
+pub mod disp;
 pub mod error;
 pub mod gcc;
 pub mod mcs;
