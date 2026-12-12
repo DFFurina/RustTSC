@@ -285,11 +285,34 @@ mod tests {
     #[cfg(not(windows))]
     #[test]
     fn local_check_is_unavailable_off_windows() {
-        // 非 Windows 上第二步退化；此时只有「匿名开关」或「配置账号」能放行。
+        // 默认：没配账号就是拒绝，连本机校验都不走——所以原因是「匿名被拒」，
+        // 不是「本机校验不可用」。
         let cfg = Config::default();
         assert_eq!(
             reject(&cfg, "anyone", "x", None),
+            AuthReject::AnonymousDenied,
+            "an unconfigured server must deny instead of trying a local check"
+        );
+
+        // 显式打开本机校验后，非 Windows 上才退化成「不可用」。
+        let mut cfg2 = Config::default();
+        cfg2.auth.check_local_account = true;
+        assert_eq!(
+            reject(&cfg2, "anyone", "x", None),
             AuthReject::LocalAccount(LogonFault::Unavailable)
+        );
+
+        // 再打开匿名开关就放行。
+        cfg2.auth.allow_anonymous = true;
+        assert!(
+            ServerAuth::new(cfg2.clone(), Arc::new(LoginGuard::new(cfg2.auth.clone())))
+                .decide(&Credentials {
+                    username: "anyone".into(),
+                    password: "x".into(),
+                    domain: None,
+                })
+                .is_ok(),
+            "allow_anonymous must let an unconfigurable local check through"
         );
     }
 }
