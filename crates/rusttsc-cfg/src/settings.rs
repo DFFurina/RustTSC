@@ -507,6 +507,44 @@ impl SessionSettings {
     /// 按来源分级合并：`other` 中显式设置过的项覆盖 `self` 中来源更低的项。
     ///
     /// 返回被实际覆盖的字段名列表，便于日志与 UI 提示。
+    /// 把注册表策略快照折进设置。
+    ///
+    /// 只映射**确实存在对应字段**的那几项；其余策略项（签名信任、MRU、默认用户名）
+    /// 由各自的调用方处理。以前 `registry::PolicySnapshot::load()` 写好了也有单测，
+    /// 但运行时从不被调用——管理员通过组策略配的项因此完全不被遵守。这里就是接上它的
+    /// 那一步，调用点在 `rusttsc-cli` 的启动路径（优先级 Builtin < Registry < RdpFile < Cli）。
+    pub fn apply_policy(&mut self, snap: &crate::registry::PolicySnapshot) -> Vec<&'static str> {
+        let sec = &mut self.security;
+        let mut out: Vec<&'static str> = Vec::new();
+        if let Some(v) = snap.allow_signed_files {
+            if sec.allow_signed_files != v {
+                sec.allow_signed_files = v;
+                out.push("security.allow_signed_files");
+            }
+        }
+        if let Some(v) = snap.allow_unsigned_files {
+            if sec.allow_unsigned_files != v {
+                sec.allow_unsigned_files = v;
+                out.push("security.allow_unsigned_files");
+            }
+        }
+        if let Some(v) = snap.cert_chain_revocation_check {
+            if sec.cert_chain_revocation_check != v {
+                sec.cert_chain_revocation_check = v;
+                out.push("security.cert_chain_revocation_check");
+            }
+        }
+        // 这一支也要比一次：无条件赋值加 push 的话，同一份策略重复应用会一直报告
+        // 「有变化」，调用方会误以为策略每次都改了东西。
+        if !snap.trusted_cert_thumbprints.is_empty()
+            && sec.trusted_cert_thumbprints != snap.trusted_cert_thumbprints
+        {
+            sec.trusted_cert_thumbprints = snap.trusted_cert_thumbprints.clone();
+            out.push("security.trusted_cert_thumbprints");
+        }
+        out
+    }
+
     pub fn merge(&mut self, other: &SessionSettings, src: SettingSource) -> Vec<&'static str> {
         let _ = src;
         let mut changed = Vec::new();
@@ -1010,6 +1048,49 @@ fn merge_reconnect(dst: &mut Reconnect, src: &Reconnect, out: &mut Vec<&'static 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn apply_policy_maps_only_the_security_fields() {
+        // 策略快照里只有这几项在 SessionSettings 里有对应字段；其余由别的调用方处理。
+        use crate::registry::PolicySnapshot;
+        let mut s = SessionSettings::default();
+        let before = s.security.clone();
+        assert!(
+            s.apply_policy(&PolicySnapshot::empty()).is_empty(),
+            "an empty policy must change nothing"
+        );
+        assert_eq!(s.security, before);
+
+        // 注意 cert_chain_revocation_check 默认就是 true，要给 false 才算一次真变化。
+        let snap = PolicySnapshot {
+            allow_signed_files: Some(false),
+            allow_unsigned_files: Some(false),
+            cert_chain_revocation_check: Some(false),
+            trusted_cert_thumbprints: vec!["AABB".into()],
+            ..PolicySnapshot::empty()
+        };
+        let changed = s.apply_policy(&snap);
+        assert_eq!(
+            changed,
+            vec![
+                "security.allow_signed_files",
+                "security.allow_unsigned_files",
+                "security.cert_chain_revocation_check",
+                "security.trusted_cert_thumbprints",
+            ],
+            "every mapped field must be reported"
+        );
+        assert!(!s.security.allow_signed_files);
+        assert!(!s.security.allow_unsigned_files);
+        assert!(!s.security.cert_chain_revocation_check);
+        assert_eq!(s.security.trusted_cert_thumbprints, vec!["AABB".to_string()]);
+
+        // 同样的策略再应用一次：值都没变，就不该报告任何键。
+        assert!(
+            s.apply_policy(&snap).is_empty(),
+            "re-applying an identical policy must report nothing"
+        );
+    }
 
     #[test]
     fn default_is_strict_and_secure() {

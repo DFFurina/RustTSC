@@ -1196,6 +1196,9 @@ pub fn parse_user_data<'a>(data: &'a [u8]) -> Result<(UserData<'a>, usize)> {
 }
 
 #[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::channel::{ChannelDef, ChannelOptions};
 
     #[test]
     fn default_keyboard_layout_is_a_real_layout() {
@@ -1206,10 +1209,6 @@ pub fn parse_user_data<'a>(data: &'a [u8]) -> Result<(UserData<'a>, usize)> {
         // 低 16 位才是语言 ID，高 16 位是设备句柄；这里只放语言 ID。
         assert_eq!(DEFAULT_KEYBOARD_LAYOUT >> 16, 0);
     }
-
-mod tests {
-    use super::*;
-    use crate::channel::{ChannelDef, ChannelOptions};
 
     #[test]
     fn cs_core_roundtrip() {

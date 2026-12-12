@@ -347,6 +347,27 @@ pub fn run(c: Cli) -> Result<()> {
     init_logging(c.log);
     let mut c = c;
 
+    // 注册表策略先合并：优先级是 Builtin < RegistryPolicy < RdpFile < Cli，
+    // 所以它要在 .rdp 之前落下来，才能被文件和命令行覆盖。
+    //
+    // 这一步以前缺失：`rusttsc_cfg::registry::PolicySnapshot::load()` 写好了也有单测，
+    // 但运行时从不被调用，于是**管理员通过组策略配的项完全不被遵守**（例如
+    // `AllowUnsignedFiles` / 受信任证书指纹）。非 Windows 上 `load()` 返回空快照。
+    let policy = rusttsc_cfg::registry::load();
+    if !policy.sources.is_empty() {
+        let mut s = rusttsc_cfg::SessionSettings::default();
+        let applied = s.apply_policy(&policy);
+        if !applied.is_empty() {
+            tracing::info!(
+                keys = ?applied,
+                sources = ?policy.sources,
+                "registry policy applied"
+            );
+            c.merge_rdp(&s)
+                .map_err(|e| CliError::RdpFile(format!("registry policy: {e}")))?;
+        }
+    }
+
     // .rdp 文件先加载并合并（优先级：命令行 > 文件 > 默认值），否则就是死参数。
     if let Some(f) = c.rdp_file.clone() {
         let bytes = std::fs::read(&f).map_err(|e| CliError::RdpFile(format!("{f}: {e}")))?;
@@ -426,6 +447,7 @@ pub fn run(c: Cli) -> Result<()> {
     Ok(())
 }
 
+#[cfg(test)]
 mod tests {
     use super::*;
 
