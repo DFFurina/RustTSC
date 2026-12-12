@@ -187,3 +187,85 @@ aarch64 上 `masked_row_copy` 不清 alpha、`simd.rs` 整个模块没做架构�
   上游固定发 `ServerDeniedConnection`），细分原因只落在服务端日志。
 - 凭据校验的失败计入 `LoginGuard` 的全局桶（`CredentialValidator::validate` 拿不到来源 IP），
   所以达到 `max_fails` 是**全局限定**而非按 IP——比原来更严，但不是按 IP 限速。
+
+## 10. 真实桌面采集：时好时坏，窗口模式才是可靠路径
+
+这一项之前被我写成「本机采不到桌面」，现在细化了。同一台机器、同一个会话，结果不一致：
+
+**成功的两次**
+
+```
+selftest capture --frames 10
+capture_backend=gdi
+capture_size=1536x864
+capture_frames=10
+capture_avg_ms=51.162
+capture_min_ms=28.041
+capture_max_ms=119.497
+capture_changed=2
+```
+
+```
+capture_size=1920x1080   capture_avg_ms=62.200   capture_changed=6（20 帧）
+```
+
+**稳定失败的**
+```
+ERROR capture error: bitblt/printwindow failed: err=6 adv=1920x1080 buf=1920x1080
+                                          mem_valid=true src_valid=true window=false
+```
+连续 4 次都是这个结果，`err=6` 是 `ERROR_INVALID_HANDLE`。本会话是
+`RDP-Tcp#37`，session id 2——也就是说**进程在 RDP 会话里，拿不到桌面像素**。
+`mem_valid` 与 `src_valid` 都为 true 说明内存 DC 和源 DC 本身是有效的，失败在
+`BitBlt` 那一步，这是会话的访问控制，不是我们代码的回归。
+
+**结论：不要指望桌面采集。** 窗口模式（`PrintWindow`）在同一会话里每次都成功，
+是这里唯一稳定的采集路径。端到端验证全部用窗口模式。
+
+## 11. 端到端真实桌面像素（已验证一次，随后受采集限制）
+
+在一次采集可用的窗口期内跑通了真实桌面：
+
+```
+窗口标题  RustTSC [live] 127.0.0.1 | TLSv1_3/chain=1 | 1280x800 | 7.4 fps | rx 2.2M
+采样 43512 像素：nonzero=43164 (99.2%)  grayscale=2892 (6.6%)  colored=40620 (93.4%)
+RESULT: colored pixels present, consistent with real remote content
+```
+
+99.2% 非零、93.4% 彩色——这是**真实桌面**（我们自己的窗口内容），不是测试图案：
+本地图案是纯几何图形（只有灰阶），而这里彩色占绝大多数。
+
+同一批测量里也暴露了一个**没解决的问题**：服务端 15 秒只发出 **1 帧**
+（`frames=1 bytes=4096000`），客户端却画了 31 帧。编码耗时 12~78 ms：
+
+```
+WARN Encoding bitmap took 12 ms! (count: 0)
+WARN Encoding bitmap took 78 ms! (count: 1)
+WARN Encoding bitmap took 15 ms! (count: 2)
+WARN Encoding bitmap took 35 ms! (count: 3)
+```
+
+帧率上不去有两个独立原因，都要分开看：
+- **发帧太少**：静止桌面确实不该发帧，但 15 秒 1 帧意味着变化探测把大部分变化
+  当成「没变」。在真实使用（鼠标移动、滚动、输入）下是否仍这样，**没有证据**。
+- **编码太慢**：12~78 ms，`selftest encode` 的并行下限是 7 ms（640x1138）。1280x800
+  的分块数更多，所以这个量级合理，但对 30 fps 仍然太慢。
+
+## 12. 流水线分项（本机实测，`selftest all`）
+
+```
+gpu_probe=available
+dxgi_source=unavailable (unsupported: duplicate output: 参数错误。 (0x80070057))
+forced_fallback_backend=gdi
+pipe_scale_same_1080p_avg_ms=3.089      自身尺寸缩放
+pipe_scale_up_avg_ms=33.171             放大（最贵的一项）
+pipe_full_compare_1080p_avg_ms=1.631    整帧比较
+pipe_dirty_diff_avg_ms=6.268            脏区差分
+pipe_dirty_rects=1
+pipe_dirty_copy_avg_ms=5.844            脏区拷贝
+chain_cpu_ms_per_frame=33.60            整链
+pipe_pool=((19, 1), (0, 0))             帧池复用
+```
+
+DXGI 那条路在**双输出重复**时会失败并回退 GDI（`0x80070057`），这是设计内的回退，
+不是 bug；`forced_fallback_backend=gdi` 是自检强制探测失败的结果。
