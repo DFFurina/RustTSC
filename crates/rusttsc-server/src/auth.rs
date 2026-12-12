@@ -10,6 +10,7 @@
 //! 判定用的是同一份 `auth.max_fails` / `fail_window_sec` / `lock_sec`。
 
 use std::net::IpAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use ironrdp_server::{CredentialDecision, CredentialValidationError, CredentialValidator, Credentials};
@@ -53,6 +54,8 @@ impl AuthReject {
 pub struct ServerAuth {
     cfg: Config,
     guard: Arc<LoginGuard>,
+    /// 本会话是否发生过凭据被拒；会话层据此决定按 IP 记一次登录失败。
+    rejected: AtomicBool,
 }
 
 /// 全局失败桶的键：来源 IP 在 `CredentialValidator` 里拿不到，用未指定地址占位。
@@ -61,7 +64,19 @@ const GLOBAL_BUCKET: IpAddr = IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED);
 impl ServerAuth {
     /// 新建。
     pub fn new(cfg: Config, guard: Arc<LoginGuard>) -> Self {
-        Self { cfg, guard }
+        Self {
+            cfg,
+            guard,
+            rejected: AtomicBool::new(false),
+        }
+    }
+
+    /// 本会话是否拒过凭据。
+    ///
+    /// 会话结束时用它区分「凭据真的被拒」和「握手被看门狗掐断/协议出错」：
+    /// 只有前者该计入登录失败（见 `session.rs` 的会话收尾）。
+    pub fn rejected(&self) -> bool {
+        self.rejected.load(Ordering::Relaxed)
     }
 
     /// 配置账号是否配置齐全（用户名 + 口令）。
@@ -141,14 +156,31 @@ impl ServerAuth {
 
 #[async_trait::async_trait]
 impl CredentialValidator for ServerAuth {
-    async fn validate(&self, credentials: &Credentials) -> core::result::Result<CredentialDecision, CredentialValidationError> {
+    async fn validate(
+        &self,
+        credentials: &Credentials,
+    ) -> core::result::Result<CredentialDecision, CredentialValidationError> {
+        Ok(self.check(credentials))
+    }
+}
+
+impl ServerAuth {
+    /// 校验并把结果落到计数器/标志上。
+    ///
+    /// 与 `validate` 分开是为了让状态机能在不启异步运行时的前提下单测；
+    /// `validate` 只是它的异步外壳。
+    fn check(&self, credentials: &Credentials) -> CredentialDecision {
         match self.decide(credentials) {
             Ok(()) => {
+                // 同一条连接可能被校验多次；接受时清掉标志，避免上一次的失败一直挂着。
+                self.rejected.store(false, Ordering::Relaxed);
                 self.guard.success(GLOBAL_BUCKET);
                 info!(user = %credentials.username, "credentials accepted");
-                Ok(CredentialDecision::Accept)
+                CredentialDecision::Accept
             }
             Err(reject) => {
+                self.rejected.store(true, Ordering::Relaxed);
+                // 兜底计数：按 IP 的那份由会话层记，这里保证「有失败发生过」也有人看得到。
                 self.guard.fail(GLOBAL_BUCKET);
                 match reject.fault() {
                     Some(f) => warn!(
@@ -163,7 +195,7 @@ impl CredentialValidator for ServerAuth {
                         "credentials rejected"
                     ),
                 }
-                Ok(CredentialDecision::Reject)
+                CredentialDecision::Reject
             }
         }
     }
@@ -265,6 +297,34 @@ mod tests {
             reject(&cfg, "bob", "secret", None),
             AuthReject::ConfiguredAccountMismatch
         );
+    }
+
+    #[test]
+    fn rejected_flag_tracks_the_validate_path() {
+        // 会话收尾要靠这个标志区分「凭据真被拒」和「握手被打断」，所以它必须
+        // 只在决策为拒绝时置位，且不依赖任何平台 API。
+        let mut cfg = Config::default();
+        cfg.auth.user = "alice".into();
+        cfg.auth.password = Some("secret".into());
+        let auth = ServerAuth::new(cfg.clone(), Arc::new(LoginGuard::new(cfg.auth.clone())));
+        assert!(!auth.rejected(), "fresh validator must not be marked as rejected");
+
+        let wrong = Credentials {
+            username: "alice".into(),
+            password: "wrong".into(),
+            domain: None,
+        };
+        assert_eq!(auth.check(&wrong), CredentialDecision::Reject);
+        assert!(auth.rejected(), "a rejection must latch the flag");
+
+        // 正确凭据回来后标志必须被清掉。
+        let right = Credentials {
+            username: "alice".into(),
+            password: "secret".into(),
+            domain: None,
+        };
+        assert_eq!(auth.check(&right), CredentialDecision::Accept);
+        assert!(!auth.rejected(), "accepting must clear the latched flag");
     }
 
     #[test]

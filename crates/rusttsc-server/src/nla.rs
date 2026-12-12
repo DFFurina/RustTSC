@@ -14,12 +14,32 @@
 
 use std::sync::Arc;
 
-use ironrdp_server::RdpServerSecurity;
+use ironrdp_server::{Credentials, RdpServerSecurity};
 use tracing::{info, warn};
 
 use crate::config::Config;
 use crate::error::{Result, ServerError};
 use crate::tls::Identity;
+
+/// 配置账号对应的凭据；没配账号时返回 `None`。
+///
+/// 这份凭据有两个用途：
+/// - 纯 TLS 路径：`ServerAuth` 拿它跟客户端给的凭据比；
+/// - HYBRID/HYBRID_EX 路径：必须交给 `RdpServer`（`set_credentials`），
+///   acceptor 会用它构造 `AuthIdentity` 去应答 CredSSP 的 NTLM 挑战。
+///   不传的话 acceptor 直接报 `no credentials while doing credssp`。
+pub fn configured_account(cfg: &Config) -> Option<Credentials> {
+    if cfg.auth.user.is_empty() {
+        return None;
+    }
+    Some(Credentials {
+        username: cfg.auth.user.clone(),
+        password: cfg.auth.password.clone().unwrap_or_default(),
+        // 空字符串的域必须归一成 None：客户端不填域时发的是 None，
+        // 这里若保留 Some("")，双方都"填对了"却永远匹配不上。
+        domain: Some(cfg.auth.domain.clone()).filter(|d| !d.is_empty()),
+    })
+}
 
 /// 按配置组装安全层。
 pub fn security(cfg: &Config, id: &Identity) -> Result<RdpServerSecurity> {
@@ -27,19 +47,22 @@ pub fn security(cfg: &Config, id: &Identity) -> Result<RdpServerSecurity> {
     let want_nla = cfg.nla.enabled || cfg.nla.required;
     if want_nla {
         if cfg.auth.user.is_empty() {
-            return Err(ServerError::cfg("nla requires auth.user"));
+            return Err(ServerError::cfg(
+                "nla requires auth.user: the acceptor answers NTLM with the configured account",
+            ));
         }
         if !cfg.tls.enabled {
             return Err(ServerError::cfg("nla requires tls"));
         }
-        let pass = cfg.auth.password.clone().ok_or_else(|| {
+        let user = cfg.auth.user.clone();
+        let account = configured_account(cfg).filter(|c| !c.password.is_empty()).ok_or_else(|| {
             ServerError::cfg(
                 "nla requires auth.password: the acceptor answers NTLM with the configured account",
             )
         })?;
-        let user = cfg.auth.user.clone();
         information(cfg, &user);
         if cfg.auth.verify_local_account {
+            let pass = account.password.clone();
             crate::logon::verify_logon(&cfg.auth.domain, &user, &pass)?;
         }
         return Ok(RdpServerSecurity::Hybrid((acceptor, id.pub_key())));
@@ -62,13 +85,13 @@ fn information(cfg: &Config, user: &str) {
     );
 }
 
-/// 纯 TLS 路径的凭据校验器：配置账号 → 本机账号 → `auth.allow_anonymous`。
+/// 纯 TLS 路径的凭据校验器：配置账号（或显式开的 `check_local_account`）→ `auth.allow_anonymous`。
 ///
-/// NLA 路径由 CredSSP 自己校验（用配置账号），这里必须让位，否则会双重拒绝。
-pub fn validator(
-    cfg: &Config,
-    guard: Arc<crate::handshake::LoginGuard>,
-) -> Option<Arc<dyn ironrdp_server::CredentialValidator>> {
+/// 返回具体类型而不是 `dyn CredentialValidator`：会话收尾要读它的 `rejected()`
+/// 来判断这条连接的凭据有没有真的被拒（决定要不要计一次登录失败）。
+///
+/// NLA 路径由 CredSSP 用配置账号自己校验，这里必须让位，否则会双重拒绝。
+pub fn validator(cfg: &Config, guard: Arc<crate::handshake::LoginGuard>) -> Option<Arc<crate::auth::ServerAuth>> {
     if cfg.nla.enabled || cfg.nla.required {
         return None;
     }
@@ -132,7 +155,8 @@ mod tests {
 
     #[test]
     fn nla_requires_password_for_the_ntlm_answer() {
-        // 口令不是可选的：acceptor 拿它做 NTLM 应答，缺了就连不上。
+        // 口令和用户名缺一不可：acceptor 用它们做 NTLM 应答，缺了客户端会拿到
+        // `no credentials while doing credssp`。
         let mut cfg = Config::default();
         cfg.nla.enabled = true;
         cfg.auth.user = "alice".into();
@@ -141,7 +165,53 @@ mod tests {
             Ok(_) => panic!("nla without password must fail"),
             Err(e) => e,
         };
-        assert!(e.to_string().contains("auth.password"));
+        // 消息必须**点名实际缺的那一项**。配置里 `auth.user` 是填了的，所以它不该
+        // 出现在消息里——旧实现把两项一起列出来，这里才会断言 `auth.user`。
+        let msg = e.to_string();
+        assert!(msg.contains("auth.password"), "got: {msg}");
+        assert!(
+            !msg.contains("auth.user"),
+            "auth.user is configured, so it must not be named as missing: {msg}"
+        );
+    }
+
+    #[test]
+    fn configured_account_is_handed_to_the_acceptor() {
+        // 这条是 F3 的核心判据：有配置账号时 `configured_account` 必须真的有值，
+        // 因为 `session.rs` 就是拿它去 `RdpServer::set_credentials` 的；返回 None 的话
+        // acceptor 又会报 `no credentials while doing credssp`。
+        let mut cfg = Config::default();
+        assert!(
+            configured_account(&cfg).is_none(),
+            "no account configured must produce no credentials"
+        );
+
+        cfg.auth.user = "alice".into();
+        cfg.auth.password = Some("secret".into());
+        cfg.auth.domain = String::new();
+        let creds = configured_account(&cfg).expect("configured account must produce credentials");
+        assert_eq!(creds.username, "alice");
+        assert_eq!(creds.password, "secret");
+        assert!(creds.domain.is_none(), "empty domain must normalise to None");
+
+        cfg.auth.domain = "RUSTTSC".into();
+        assert_eq!(
+            configured_account(&cfg).expect("cred").domain.as_deref(),
+            Some("RUSTTSC")
+        );
+    }
+
+    #[test]
+    fn configured_account_applies_to_the_tls_path_too() {
+        // 纯 TLS 路径同样要拿到这份凭据（校验器靠它比配置账号）。
+        let mut cfg = Config::default();
+        cfg.auth.user = "alice".into();
+        cfg.auth.password = Some("secret".into());
+        assert!(configured_account(&cfg).is_some());
+        assert_eq!(
+            configured_account(&cfg).expect("cred").password,
+            "secret"
+        );
     }
 
     #[test]

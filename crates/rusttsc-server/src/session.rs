@@ -40,7 +40,8 @@ pub struct Sessions {
     per_ip: Mutex<HashMap<IpAddr, usize>>,
     caps: CapsPlan,
     security: RdpServerSecurity,
-    validator: Option<Arc<dyn ironrdp_server::CredentialValidator>>,
+    // 存具体型别：会话收尾要读 `rejected()`，trait 对象上看不到这个方法。
+    validator: Option<Arc<crate::auth::ServerAuth>>,
     audio: Option<Arc<crate::audio::AudioFactory>>,
     clip: Option<Arc<crate::clip::ClipFactory>>,
     total: AtomicU64,
@@ -180,6 +181,7 @@ impl Sessions {
             mapper: Arc::clone(&mapper),
             profile,
             stats: Arc::clone(&self.codec),
+            trace: Arc::clone(&trace),
         };
         let input = WinInput::new(
             Arc::clone(&mapper),
@@ -213,8 +215,16 @@ impl Sessions {
             .with_sound_factory(sound)
             .build();
         if let Some(v) = &self.validator {
-            server.set_credential_validator(Some(Arc::clone(v)));
+            server.set_credential_validator(Some(
+                Arc::clone(v) as Arc<dyn ironrdp_server::CredentialValidator>
+            ));
         }
+        // HYBRID/HYBRID_EX 的 CredSSP 要用「预置凭据」作答，这份凭据必须落在 server 上：
+        // `run_connection` 内部用 `Acceptor::new(.., self.creds)` 构造 acceptor，acceptor 再
+        // 把它交给 `CredSSP`，所以必须在 `run_connection` 之前设好，否则 acceptor 报
+        // `no credentials while doing credssp`。走事件循环来不及（事件在 await 期间收不到）。
+        let auth = crate::nla::configured_account(&self.cfg);
+        server.set_credentials(auth);
         server.enable_autodetect();
 
         info!(%peer, "session accepted");
@@ -240,16 +250,33 @@ impl Sessions {
             .map(|t| (t.is_ready(), t.setup_ms(), t.unique()))
             .ok();
         let ready = trace_snap.as_ref().map(|t| t.0).unwrap_or(false);
-        if ready {
-            self.guard.success(ip);
-        } else {
+        // 登录失败只在凭据**真的被拒**时记账。
+        //
+        // 看门狗超时（TLS 下嗅探看不穿造成的假未就绪）、协议错误、空闲断开都不算：
+        // 实测里正常用户被掐 5 次就锁 5 分钟，而且成功也不清零。判据用校验器自己的
+        // `rejected()` 标志，不依赖嗅探出来的 `ready`。
+        let rejected = self
+            .validator
+            .as_ref()
+            .map(|v| v.rejected())
+            .unwrap_or(false);
+        let verdict = if rejected {
             self.guard.fail(ip);
-        }
+            "rejected"
+        } else if ready {
+            self.guard.success(ip);
+            "ok"
+        } else {
+            debug!(%peer, "session not ready and no credential rejection: not counted as a login failure");
+            "incomplete"
+        };
         let snap = self.codec.snap();
         info!(
             %peer,
             elapsed_ms = started.elapsed().as_millis(),
             ready,
+            rejected,
+            verdict,
             frames = snap.frames,
             bytes = snap.bytes,
             "session closed"
@@ -279,21 +306,46 @@ impl Drop for Permit {
 }
 
 /// 握手看门狗：就绪前超时就断开，就绪后只负责记一条日志。
+///
+/// 「就绪」有两个来源，任一成立即算：
+/// 1. `SeqTrace::is_ready()` 被直接标记（服务端发出第一帧位图时，见 `next_update`）——
+///    这是权威信号；
+/// 2. 嗅探认出了完整的握手阶段序列——只在明文（不开 TLS）时有效，留作诊断。
+///
+/// 关键：**超时不等于失败**。TLS 一开，出站流上就是密文，嗅探永远看不穿，但会话可能
+/// 完全健康。所以只有「嗅探没认出 + 服务端几乎没往对端写过任何东西」才算真卡住；
+/// 有字节在流动就只记一条日志放行。第三方客户端实测过这条：健康会话被 15 秒看门狗
+/// 杀掉，日志写的是 `ready=false`。
 async fn handshake_watchdog(secs: u64, trace: Arc<Mutex<SeqTrace>>, peer: SocketAddr) {
     if secs == 0 {
         core::future::pending::<()>().await;
+        return;
     }
     let deadline = Instant::now() + Duration::from_secs(secs);
     loop {
         tokio::time::sleep(Duration::from_millis(50)).await;
-        let ready = trace.lock().map(|t| t.is_ready()).unwrap_or(false);
+        let (ready, bytes) = trace
+            .lock()
+            .map(|t| (t.is_ready(), t.bytes_seen()))
+            .unwrap_or((false, 0));
         if ready {
             if let Ok(t) = trace.lock() {
                 log_completion(&t, peer);
             }
             core::future::pending::<()>().await;
+            return;
         }
         if Instant::now() >= deadline {
+            if bytes > 0 {
+                debug!(
+                    %peer,
+                    bytes,
+                    "handshake not recognised before the deadline, but the peer has been \
+                     receiving data; treating the session as live"
+                );
+                core::future::pending::<()>().await;
+                return;
+            }
             warn!(%peer, "handshake deadline exceeded before ready");
             return;
         }
@@ -326,6 +378,8 @@ struct SessionDisplay {
     mapper: Arc<Mutex<InputMapper>>,
     profile: EncoderProfile,
     stats: Arc<CodecStats>,
+    /// 握手追踪；拿到第一帧时用它标记会话可用。
+    trace: Arc<Mutex<SeqTrace>>,
 }
 
 impl SessionDisplay {
@@ -361,6 +415,21 @@ impl RdpServerDisplay for SessionDisplay {
                 u32::from(self.cfg.capture.min_height),
                 u32::from(self.cfg.capture.max_height),
             );
+            // 不做放大：客户端窗口比本机桌面大时按本机桌面发。
+            // 放大只是把同一份信息摊成更多像素——本机实测 540x1170 → 1920x1080 的双线性
+            // 缩放是 33.171 ms/帧，与自身尺寸的 3.089 ms 差了十倍；发出去的字节数也涨到
+            // 3.3 倍（见 GAPS.md 第 17 条）。客户端要更大的窗口应由客户端自己放大。
+            let cap_w = screen.w.max(u32::from(self.cfg.capture.min_width));
+            let cap_h = screen.h.max(u32::from(self.cfg.capture.min_height));
+            if want.w > cap_w || want.h > cap_h {
+                debug!(
+                    wanted = format!("{}x{}", want.w, want.h),
+                    native = format!("{}x{}", cap_w, cap_h),
+                    "client asked for a larger desktop than this machine has; sending native size"
+                );
+                want.w = want.w.min(cap_w);
+                want.h = want.h.min(cap_h);
+            }
         }
         if let Ok(mut t) = self.target.lock() {
             *t = want;
@@ -393,6 +462,7 @@ impl RdpServerDisplay for SessionDisplay {
         Ok(Box::new(SessionUpdates {
             rx,
             task: Some(task),
+            trace: Arc::clone(&self.trace),
         }))
     }
 }
@@ -401,12 +471,22 @@ impl RdpServerDisplay for SessionDisplay {
 struct SessionUpdates {
     rx: mpsc::Receiver<DisplayUpdate>,
     task: Option<tokio::task::JoinHandle<()>>,
+    /// 拿到第一帧就标记会话可用（见 `SeqTrace::mark_ready` 的说明）。
+    trace: Arc<Mutex<SeqTrace>>,
 }
 
 #[async_trait::async_trait]
 impl RdpServerDisplayUpdates for SessionUpdates {
     async fn next_update(&mut self) -> anyhow::Result<Option<DisplayUpdate>> {
-        Ok(self.rx.recv().await)
+        let update = self.rx.recv().await;
+        if update.is_some() {
+            // 服务端已经产出第一帧，说明协商全部完成、对端在收数据。
+            // 这是「会话可用」的权威信号，比嗅探出站字节可靠（TLS 下嗅探看不穿密文）。
+            if let Ok(mut t) = self.trace.lock() {
+                t.mark_ready();
+            }
+        }
+        Ok(update)
     }
 }
 
@@ -442,7 +522,7 @@ impl Pump {
             return;
         };
         prev.mark_full();
-        let mut min_gap = Duration::from_millis(self.profile.dirty_merge_ms.max(1));
+        let mut min_gap = self.profile.send_gap();
         let mut last_sent = Instant::now() - min_gap;
 
         while let Some(native) = self.sub.next().await {
@@ -511,7 +591,7 @@ impl Pump {
             // 复用的前提是尺寸不变；客户端中途改分辨率时重开泵。
             if let Ok(t) = self.target.lock() {
                 if *t != want {
-                    min_gap = Duration::from_millis(self.profile.dirty_merge_ms.max(1));
+                    min_gap = self.profile.send_gap();
                 }
             }
             std::mem::swap(&mut prev, &mut dst);

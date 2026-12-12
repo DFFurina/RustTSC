@@ -160,7 +160,35 @@ aarch64 上 `masked_row_copy` 不清 alpha、`simd.rs` 整个模块没做架构�
 `LogonUserW` 校验**本机账号**，并把 Windows 错误码分类成不同原因
 （口令错 / 账号锁定 / 口令过期 / 账号禁用）——锁定不再被当成口令错。
 
-### NLA 的账号范围没有任何改善，这是硬边界
+### NLA 曾经完全不可用：凭据从来没被喂给 acceptor（已修）
+
+**先更正这一节早先写的一句话。** 之前这里写的是「NLA 分支维持用配置账号应答 NTLM」——
+**这句是错的**：配置账号只被用在了启动期校验上，从来没有送达 acceptor，所以 NLA 对任何客户端
+都直接失败，而不是「只认配置账号」。第三方客户端（mstsc）实测日志是：
+
+```
+DEBUG Response { flags: ..., protocol: SecurityProtocol(HYBRID_EX) }
+DEBUG session ended with error ... error=protocol error: connection: [no credentials while doing credssp] general error
+```
+
+**根因**：`RdpServer` 的 `creds: Option<Credentials>` 初始化为 `None`
+（`ironrdp-server-0.13.0/src/server.rs:449`、构造处 `:547`），builder 的 22 个 `with_*`
+方法里**没有任何凭据入口**，唯一入口是公开的 `RdpServer::set_credentials()`
+（同文件 `:1760`）。`run_connection` 里用 `Acceptor::new(..., self.creds.clone())` 取它
+（`:815`），acceptor 再把它交给 CredSSP（`ironrdp-acceptor-0.10.0/src/lib.rs:170-178`），
+拿不到就报 `no credentials while doing credssp`（同文件 `:173`）。
+
+**修法**：在 `session.rs` 里 `run_connection` **之前**调用 `server.set_credentials(...)`，
+凭据来自 `nla::configured_account(&self.cfg)`。不走进事件循环（`ServerEvent::SetCredentials`，
+`server.rs:481` / `:949-951`）：那条路要先 `run()`，而 `run()` 在 `accept()` 之后**同一个任务里**
+`await run_connection`（`:970`），事件在 await 期间收不到——走事件循环等于永远迟到。
+
+**验证**：`nla::configured_account` 是纯函数，单测钉住「配了账号就必须产出凭据」
+（`configured_account_is_handed_to_the_acceptor`、`configured_account_applies_to_the_tls_path_too`）；
+`nla_requires_password_for_the_ntlm_answer` 钉住「NLA 缺口令直接启动报错」。
+**没有端到端跑过 mstsc 过 CredSSP**（本机没有可用的 mstsc 自动化）。
+
+### 账号范围仍是硬边界（这条结论不变）
 
 `ironrdp-acceptor 0.10` 的 `CredentialsProxyImpl` 是**私有类型**，`CredsspSequence`
 只有 `init(&AuthIdentity)` 一个构造入口，**没有注入自定义 proxy 的接缝**：
@@ -171,10 +199,28 @@ aarch64 上 `masked_row_copy` 不清 alpha、`simd.rs` 整个模块没做架构�
 | `CredsspSequence::init(creds: &AuthIdentity, ...)` 是唯一入口，无注入参数 | 同文件 `:105`、`:111` |
 | `CredentialValidator` 钩子在 HYBRID 下**根本收不到客户端凭据** | `acceptor/connection.rs:693`（只在协议不含 HYBRID/HYBRID_EX 时才存）、`server.rs:1350-1370` |
 
-所以 NLA 分支维持「用配置账号应答 NTLM」，并在启动时固定打一条提示说明这个限制；
-缺口令时直接启动报错而不是静默降级。要对 SAM/AD 鉴权需要自己重写 CredSSP accept 侧
+所以喂进去的凭据只解决了「有没有」的问题，**NTLM 应答的对手仍然是配置账号**：配置之外的账号
+即使在本机/域里真实存在也过不了 NLA。要对 SAM/AD 鉴权需要自己重写 CredSSP accept 侧
 （工作量约等于再写一个 acceptor），或等上游给出可注入的 proxy——当前工作区对 ironrdp
 那一代有版本钉死，不能升级。
+
+### 登录失败计数：只有凭据真的被拒才计（已修）
+
+改动前 `session.rs` 的收尾是 `if ready { success } else { fail }`，而 `ready` 当时靠嗅探出站
+字节推断、TLS 下看不穿密文，于是**每个被看门狗掐断的健康会话都记一次登录失败**：正常用户连
+5 次就被锁 5 分钟，而且成功也不清零。
+
+现在判据换成校验器自己的 `ServerAuth::rejected()`（不依赖 `ready`）：
+
+| 情况 | 记账 |
+| --- | --- |
+| 凭据真的被拒（`validate` 返回 `Reject`） | `guard.fail(ip)`，日志 `verdict=rejected` |
+| 会话走到可用（`ready`） | `guard.success(ip)`，清计数，日志 `verdict=ok` |
+| 看门狗超时 / 协议错误 / 空闲断开 | **不计失败**，日志 `verdict=incomplete` + 一条 debug |
+
+`rejected()` 是 `ServerAuth` 上的方法，所以 `Sessions` 里存的是**具体型别** `Arc<ServerAuth>`
+而不是 `Arc<dyn CredentialValidator>`（trait 对象上看不到自定义方法），只在
+`set_credential_validator` 时转成 trait 对象。
 
 ### 未验证
 
@@ -183,10 +229,13 @@ aarch64 上 `masked_row_copy` 不清 alpha、`simd.rs` 整个模块没做架构�
 - 所有**决策**逻辑（配置账号比对、域归一、拒绝原因分类、默认拒绝、匿名开关）是纯函数，
   已被单测覆盖，会被 CI 在三平台执行。
 - 「客户端用本机账号连上纯 TLS 服务端」没有端到端跑过。
+- 「不再报 `no credentials while doing credssp`」这条只有**源码级**证据（凭据非空 + 调用在
+  `run_connection` 之前），**没有用自研客户端跑过 NLA 握手**；mstsc 过 CredSSP 同样没跑过。
 - 客户端仍只看到泛化的拒绝（`CredentialValidator` 只能返回 Accept/Reject，
   上游固定发 `ServerDeniedConnection`），细分原因只落在服务端日志。
-- 凭据校验的失败计入 `LoginGuard` 的全局桶（`CredentialValidator::validate` 拿不到来源 IP），
-  所以达到 `max_fails` 是**全局限定**而非按 IP——比原来更严，但不是按 IP 限速。
+- 凭据校验的失败另外计入 `LoginGuard` 的全局桶（`CredentialValidator::validate` 拿不到来源 IP），
+  按 IP 的那份由会话层记，所以达到 `max_fails` 时同时会触发全局限定——比原来更严，但全局桶
+  不是按 IP 限速。
 
 ## 10. 真实桌面采集：时好时坏，窗口模式才是可靠路径
 
@@ -269,3 +318,32 @@ pipe_pool=((19, 1), (0, 0))             帧池复用
 
 DXGI 那条路在**双输出重复**时会失败并回退 GDI（`0x80070057`），这是设计内的回退，
 不是 bug；`forced_fallback_backend=gdi` 是自检强制探测失败的结果。
+
+## 13. 剪贴板：会话被同步 Win32 调用堵住约 30 秒（已修）
+
+**现象（实测）**：剪贴板被别的进程占用时，会话整体停摆，日志是
+`read local clipboard failed error=… 由于超时时间已过 (0x800705B4)`，`0x800705B4` 就是
+`ERROR_TIMEOUT`。
+
+**根因**：`OpenClipboard(None)` 抢不到剪贴板时会**在调用线程里内部等约 30 秒**才返回
+`ERROR_TIMEOUT`；而这两个调用点（`clip.rs` 的 `on_format_data_request` /
+`on_format_data_response`）跑在会话任务上，会话用的是 `listener.rs:116` 的
+`new_current_thread` 运行时——一条剪贴板请求就把整个会话（含它的 `select!` 各分支）堵死。
+
+**为什么不是 `spawn_blocking` / 多线程运行时**（两种都评估过，都不解决）：
+
+| 方案 | 为什么不选 |
+| --- | --- |
+| `spawn_blocking` | `ironrdp-cliprdr-0.7.0/src/backend.rs:66` 的 `CliprdrBackend` 回调是**同步**方法，且必须当场回一个 `FormatDataResponse`（协议顺序要求）。同步回调里拿不到运行时；就算把读挪到别的线程，调用方仍要等结果才能回包，会话只是把等待换了地方。 |
+| 换多线程运行时 | 同步阻塞调用**不释放执行器**：它在 `poll` 里卡住，当前线程就是执行器线程，换多线程只影响别的线程，这条会话照样停摆。 |
+
+**修法**：病根是那 30 秒的内部等待，所以在 Win32 封装层（`win/clip_win.rs`）自己定预算：
+`open_within_budget()` 以 10 ms 为间隔重试 `OpenClipboard`，总预算 400 ms
+（`GRAB_BUDGET`），到点立刻返回 `clipboard busy: OpenClipboard timed out`。
+`ERROR_TIMEOUT` 是 Win32 真返回的错误码（不是「还会继续等」），所以重试是有效的。
+读/写各加了 `read_text_within` / `write_text_within` 便于单测指定预算。
+
+**验证边界**：「抢不到剪贴板」这条路径没法稳定复现（要另一个进程拿锁），所以
+`busy_clipboard_fails_within_the_budget` 只在**本机剪贴板空闲**时证明「函数在 `Duration` 量级
+内返回、不再有 30 秒等待」；真·被占用时的行为没有实测。原来的
+`roundtrip_text_when_clipboard_free` 保持不变（占用时自行跳过）。

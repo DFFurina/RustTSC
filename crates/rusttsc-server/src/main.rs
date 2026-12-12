@@ -72,6 +72,9 @@ enum Cmd {
         /// 空闲采样秒数
         #[arg(long, default_value_t = 10)]
         secs: u64,
+        /// 只采这个标题的窗口（走 PrintWindow）；不填采整个桌面
+        #[arg(long)]
+        window: Option<String>,
     },
 }
 
@@ -130,10 +133,15 @@ fn run(cli: Cli) -> Result<()> {
             };
             return service::control(&cfg.service, cmd);
         }
-        Some(Cmd::Selftest { what, frames, secs }) => {
+        Some(Cmd::Selftest {
+            what,
+            frames,
+            secs,
+            window,
+        }) => {
             let cmd = selftest::Cmd::parse(what)
                 .ok_or_else(|| ServerError::cfg(format!("unknown selftest `{what}`")))?;
-            return selftest::run(cmd, *frames, *secs);
+            return selftest::run(cmd, *frames, *secs, window.as_deref());
         }
         None => {}
     }

@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use bytes::Bytes;
 use core::num::{NonZeroU16, NonZeroUsize};
 use ironrdp::graphics::color_conversion::to_64x64_ycbcr_tile;
-use ironrdp::graphics::rfx_encode_component;
+use ironrdp::graphics::{dwt, quantization, rlgr, subband_reconstruction};
 use ironrdp::pdu::codecs::rfx::{EntropyAlgorithm, Quant};
 use ironrdp_server::{BitmapUpdate, PixelFormat};
 use rusttsc_common::{Frame, PixelFmt, Size};
@@ -79,22 +79,33 @@ pub fn sample_process() -> ProcSample {
 }
 
 /// 跑一条自检命令。
-pub fn run(cmd: Cmd, frames: usize, secs: u64) -> Result<()> {
+///
+/// `window` 非空时所有采屏项都改成按标题采那个窗口（走 PrintWindow）。本机桌面的
+/// BitBlt 时好时坏，窗口模式是唯一每次都成功的采集路径，所以采屏相关的数字优先这样取。
+pub fn run(cmd: Cmd, frames: usize, secs: u64, window: Option<&str>) -> Result<()> {
     match cmd {
         Cmd::Gpu => gpu(),
-        Cmd::Capture => capture(frames),
-        Cmd::Pipeline => pipeline(frames),
-        Cmd::Encode => encode(frames),
+        Cmd::Capture => capture(frames, window),
+        Cmd::Pipeline => pipeline(frames, window),
+        Cmd::Encode => encode(frames, window),
         Cmd::Input => input(),
-        Cmd::Idle => idle(secs),
+        Cmd::Idle => idle(secs, window),
         Cmd::All => {
             gpu()?;
-            capture(frames)?;
-            pipeline(frames)?;
-            encode(frames)?;
+            capture(frames, window)?;
+            pipeline(frames, window)?;
+            encode(frames, window)?;
             input()?;
-            idle(secs)
+            idle(secs, window)
         }
+    }
+}
+
+/// 自检用的采集配置：指定标题就用窗口模式，否则整个桌面。
+fn selftest_capture_cfg(window: Option<&str>) -> CaptureCfg {
+    CaptureCfg {
+        window_title: window.map(str::to_owned),
+        ..CaptureCfg::default()
     }
 }
 
@@ -133,8 +144,8 @@ pub fn gpu() -> Result<()> {
 }
 
 /// 真实采屏计时。
-pub fn capture(frames: usize) -> Result<()> {
-    let cfg = CaptureCfg::default();
+pub fn capture(frames: usize, window: Option<&str>) -> Result<()> {
+    let cfg = selftest_capture_cfg(window);
     let mut src = open(&cfg)?;
     let size = src.size();
     let mut f = Frame::new(size.w, size.h, PixelFmt::Bgra8888)?;
@@ -177,7 +188,7 @@ pub fn capture(frames: usize) -> Result<()> {
 }
 
 /// 合成帧做流水线计时：缩放、整帧比较、脏区提取、脏区拷贝。
-pub fn pipeline(iters: usize) -> Result<()> {
+pub fn pipeline(iters: usize, window: Option<&str>) -> Result<()> {
     let n = iters.max(1);
     let mut src = Frame::new(1920, 1080, PixelFmt::Bgra8888)?;
     fill_gradient(&mut src);
@@ -224,10 +235,12 @@ pub fn pipeline(iters: usize) -> Result<()> {
     println!("pipe_dirty_diff_avg_ms={:.3}", ms_per(t.elapsed(), n));
     println!("pipe_dirty_rects={rects}");
 
+    // 拷贝单独计时：矩形先算一次，计时里只做拼更新载荷这一件事。
+    // （旧版把 diff+merge 又算进这一项，导致 diff 与 copy 两项互相包含，见 GAPS.md 第 18 条。）
+    let dirty = merge_blocks(&diff_blocks(&src, &dst_same, 16));
     let t = Instant::now();
     for _ in 0..n {
-        let blocks = diff_blocks(&src, &dst_same, 16);
-        for r in merge_blocks(&blocks) {
+        for r in &dirty {
             let x = r.x.max(0) as usize;
             let y = r.y.max(0) as usize;
             let w = r.w as usize;
@@ -242,7 +255,7 @@ pub fn pipeline(iters: usize) -> Result<()> {
     println!("pipe_dirty_copy_avg_ms={:.3}", ms_per(t.elapsed(), n));
 
     // 整链 CPU 折算：抓屏 + 缩放 + 脏区 + 拷贝，按 CPU 时间算（wall 时间会被阻塞等待污染）。
-    if let Ok(mut cap) = open(&CaptureCfg::default()) {
+    if let Ok(mut cap) = open(&selftest_capture_cfg(window)) {
         let size = cap.size();
         let mut raw = Frame::new(size.w, size.h, PixelFmt::Bgra8888)?;
         let mut target = Frame::new(size.w, size.h, PixelFmt::Bgra8888)?;
@@ -297,12 +310,13 @@ pub fn pipeline(iters: usize) -> Result<()> {
 /// N ms!` 计的就是这条路径的墙钟。这里用同一批 ironrdp-graphics 0.9 的函数复刻它并分项打印：
 /// 串行分块（rayon 关闭时的路径，也是那条 WARN 的来源）、同一批分块按 N 线程切分的墙钟、
 /// 以及原始位图（无编码器）路径的对照。内容是合成帧（渐变 + 移动方块，另加噪声最坏情况）。
-pub fn encode(iters: usize) -> Result<()> {
+pub fn encode(iters: usize, window: Option<&str>) -> Result<()> {
     let n = iters.clamp(1, 64);
     // 640x1138 是 GAPS 第 1 条里窗口模式的实测尺寸；1920x1080 是同一条的折算基准。
     encode_one(640, 1138, n, false)?;
     encode_one(1920, 1080, n, false)?;
     encode_one(640, 1138, n, true)?;
+    encode_live(n, window)?;
     Ok(())
 }
 
@@ -317,12 +331,29 @@ const RFX_TILE_BYTES: usize = RFX_COEF * 3;
 type EncResult<T> = std::result::Result<T, String>;
 
 /// 分项计时累加器（微秒）。
+///
+/// `rfx_encode_component` 内部就是 DWT → 量化 → 子带重建 → RLGR 熵编码四步
+/// （ironrdp-graphics 0.9 的 `lib.rs`），四个函数都是公开的，所以这里按同样的顺序
+/// 各调一次，把黑盒拆开计时。
 #[derive(Debug, Default, Clone, Copy)]
 struct EncAcc {
     /// YCbCr 转换。
     yuv_us: u64,
-    /// 三分量编码。
-    codec_us: u64,
+    /// 小波变换。
+    dwt_us: u64,
+    /// 标量量化。
+    quant_us: u64,
+    /// 子带重建。
+    sub_us: u64,
+    /// RLGR 熵编码。
+    rlgr_us: u64,
+}
+
+impl EncAcc {
+    /// 四个编码阶段合计。
+    fn codec_us(&self) -> u64 {
+        self.dwt_us + self.quant_us + self.sub_us + self.rlgr_us
+    }
 }
 
 /// 一次编码的分项结果（微秒 / 字节）。
@@ -336,10 +367,36 @@ struct EncRun {
     tile_alloc_us: u64,
     /// YCbCr 转换。
     yuv_us: u64,
-    /// 三分量编码。
+    /// 三分量编码合计。
     codec_us: u64,
+    /// 小波变换。
+    dwt_us: u64,
+    /// 标量量化。
+    quant_us: u64,
+    /// 子带重建。
+    sub_us: u64,
+    /// RLGR 熵编码。
+    rlgr_us: u64,
     /// 编码输出字节数。
     bytes: usize,
+}
+
+impl EncRun {
+    /// 从墙钟与累加器收尾。
+    fn finish(all: Instant, alloc_us: u64, tile_alloc_us: u64, acc: EncAcc, bytes: usize) -> Self {
+        Self {
+            wall_us: all.elapsed().as_micros() as u64,
+            alloc_us,
+            tile_alloc_us,
+            yuv_us: acc.yuv_us,
+            codec_us: acc.codec_us(),
+            dwt_us: acc.dwt_us,
+            quant_us: acc.quant_us,
+            sub_us: acc.sub_us,
+            rlgr_us: acc.rlgr_us,
+            bytes,
+        }
+    }
 }
 
 /// 一个尺寸的一次完整对比。
@@ -364,6 +421,10 @@ fn encode_one(w: u16, h: u16, n: usize, noise: bool) -> Result<()> {
     println!("enc_seq_avg_ms={:.3}", avg(|r| r.wall_us));
     println!("enc_seq_yuv_ms={:.3}", avg(|r| r.yuv_us));
     println!("enc_seq_codec_ms={:.3}", avg(|r| r.codec_us));
+    println!("enc_seq_dwt_ms={:.3}", avg(|r| r.dwt_us));
+    println!("enc_seq_quant_ms={:.3}", avg(|r| r.quant_us));
+    println!("enc_seq_subband_ms={:.3}", avg(|r| r.sub_us));
+    println!("enc_seq_rlgr_ms={:.3}", avg(|r| r.rlgr_us));
     println!(
         "enc_seq_alloc_ms={:.3}",
         avg(|r| r.alloc_us + r.tile_alloc_us)
@@ -388,6 +449,71 @@ fn encode_one(w: u16, h: u16, n: usize, noise: bool) -> Result<()> {
 /// 分块网格总数。
 fn tiles_of(w: u16, h: u16) -> usize {
     usize::from(w).div_ceil(RFX_SIDE) * usize::from(h).div_ceil(RFX_SIDE)
+}
+
+/// 真实桌面内容上的编码分项。
+///
+/// 抓一帧真屏幕（`window` 非空时走窗口模式），按 64x64 分块跑同一条 RemoteFX 路径，
+/// 并对 DWT / 量化 / 子带重建 / RLGR 四段分别计时。分块数与每块微秒由 `enc_live_*` 给出；
+/// `enc_live_series_ms` 是逐帧序列，用来分辨首帧（冷分配、rayon 线程池启动）与稳态。
+fn encode_live(n: usize, window: Option<&str>) -> Result<()> {
+    let mut src = match open(&selftest_capture_cfg(window)) {
+        Ok(s) => s,
+        Err(e) => {
+            println!("enc_live=unavailable ({e})");
+            return Ok(());
+        }
+    };
+    let size = src.size();
+    let (Ok(w), Ok(h)) = (u16::try_from(size.w), u16::try_from(size.h)) else {
+        println!("enc_live=unavailable (screen does not fit u16)");
+        return Ok(());
+    };
+    let mut f = Frame::new(size.w, size.h, PixelFmt::Bgra8888)?;
+    if let Err(e) = src.capture(&mut f) {
+        println!("enc_live=unavailable ({e})");
+        return Ok(());
+    }
+    let bmp = bitmap_of(w, h, f.data.to_vec())?;
+    let algo = EntropyAlgorithm::Rlgr3;
+    let tiles = tiles_of(w, h);
+    let mut runs = Vec::with_capacity(n);
+    for _ in 0..n {
+        runs.push(rfx_seq(&bmp, algo).map_err(ServerError::Proto)?);
+    }
+    let skip = usize::from(runs.len() > 1);
+    let steady = &runs[skip..];
+    let avg = |pick: fn(&EncRun) -> u64| -> f64 { avg_us(steady, pick) };
+    let series: Vec<String> = runs
+        .iter()
+        .map(|r| format!("{:.1}", ms_of(r.wall_us)))
+        .collect();
+    let last = runs.last().copied().unwrap_or_default();
+    let (raw_us, raw_bytes) = raw_run(&bmp);
+    println!("enc_live_backend={}", src.backend());
+    println!("enc_live_size={w}x{h}");
+    println!("enc_live_tiles={tiles}");
+    println!("enc_live_iters={}", runs.len());
+    println!("enc_live_series_ms={}", series.join(","));
+    println!("enc_live_first_ms={:.3}", ms_of(runs[0].wall_us));
+    println!("enc_live_steady_ms={:.3}", avg(|r| r.wall_us));
+    println!(
+        "enc_live_us_per_tile={:.1}",
+        avg(|r| r.wall_us) * 1000.0 / tiles.max(1) as f64
+    );
+    println!("enc_live_yuv_ms={:.3}", avg(|r| r.yuv_us));
+    println!("enc_live_dwt_ms={:.3}", avg(|r| r.dwt_us));
+    println!("enc_live_quant_ms={:.3}", avg(|r| r.quant_us));
+    println!("enc_live_subband_ms={:.3}", avg(|r| r.sub_us));
+    println!("enc_live_rlgr_ms={:.3}", avg(|r| r.rlgr_us));
+    println!(
+        "enc_live_alloc_ms={:.3}",
+        avg(|r| r.alloc_us + r.tile_alloc_us)
+    );
+    println!("enc_live_bytes={}", last.bytes);
+    println!("enc_live_raw_ms={:.3}", ms_of(raw_us));
+    println!("enc_live_raw_bytes={raw_bytes}");
+    Ok(())
 }
 
 /// 微秒平均值；列表为空时返回 0。
@@ -425,14 +551,7 @@ fn rfx_seq(bitmap: &BitmapUpdate, algo: EntropyAlgorithm) -> EncResult<EncRun> {
     }
     out.truncate(bytes.min(out.len()));
     std::hint::black_box(&out);
-    Ok(EncRun {
-        wall_us: all.elapsed().as_micros() as u64,
-        alloc_us,
-        tile_alloc_us,
-        yuv_us: acc.yuv_us,
-        codec_us: acc.codec_us,
-        bytes,
-    })
+    Ok(EncRun::finish(all, alloc_us, tile_alloc_us, acc, bytes))
 }
 
 /// 与 [`rfx_seq`] 同一批分块，按 `threads` 段切给多个线程（对应开着 rayon 的分块并行）。
@@ -473,14 +592,8 @@ fn rfx_par(bitmap: &BitmapUpdate, algo: EntropyAlgorithm, threads: usize) -> Enc
     })?;
     out.truncate(bytes.min(out.len()));
     std::hint::black_box(&out);
-    Ok(EncRun {
-        wall_us: all.elapsed().as_micros() as u64,
-        alloc_us,
-        tile_alloc_us,
-        yuv_us: 0,
-        codec_us: 0,
-        bytes,
-    })
+    // 分项在并行路径上跨线程，这里不汇总（要分项看 enc_seq_* 与 enc_live_*）。
+    Ok(EncRun::finish(all, alloc_us, tile_alloc_us, EncAcc::default(), bytes))
 }
 
 /// 复刻 ironrdp-server 0.13 `encoder/rfx.rs::UpdateEncoder::encode_tile` 加数据消息装帧，
@@ -509,6 +622,7 @@ fn enc_tile(
     let mut ys = [0i16; RFX_COEF];
     let mut cbs = [0i16; RFX_COEF];
     let mut crs = [0i16; RFX_COEF];
+    let mut tmp = [0i16; RFX_COEF];
     let t = Instant::now();
     to_64x64_ycbcr_tile(src, tw, th, s, bitmap.format, &mut ys, &mut cbs, &mut crs)
         .map_err(|e| e.to_string())?;
@@ -517,11 +631,30 @@ fn enc_tile(
     let (yd, rest) = buf.split_at_mut(RFX_COEF);
     let (cbd, crd) = rest.split_at_mut(RFX_COEF);
     let quant = Quant::default();
+
     let t = Instant::now();
-    let ly = rfx_encode_component(&mut ys, yd, &quant, algo).map_err(|e| e.to_string())?;
-    let lcb = rfx_encode_component(&mut cbs, cbd, &quant, algo).map_err(|e| e.to_string())?;
-    let lcr = rfx_encode_component(&mut crs, crd, &quant, algo).map_err(|e| e.to_string())?;
-    acc.codec_us += t.elapsed().as_micros() as u64;
+    dwt::encode(&mut ys, &mut tmp);
+    dwt::encode(&mut cbs, &mut tmp);
+    dwt::encode(&mut crs, &mut tmp);
+    acc.dwt_us += t.elapsed().as_micros() as u64;
+
+    let t = Instant::now();
+    quantization::encode(&mut ys, &quant);
+    quantization::encode(&mut cbs, &quant);
+    quantization::encode(&mut crs, &quant);
+    acc.quant_us += t.elapsed().as_micros() as u64;
+
+    let t = Instant::now();
+    subband_reconstruction::encode(&mut ys[4032..]);
+    subband_reconstruction::encode(&mut cbs[4032..]);
+    subband_reconstruction::encode(&mut crs[4032..]);
+    acc.sub_us += t.elapsed().as_micros() as u64;
+
+    let t = Instant::now();
+    let ly = rlgr::encode(algo, &ys, yd).map_err(|e| e.to_string())?;
+    let lcb = rlgr::encode(algo, &cbs, cbd).map_err(|e| e.to_string())?;
+    let lcr = rlgr::encode(algo, &crs, crd).map_err(|e| e.to_string())?;
+    acc.rlgr_us += t.elapsed().as_micros() as u64;
     Ok(ly + lcb + lcr)
 }
 
@@ -623,8 +756,8 @@ pub fn input() -> Result<()> {
 }
 
 /// 空闲采样：只开采集共享体不接会话，看进程占用是否接近 0。
-pub fn idle(secs: u64) -> Result<()> {
-    let cfg = CaptureCfg::default();
+pub fn idle(secs: u64, window: Option<&str>) -> Result<()> {
+    let cfg = selftest_capture_cfg(window);
     let hub = crate::capture::Hub::open(&cfg, Arc::new(AtomicBool::new(false)))?;
     let before = sample_process();
     let t = Instant::now();
@@ -700,11 +833,11 @@ mod tests {
 
     #[test]
     fn pipeline_runs_on_any_platform() {
-        pipeline(1).expect("pipeline");
+        pipeline(1, None).expect("pipeline");
     }
 
     #[test]
     fn encode_runs_on_any_platform() {
-        encode(1).expect("encode");
+        encode(1, None).expect("encode");
     }
 }

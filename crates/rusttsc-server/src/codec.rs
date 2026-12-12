@@ -36,6 +36,15 @@ impl EncoderProfile {
     pub fn frame_interval(&self) -> Duration {
         Duration::from_millis(1000 / u64::from(self.max_fps.max(1)))
     }
+
+    /// 两次发帧之间的最小间隔：脏区合并窗口与帧率上限取更慢的那个。
+    ///
+    /// 用在哪：`Pump` 的 `min_gap`。只用合并窗口的话 `codec.max_fps` 不生效
+    /// （见 GAPS.md 第 16 条）。
+    pub fn send_gap(&self) -> Duration {
+        self.frame_interval()
+            .max(Duration::from_millis(self.dirty_merge_ms.max(1)))
+    }
 }
 
 /// 由配置与网络测量结果算出编码参数。

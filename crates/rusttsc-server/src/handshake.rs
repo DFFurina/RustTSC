@@ -70,6 +70,8 @@ pub struct SeqTrace {
     pub started: Option<Instant>,
     /// 进入 Ready 的时间。
     pub ready: Option<Instant>,
+    /// 收到的出站字节总数。
+    pub bytes: u64,
 }
 
 impl SeqTrace {
@@ -107,6 +109,37 @@ impl SeqTrace {
             )
         });
         has_cc && has_mcs
+    }
+
+    /// 直接标记会话可用。
+    ///
+    /// 嗅探出站字节只能当**诊断**用：TLS 一开，这条流上就是密文，`classify` 看不到
+    /// X.224/MCS，而 `handshake_seen()` 又要求先见过 X.224 CC，于是 `Ready` 永不出现、
+    /// `is_ready()` 恒假，握手看门狗会在 15 秒后把一个**健康的会话**掐掉
+    /// （第三方客户端实测就是这个现象）。
+    ///
+    /// 所以会话可用这件事改由**协议内部**告知：服务端真的把第一帧位图交给传输层时，
+    /// 握手必然已经完成。调用点见 `session.rs` 的 `next_update`。
+    pub fn mark_ready(&mut self) -> bool {
+        if self.ready.is_some() {
+            return false;
+        }
+        if self.started.is_none() {
+            self.started = Some(Instant::now());
+        }
+        self.ready = Some(Instant::now());
+        self.stages.push(Stage::Ready);
+        true
+    }
+
+    /// 收到的出站字节总数；用于区分「真卡住」和「嗅探看不穿」。
+    pub fn bytes_seen(&self) -> u64 {
+        self.bytes
+    }
+
+    /// 记一次出站字节。
+    pub fn note_bytes(&mut self, n: usize) {
+        self.bytes = self.bytes.saturating_add(n as u64);
     }
 
     /// 是否已经到 Ready。
@@ -276,6 +309,9 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for Tap<S> {
             other => return other,
         };
         me.observe(&data[..n], &trace);
+        if let Ok(mut t) = trace.lock() {
+            t.note_bytes(n);
+        }
         Poll::Ready(Ok(n))
     }
 
@@ -366,6 +402,22 @@ impl LoginGuard {
         if let Ok(mut g) = self.map.lock() {
             g.remove(&ip);
         }
+    }
+
+    /// 只读：该来源当前的失败计数，不新建记录、不清窗口。
+    ///
+    /// 会话结束时用它判断「这一条连接是否被凭据校验记过失败」。
+    pub fn fails(&self, ip: IpAddr) -> u32 {
+        let Ok(g) = self.map.lock() else { return 0 };
+        g.get(&ip).map(|r| r.count).unwrap_or(0)
+    }
+
+    /// 只读：该来源是否正处在锁定窗口内。
+    pub fn is_locked(&self, ip: IpAddr) -> bool {
+        let Ok(g) = self.map.lock() else { return false };
+        g.get(&ip)
+            .map(|r| r.locked_until_ms > now_ms())
+            .unwrap_or(false)
     }
 }
 

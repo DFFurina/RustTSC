@@ -9,20 +9,19 @@
 - **更正（@server-perf）**：上面这句只对「画面不变」的空闲路径成立。画面真变了的时候编码并不便宜：
   640x1138 整个矩形一次 RemoteFX 编码实测 29~32 ms（WARN 读数），比这一条的抓屏/脏区扫描还大。
   出处、已做的改动，以及「哪些是实测、哪些还没测」都在第 14 条。
-- **已做的优化**：
-  1. **缩略图变化探测（已实现，待实测）**：`GdiSource` 先在缩小到 1/8 的探测位图上
-     比一次（1080p 下约 13 万字节，数据量 1/64），与上一帧一致就直接返回
-     `Captured::Unchanged`，**整段跳过约 21 ms 的整帧 `GetDIBits` 回读**。探测本身
-     是 `StretchBlt` + `GetDIBits` 各一次，估计 0.3 ms 量级。
-     注意：这是**代码路径上的改进，不是实测数字**——本机会话拒绝桌面采集，跑不出
-     真实的全屏变化场景，`selftest pipeline` 的旧数字（35.9 ms/帧）没有被重新测量，
-     因此这里不写新的耗时。要拿到真数字需要在有交互桌面的机器上跑
-     `rusttsc-server selftest pipeline`。
-     边界：探测位图建不起来时打 warning 并退回全量路径（不是静默降级）；
-     换分辨率会重建探测位图并作废基准，保证下一帧整帧走一次。
+- **做过又撤回的优化**：曾经在 `GdiSource` 里加过「缩略图变化探测」（`StretchBlt` 到 1/8 位图再
+  比一次，没变就跳过整帧回读）。2026-12-12 实测后删除：取屏成本按次计，探测自己就要再取一次
+  整屏，收益是负数。测量与代码证据见第 15 条。
+- **更正（@server-latency，2026-12-12，实测）**：这一条的三个数字都要改：
+  1. 「GDI 整帧回读 1080p 约 21 ms CPU」量错了对象。整帧 `GetDIBits` 实测 1.320~1.655 ms，
+     整帧 `BitBlt` 才是大头（31.040~35.379 ms）。而且取屏成本**按次计**：同一次运行里
+     一条 64 行的带 `BitBlt` 是 29.776 ms，与整帧 31.040 ms 几乎一样。明细见第 15 条。
+  2. 因此「缩略图变化探测」没有收益：探测自己就要再取一次整屏，无变化的帧只省 2.1 ms，
+     有变化的帧反而从 32.7 ms 翻到 63.2 ms。**已按第 15 条删除**。
+  3. 「空闲 0.31% 单核」只在采屏失败时成立。采屏可用时实测 18.44%（第 19 条）。
 - **替代/优化清单**（未做，按收益排序）：
   1. 把脏区计算挪到采集线程做一次，随帧广播给各会话；会话只按矩形做局部比较 → 每帧省掉一次整帧扫描（约 6.7 ms/会话）。
-  3. DXGI 可用时优先走 `AcquireNextFrame` 的脏信息（探测成功时抓屏成本几乎为 0，且自带脏区）。
+  3. DXGI 可用时优先走 `AcquireNextFrame` 的脏信息（超时即「没变」，不花取屏成本，且自带脏区）。这是唯一能绕开「每次取屏 65 ms」的路。
   4. 脏区块边长从 16 px 提到 32/64 px，降低合并与扫描常数。
 - **不打算做的方向**：任何 GPU/硬件编码路径（与「绝不依赖 GPU」冲突）。
 
@@ -48,21 +47,32 @@
 
 - **现状**：只实现 `CF_UNICODETEXT` 双向同步；位图与文件列表未实现，配置默认也关着（`clip.bitmap=false`、`clip.files=false`），不给客户端广告做不到的格式。
 - **未做**：`CF_DIB`/`CF_HDROP`（文件内容传输需要临时目录、锁定协议、文件大小与保留设备名校验），`FileContentsRequest/Response` 只记日志并计入 `unsupported` 统计。
+- **已修：抢不到剪贴板会堵住整个会话约 30 秒**。`OpenClipboard(None)` 在别的进程占着剪贴板时会在调用线程里内部等约 30 秒才返回 `ERROR_TIMEOUT`（实测
+  `read local clipboard failed error=… 由于超时时间已过 (0x800705B4)`），而两个调用点
+  （`clip.rs` 的 `on_format_data_request` / `on_format_data_response`）跑在会话任务上、会话用的是
+  `listener.rs:116` 的 `new_current_thread` 运行时。
+  修法不是 `spawn_blocking` 也不是换多线程运行时（两者都不解决：`CliprdrBackend` 的回调是**同步**方法、
+  必须当场回包，且同步阻塞调用不释放执行器），而是在 `win/clip_win.rs` 里自己定预算：
+  `open_within_budget()` 以 10 ms 间隔重试，总预算 400 ms，到点立刻返回
+  `clipboard busy: OpenClipboard timed out`。边界：真·被占用时的行为没有实测（见
+  `docs/VERIFICATION.md` 第 13 条）。
 
 ## 6. NLA / CredSSP 的账号范围
 
 ### 已做
 
 - **纯 TLS 路径改成真鉴权 + 默认拒绝**（`auth.rs` 的 `ServerAuth`，由 `nla::validator` 装配）。
-  校验顺序：
-  1. `auth.user` 非空时先比配置账号（沿用原来的精确匹配；用户名按 ASCII 大小写不敏感比，
-     域仍然精确且空域归一成 `None`）——**这一步仍然是本次改动的行为主体**，
-     它的作用是把老部署（配了单一账号又不想改配置文件）的行为保持不变；
-  2. 配置之外的账号落到本机账号：Windows 上 `LogonUserW` + `LOGON32_LOGON_NETWORK`
-     （`logon::logon_check` → `win::account_win::logon_user`），真的校验用户名/口令；
-  3. 两步都不行时，只有 `auth.allow_anonymous = true` 才放行。
-- **默认行为改严**：`auth.allow_anonymous` 默认 `false`。改动前「没配账号 = 不校验 = 信任任何
-  完成 TLS 的客户端」，现在没配账号会默认拒绝，必须显式开开关才回到老行为。
+  校验顺序（**互斥**，不叠加）：
+  1. `auth.user` 非空 → **只比配置账号**（沿用原来的精确匹配；用户名按 ASCII 大小写不敏感比，
+     域仍然精确、空域归一成 `None`，客户端侧的空域串也归一）。此时不再回落到本机校验：
+     否则匹配失败会被本机校验的失败覆盖，日志会指向错的原因，而且等于拿没配过的账号去试一次
+     真实登录；老部署（配了单一账号）的行为因此保持不变。
+  2. `auth.user` 为空 → 只有 `auth.check_local_account = true` 时才走 `LogonUserW`
+     （`logon::logon_check` → `win::account_win::logon_user`）对本机账号鉴权。
+     默认 `false`：一台没配账号的机器不该对外表现为可尝试登录的入口。
+  3. 上面都没过时，只有 `auth.allow_anonymous = true` 才放行，日志记 `anonymous login allowed by config`。
+- **默认行为改严**：`auth.allow_anonymous` 默认 `false`、`auth.check_local_account` 默认 `false`。
+  改动前「没配账号 = 不校验 = 信任任何完成 TLS 的客户端」，现在没配账号会默认拒绝。
 - **失败原因分类**（`logon.rs` 的 `classify`，纯函数，任何平台可测）：
   `ERROR_LOGON_FAILURE` / `ERROR_ACCOUNT_LOCKED_OUT` / `ERROR_PASSWORD_EXPIRED` /
   `ERROR_PASSWORD_MUST_CHANGE` / `ERROR_ACCOUNT_DISABLED` / `ERROR_ACCOUNT_RESTRICTION` /
@@ -75,8 +85,22 @@
 - **NLA 启动期提示**：`nla.enabled` 时若 `auth.verify_local_account` 为真，用同一套分类校验
   配置账号（早失败）；无论是否校验都打一条 `nla enabled: credssp answers ntlm with the
   configured account only`，避免运维以为它认本机账号库。
+- **NLA 之前对外完全不可用：凭据从来没被喂给 acceptor（已修）**。
+  `RdpServer` 的 `creds` 初始化为 `None`（`ironrdp-server-0.13.0/src/server.rs:449`、构造 `:547`），
+  builder 没有凭据入口，唯一入口是公开的 `set_credentials()`（同文件 `:1760`）。没人调它，
+  acceptor 就报 `no credentials while doing credssp`（`ironrdp-acceptor-0.10.0/src/lib.rs:173`），
+  第三方客户端（mstsc）实测即 `protocol: SecurityProtocol(HYBRID_EX)` 之后立刻
+  `error=protocol error: connection: [no credentials while doing credssp]`。
+  现在 `session.rs` 在 `run_connection` **之前**调 `server.set_credentials(nla::configured_account(&cfg))`。
+  不走进事件循环（`ServerEvent::SetCredentials`）：那条路要先 `run()`，而 `run()` 在 `accept()`
+  之后同一个任务里 `await run_connection`（`server.rs:970`），事件在 await 期间收不到，等于永远迟到。
+- **登录失败计数只在凭据真被拒时记（已修）**：收尾原来写 `if ready { success } else { fail }`，
+  而 `ready` 当时靠嗅探出站字节推断、TLS 下看不穿密文，于是每个被看门狗掐断的健康会话都记一次
+  失败，正常用户连 5 次就被锁 5 分钟且成功不清零。现在判据是校验器自己的
+  `ServerAuth::rejected()`（不依赖 `ready`）：被拒 → `fail(ip)`；走到可用 → `success(ip)`；
+  看门狗超时/协议错误/空闲断开 → 不计失败，只打 `verdict=incomplete`。
 
-### 仍受限（NLA 路径）
+### 仍受限（NLA 路径），证据见上一节的仓库证据
 
 - **NLA（HYBRID）路径本来想接 SSPI accept 侧，结论是接不上**，证据：
   - `ironrdp-acceptor-0.10.0/src/credssp.rs:46` 的 `CredentialsProxyImpl<'a>` 是**私有**类型，
@@ -90,9 +114,9 @@
     配置账号喂给 acceptor，`:877` 的 Hybrid 分支自己调 `accept_credssp`，**这条链路没有可插的钩子**；
     `credssp.rs` 里也没有公开的 accept 侧 context 接口，只有 `CredSspServer::new` 这一个入口，
     而它要的就是一组 `AuthIdentity`。
-- 因此 **NLA 仍然只认配置账号**：配置之外的账号即使在本机真实存在也过不了 NLA，配置账号的口令
-  也必须与客户端输入一致。`auth.password` 在 NLA 下是**必需项**，缺了直接启动报错
-  （错误文案已改成说明原因：acceptor 拿它做 NTLM 应答）。
+- 因此 **喂进去凭据只解决了「有没有」，NTLM 应答的对手仍然是配置账号**：配置之外的账号即使在本机
+  真实存在也过不了 NLA，配置账号的口令也必须与客户端输入一致。`auth.user` / `auth.password`
+  在 NLA 下是**必需项**，缺了直接启动报错（错误文案已说明原因：acceptor 拿它做 NTLM 应答）。
 - 改不动的条件：ironrdp 那一代（acceptor 0.10 / server 0.13 / connector 0.10）版本钉死，
   picky 冲突，不能靠升级依赖拿接缝；在 `crates/rusttsc-server/**` 范围内也没有绕过它的办法
   ——要让 NLA 认本机账号，只能等上游给出可注入的 CredentialsProxy，或本 crate 自己重写
@@ -104,9 +128,9 @@
   （`credentials rejected: … win32=…`），不是线路上的文本。NLA 路径由 sspi 决定 NTSTATUS，
   本 crate 也改不了。
 - **`auth.max_fails` 的计数口径**：`CredentialValidator::validate` 只拿到
-  `Credentials { username, password, domain }`，**拿不到客户端来源 IP**，所以凭据校验的失败
-  计入 `LoginGuard` 的全局桶（键是 `IpAddr::UNSPECIFIED`）；连接层的每 IP 桶仍然照旧按来源 IP
-  计。也就是说校验失败达到 `max_fails` 时是**全局锁定**，比按 IP 更严。
+  `Credentials { username, password, domain }`，**拿不到客户端来源 IP**。所以按来源 IP 的那份
+  由会话层记（读 `ServerAuth::rejected()`），校验器另外记一个全局桶（键是 `IpAddr::UNSPECIFIED`）
+  兜底；达到 `max_fails` 时两条都会触发，即**同时有全局限定**，比按 IP 更严。
 
 ### 已做的替代/落点
 
@@ -190,3 +214,114 @@
 - **改不动的方向**：DWT / RLGR / 量化都在 ironrdp-graphics 里，熵算法与分块尺寸又由 RFX 线格式固定，
   只能通过配置取舍：`codec.rfx=false` + `codec.nsc=false` 会落到原始位图（`NoneHandler` 只做行倒序拷贝，
   CPU 极低，但每帧按 4 字节/像素发，字节量是 RFX 的十几倍）。开着 rayon 只降每帧墙钟，不降总 CPU。
+
+## 15. 取屏成本按次计：变化探测已删除，行段回读与 DIB 段都没有收益
+
+- **改动**：删掉 `GdiSource` 的变化探测（`probe_dc` / `probe_bmp` / `probe_base` / `probe_buf`、
+  `grab_probe` / `probe_changed` / `retarget_probe`），`capture()` 回到「每帧一次整帧
+  `BitBlt` + `GetDIBits`」，画面有没有变由 `Hub` 比一次整帧决定（`capture.rs:504`）。
+- **测量方法**：本机不允许编译，所以取屏原语用 PowerShell + P/Invoke（`BitBlt` /
+  `StretchBlt` / `GetDIBits` / `CreateDIBSection`）直接计时，同一台机器、同一个会话；
+  Rust 侧的数字取自上一版 release 二进制（HEAD@8dd4101，即没有探测的那版）的 `selftest capture`。
+- **原语（540x1170，两次独立运行，单位 ms）**：
+  | 做法 | 第一次 | 第二次 |
+  | --- | --- | --- |
+  | 整帧 BitBlt | 31.040 | 35.379 |
+  | 1/8 StretchBlt（探测） | 30.500 | 35.321 |
+  | 单条 64 行带 BitBlt | 29.776 | 33.573 |
+  | 19 条 64 行段全做 | 582.175 | 665.662 |
+  | 整帧 GetDIBits | 1.655 | 1.320 |
+  | 64 行带 GetDIBits | 0.046 | 0.042 |
+  | DIB 段 BitBlt | 30.236 | 33.187 |
+  | DIB 段指针直拷（`RtlMoveMemory`） | 1.442 | 1.296 |
+  | 同字节数 `BlockCopy`（对照） | 0.288 | — |
+- **Rust 侧对照**：`selftest capture`（1080x2340）：`capture_avg_ms=65.177`、
+  `min 44.870`、`max 121.202`；`selftest pipeline` 的整链 `chain_cpu_ms_per_frame=47.65`。
+- **结论**：
+  1. 一次取屏的成本与面积基本无关（64 行的带 ≈ 整帧），所以「按脏区行段分段
+     `GetDIBits`」不成立：19 段 BitBlt 比整帧慢 19 倍。
+  2. `CreateDIBSection` + 指针直拷只能省下 `GetDIBits` 的 1.3~1.7 ms，占一次取屏的 4~5%，
+     不值得为它引入裸指针生命周期管理。
+  3. 1/8 探测省的是「写 1/64 + 回读 1/64」，但 `StretchBlt` 仍要读整个源区域，所以它的价格
+     跟整帧取屏一样：无变化的帧省 2.1 ms（32.7→30.6），有变化的帧多花 30.5 ms（32.7→63.2）。
+     交互场景下帧基本都是有变化的，净收益是负的。
+- **口径说明**：本机显示器尺寸会在 540x1170 与 1080x2340 之间跳变（见第 12 条），
+  所以 540x1170 的原语数字（31~35 ms）与 1080x2340 的 Rust 数字（65 ms）不能直接比。
+  「成本按次计」这个结论只在同一尺寸内比较得出（同一轮里的整帧与单带几乎相等），
+  两次独立运行都在各自尺寸内成立。
+- **未实测**：删除后在真实会话里的 `capture_avg_ms` 与帧率（需要 CI 出包后跑
+  `rusttsc-server selftest capture`，或连一次真实会话看日志）。
+
+## 16. `codec.max_fps` / `codec.dirty_merge_ms` 之前不生效
+
+- **改前的证据**：全 crate 只有 `session.rs` 读了 `profile.dirty_merge_ms`；
+  `EncoderProfile::frame_interval()`（由 `codec.max_fps` 折算）与 `max_update_bytes`
+  （由 `codec.max_update_kb` 折算）没有任何读取点，`grep -rn "frame_interval\|max_update_bytes"`
+  只命中 `codec.rs` 自己。另外 `CodecCfg::dirty_merge_ms` 这个配置字段从头到尾没被读过——
+  `profile()` 里用的是 `TierPolicy::dirty_merge_ms`。
+- **已做**：新增 `EncoderProfile::send_gap()` = `max(帧间隔, 合并窗口)`，`Pump` 的 `min_gap`
+  改用它（初始化与分辨率变化两处）。`codec.max_fps` 现在真的限制发帧上限。
+- **本机的实测结论（重要）**：接上之后**本机行为不变**。抓屏一次 65 ms（1080x2340），
+  采集线程的发帧节奏本来就低于 30 fps，`min_gap` 从 24 ms 提到 33 ms 不丢任何一帧。
+  这是配置语义的修正，不是性能改进；真正的帧率上限是 `1 / 抓屏耗时`。
+- **还没做**：`codec.max_update_kb` 仍未接（要按 KB 把一个大矩形切成多块 `BitmapUpdate`，
+  改变线路形态，需要真机验证）；目前只有 `caps.max_request_size`（8 MB）在兜底。
+
+## 17. 客户端要的桌面比本机大时不再放大
+
+- **事实**：`request_initial_size` 之前按 `min_*`/`max_*` 夹紧后直接采纳客户端尺寸，
+  客户端窗口大于本机桌面时会真的放大。`selftest pipeline` 实测双线性放大
+  540x1170 → 1920x1080 是 33.171 / 37.921 ms/帧，同尺寸拷贝是 3.089 / 5.239 ms/帧；
+  原始字节数从 2.53 MB 涨到 8.29 MB（3.3 倍）。
+- **已做**：`honor_client_size = true` 时尺寸上限改成「本机桌面」（`min_*` 配置强制更大时除外），
+  命中就按本机桌面发并打一条 `debug` 日志。
+- **未验证（这次改动的唯一体验风险）**：客户端窗口比远端桌面大时会怎么画没有验证过。
+  `crates/rusttsc-gui` 不在本次改动范围，有没有做本地放大没检查。
+
+## 18. `selftest pipeline` 的脏区两项之前互相包含
+
+- **改前**：`pipe_dirty_copy_avg_ms` 的计时循环里又跑了一遍 `diff_blocks` + `merge_blocks`，
+  所以 6.268（diff）与 5.844（copy）不是两个独立成本，相加会重复算一次整帧扫描。
+- **已做**：矩形先算一次，计时里只做「按矩形拼更新载荷」；链路的逐帧循环仍是
+  diff + merge + copy（与 `Pump` 一致）。
+- **顺带更正**：`docs/VERIFICATION.md:128` 说 `enc_seq_avg_ms` 是 20 次迭代的累加值，
+  这条警告对当前实现已经过期（`avg_us` 除以了次数）。
+
+## 19. 「空闲 0.31% 单核」只在采屏失败时成立
+
+- **实测（2026-12-12，release 二进制 HEAD@8dd4101，1080x2340，采屏可用）**：
+  `selftest idle --secs 5` →
+  `idle_grabs=27`、`idle_grab_avg_ms=75.550`、`idle_cpu_ms=922`、`idle_cpu_pct_of_core=18.44`、
+  `idle_working_set_mb=47.5`。
+- **为什么和 `docs/VERIFICATION.md:108` 的 0.31% 差这么多**：那条是同机同代码在
+  **采屏失败**时的读数——那时 `BitBlt` 返回 err=6，采集路径几十微秒就返回并
+  `sleep(250ms)`（`capture.rs:495`），没有像素搬运，所以接近 0。
+- **含义**：桌面可用时，空闲轮询本身就是成本：`idle_poll_ms=200` 下每次取屏 75 ms；
+  一次变化还会把循环打回 `active_poll_ms=16` 的节奏并持续 `idle_after_ms=1500` 毫秒
+  （每次仍是 75 ms），所以「静止桌面 + 偶尔有一个像素变」会稳定在十几个百分点。
+- **可以调的方向（都已存在，不用改代码）**：`capture.idle_poll_ms`、
+  `capture.deep_idle_poll_ms`、`capture.active_poll_ms`；或者走 DXGI（`AcquireNextFrame`
+  超时即「没变」，不花取屏成本）。
+- **还没做**：没有把空闲轮询改成事件驱动（WinEvent 钩子一类），因为本机测不了它的效果。
+
+## 20. 编码成本的出处与拆解（第 14 条的续）
+
+- **78 ms 那帧是哪一帧**：`docs/VERIFICATION.md:242-245` 的原始日志是
+  `(count: 0)`=12 ms、`(count: 1)`=78 ms、`(count: 2)`=15 ms、`(count: 3)`=35 ms。
+  `count` 是 ironrdp-server 宏内的静态计数器，从 0 开始，所以 78 ms 是**进程里第 2 次编码**，
+  12/15/35 都在它后面；这 4 帧都落在会话开头。结论：12~78 ms 的上界是**冷帧**
+  （首次分配、rayon 线程池启动、代码页还没热），稳态量级在 12~35 ms，不是每一帧都 78 ms。
+- **已做（本次）**：`selftest encode` 增加两项：
+  1. `enc_live_*`：抓一帧**真屏幕**（`--window 标题` 走窗口模式，桌面 BitBlt 在本机时好时坏）
+     跑同一条分块路径，输出分块数、每块微秒、`enc_live_series_ms` 逐帧序列，
+     用来把冷帧与稳态分开；
+  2. 四段拆解：`rfx_encode_component` 内部就是 `dwt::encode` → `quantization::encode` →
+     `subband_reconstruction::encode` → `rlgr::encode` 四个**公开**函数
+     （`ironrdp-graphics-0.9.0/src/lib.rs:37-40`），自检现在按同样顺序各调一次并分别计时，
+     输出 `enc_seq_dwt_ms` / `enc_seq_quant_ms` / `enc_seq_subband_ms` / `enc_seq_rlgr_ms`；
+     旧的 `enc_seq_codec_ms` 保留为四段合计。
+- **未实测**：上面这些新数字本机跑不出来（不允许编译），要 CI 出包后在目标机跑
+  `rusttsc-server selftest encode --frames 30`。此前四段占比只能靠读代码推断，现在有现成入口。
+- **同一个问题的另一条路（不需要改代码）**：`codec.rfx=false` + `codec.image_rfx=false` +
+  `codec.nsc=false` 会把编码器落到原始位图（`NoneHandler` 只做行倒序拷贝）。第 14 条记的对照是
+  1.897 ms 对 22.198 ms（640x1138），字节量 2.91 MB 对 95 KB。
