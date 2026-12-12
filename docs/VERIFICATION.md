@@ -404,3 +404,33 @@ DEBUG session ended with error ... [Credssp server error] the security package r
 这不是我们这一层能改的——`sspi` crate 在 accept 侧的第三次调用返回了空 token，
 而 CredSSP 的收尾要求服务端回 `pub_key_auth` / 回显 client nonce。
 所以 **NLA 路径目前仍不可用**，且原因是依赖内部行为，不是配置。
+
+## 16. mstsc 到底卡在哪一步：凭据对话框不出现（实测，已试尽常见办法）
+
+§14 记录了 mstsc 把连接序列走完、然后发来**空用户名**被服务端正确拒绝。本轮把能试的办法都试了，
+结论是**这台机器上的 mstsc 不会弹出口令输入框**，因此无法用自动化补上这一点。
+
+试过并失败的：
+
+| 办法 | 结果 |
+| --- | --- |
+| `cmdkey /generic:127.0.0.1:39991` 预置凭据 | mstsc 仍发 `username: ""` |
+| `cmdkey /generic:TERMSRV/127.0.0.1`（RDP 通用键名） | 同上 |
+| `cmdkey /generic:TERMSRV/127.0.0.1:39991` | 同上 |
+| 用 `.rdp` 文件提供 `username:s:probe` + `prompt for credentials:i:0` | 连会话都没建立 |
+| 用 UI 自动化找口令框 | 找不到——`EnumWindows` 只看到**进度框**（`#32770`，内容是"连接到: 127.0.0.1:39991" + 取消按钮 + "正在连接到远程计算机..."），**没有任何编辑框** |
+
+有意思的是 mstsc **确实已经建好了显示管线**：`TscShellContainerClass` → `UISettingsClass` →
+`OPContainerClass` / `OPWindowClass`（Output Painter）×2 层 + `IHWindowClass`（Input Capture ×2 层）。
+也就是说它准备好要画了，只是走不到那一步。
+
+**所以「mstsc 显示画面」这一格是空的**，原因不是我们的服务端，是这台机器上没法非交互地给它口令。
+要补上这一格需要一个能手动输入口令的环境；§14 的日志已经证明协议层是被微软客户端接受的。
+
+### 顺带修掉的实验事故
+
+本轮有一次服务端**误监听 `0.0.0.0:3389`**：配置里 `tls.dir` 写成 `r"D:\\RustTSC\\_tls"`（PowerShell
+here-string 把反斜杠翻倍了），服务端加载配置失败后回退到默认端口。发现后立即停掉，已确认：
+本机系统 RDP 用的是 **3388**（注册表 `PortNumber=3388`），所以没有和它抢占端口；
+`TermService` 仍为 `Running`；3389 现已空闲；导入的测试证书已从根存储删除。
+**教训：写路径一律用正斜杠，别在 PowerShell heredoc 里塞带反斜杠的 Python 字符串。**
