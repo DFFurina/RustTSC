@@ -144,18 +144,26 @@ release profile 是 `lto = "fat"` + `codegen-units = 1`，全仓库 release 构�
 注意：`.gitignore` 对**已跟踪**文件无效，所以除了加规则还必须执行过一次
 `git rm -r --cached docs/proto/_raw`。
 
-### 4.3 `win::capture_win` 的两个测试在本机会把测试进程打崩
+### 4.3 【已修】`dxgi_probe` 里凭空造 `IDXGIAdapter` 引用导致访问违例
 
-- **现象**：`cargo test -p rusttsc-server --lib` 在**这台机器**上退出码
-  `0xc0000005 STATUS_ACCESS_VIOLATION`。定位到 `win::capture_win` 模块本身，
-  `--test-threads=1` 也一样崩。
-- **不是本次改动引入的**：`git stash` 掉全部改动后重跑同一个目标，退出码同样是
-  `-1073741819`。
-- **现状处理**：`--skip dxgi_probe --skip gdi_capture` 之后
-  `cargo test --workspace --release` 全绿（见 VERIFICATION 第 19 节的验证记录）。
-  这两个测试不在本次改动的写入范围内，没有动。
-- **待办**：查清 `dxgi_probe()` / GDI 抓屏在这台机器（无真实桌面会话的虚拟机）上
-  为什么直接 AV；`test_support::lock()` 只串行化了调用方，挡不住这种级别的崩溃。
+- **现象**：`cargo test -p rusttsc-server --lib` 在这台机器上退出码
+  `0xc0000005 STATUS_ACCESS_VIOLATION`。**看起来偶发**（release 下有时全过），
+  **实际是确定性的**：debug 下 3/3 必崩。
+- **为什么一开始误判成"环境问题"**：`rusttsc-server` 的原生测试共用 `test_support::lock()`，
+  **第一个崩掉后面的就都不跑**，所以崩溃的那个测试名字压根不出现在输出里，
+  只能看到"跑到第 1025 个测试时挂掉"。逐个单跑才发现是
+  `win::capture_win::tests::dxgi_probe_error_names_the_adapter` 一个测试。
+- **根因**：`dxgi_probe` 里写了
+  `let ad_ref: &IDXGIAdapter = &*(ad.as_raw() as *const IDXGIAdapter);`——
+  **凭空造引用、不增引用计数、不查 IID**。`IDXGIAdapter1` 与 `IDXGIAdapter` 只共享
+  IUnknown 的三个方法，vtable 索引对不上就是 UB。
+- **修法**：改用 `Interface::cast`（真正的 `QueryInterface`）。同一个文件下面两行
+  本来就用这个正确写法拿 `IDXGIOutput1`。
+- **验证**：改后那个测试通过，整个 crate 88/88 连跑 3 次绿，**全工作区 1121 个测试
+  连跑 3 次绿**——改之前每次 debug 跑都必崩。
+- **教训记在这里**：这条最初被写成"不是本次改动引入的环境问题"，是**错的**。
+  `git stash` 后不复现，是因为那次 stash 后跑的是**另一个** target，并没有真正跑到
+  这个测试。**用"stash 后不崩"来证明既有问题，必须先确认 stash 后的运行真的覆盖了那个测试。**
 
 ---
 
