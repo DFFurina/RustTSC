@@ -159,7 +159,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: rusttsc-${{ matrix.label }}
-          if-no-files-found: warn
+          # 必须是 error：这个矩阵里出现过「作业报绿但产物为空」的假绿，
+          # 缺产物就是构建失败，不能降级成 warning。
+          if-no-files-found: error
           path: |
             target/${{ matrix.target }}/release/rusttsc*
             target/${{ matrix.target }}/release/*.exe
@@ -280,23 +282,43 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - name: install gui deps
+        run: |
+          # 这个作业要编 rusttsc-gui，和 test-linux 一样需要这几个系统库。
+          # 原来没装也能"过"，是因为下面的 cargo build 带了 `|| true` 把失败吞了。
+          sudo apt-get update || {
+            sudo find /etc/apt/sources.list.d -name '*microsoft*' -print -delete
+            sudo apt-get update
+          }
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libwayland-dev libx11-dev libxi-dev libgl1-mesa-dev \
+            libasound2-dev pkg-config
       - name: linux x64 release binaries
         run: |
-          cargo build --release -p rusttsc-cli -p rusttsc-server -p rusttsc-cfg -p rusttsc-net -p rusttsc-gui || true
+          # 这里原来写了 `|| true`，于是编译失败会被吞掉，后面的 collect 又用
+          # `if [ -f ]` 静默跳过，最后 upload 还是 `if-no-files-found: warn`——
+          # 三层叠加的结果是「产物为空但作业全绿」。现在失败就失败。
+          cargo build --release -p rusttsc-cli -p rusttsc-server -p rusttsc-cfg -p rusttsc-net -p rusttsc-gui
           ls -la target/release/ | head -50
       - name: staging
         run:
           mkdir -p dist
       - name: collect
         run: |
+          set -e
           for f in rusttsc rusttsc-gui rusttsc-server; do
-            if [ -f "target/release/$f" ]; then
-              install -m 0755 "target/release/$f" dist/ || true
+            src="target/release/$f"
+            if [ ! -f "$src" ]; then
+              echo "missing build output: $src"
+              exit 1
             fi
+            install -m 0755 "$src" dist/
+            printf '%s %s bytes\n' "$f" "$(stat -c%s "dist/$f")"
           done
           ls -la dist
       - uses: actions/upload-artifact@v4
         with:
           name: rusttsc-release-linux-x64
-          if-no-files-found: warn
+          # 同矩阵作业：产物为空必须是失败，不能是 warning。
+          if-no-files-found: error
           path: dist
