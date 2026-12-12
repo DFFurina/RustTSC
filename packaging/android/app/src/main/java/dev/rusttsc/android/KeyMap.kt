@@ -86,7 +86,6 @@ object KeyMap {
         KeyEvent.KEYCODE_SCROLL_LOCK to 0x91,
         KeyEvent.KEYCODE_SYSRQ to 0x2C,
         KeyEvent.KEYCODE_BREAK to 0x13,
-        KeyEvent.KEYCODE_PAUSE to 0x13,
         // 数字行（含 Shift 后的符号，与 Windows 一致）。
         KeyEvent.KEYCODE_0 to 0x30,
         KeyEvent.KEYCODE_1 to 0x31,

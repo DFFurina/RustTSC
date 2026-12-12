@@ -250,7 +250,9 @@ class FrameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback
         val old = thread
         if (old != null && old.isAlive) return
         running = true
-        val t = Thread({ renderLoop(this) }, "rusttsc-render")
+        // 传线程自己：`renderLoop` 用 `thread === self` 判退出，在 runnable 里拿不到
+        // 尚未赋值的 `t`，所以用 `Thread.currentThread()`。
+        val t = Thread({ renderLoop(Thread.currentThread()) }, "rusttsc-render")
         thread = t
         t.start()
     }

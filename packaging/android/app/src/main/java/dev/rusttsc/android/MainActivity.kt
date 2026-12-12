@@ -10,6 +10,7 @@ import android.text.InputType
 import android.text.method.ScrollingMovementMethod
 import android.util.DisplayMetrics
 import android.view.Gravity
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -426,17 +427,20 @@ class MainActivity : Activity() {
     /// 这个 KeyEvent 是不是软键盘发出来的。
     private fun isVirtualKeyboard(event: KeyEvent): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            return event.deviceId == KeyEvent.VIRTUAL_KEYBOARD_ID
+            // `KeyEvent` 上没有 VIRTUAL_KEYBOARD_ID，对应常量在 `KeyCharacterMap`。
+            return event.deviceId == KeyCharacterMap.VIRTUAL_KEYBOARD
         }
         @Suppress("DEPRECATION")
         return event.deviceId < 0 || event.source and 0x00000101 == 0x00000101
     }
 
     /// 软键盘开关：开时把焦点给隐式输入框并弹 IME，关时收起。
+    @Suppress("DEPRECATION")
     private fun toggleIme() {
         val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager ?: return
         ime.requestFocus()
         try {
+            // SHOW_FORCED 已标记 deprecated，但仍是"不等用户点输入框就直接弹"的唯一办法。
             imm.showSoftInput(ime, InputMethodManager.SHOW_FORCED)
         } catch (_: Throwable) {
             // 有些输入法不接受强制弹出，用户再点一次即可。

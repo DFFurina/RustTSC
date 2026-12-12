@@ -39,9 +39,12 @@ class RdpClient(
         guard("onFrame") { view.frames.blit(bgra, x, y, w, h) }
     }
 
-    override fun onStatus(text: String?) {
-        // 参数在 Java 侧是 platform type：native 分配失败时会回 null，这里别直接解引用。
-        val line = text ?: "state=unknown (native sent null)"
+    // 这两个方法的形参必须与 `Native.Callbacks` 声明的一致（非空 `String`）：
+    // Kotlin 不允许覆盖时把形参改成可空。但 native 侧是 Java，运行期仍可能送 null
+    // （platform type），所以先转成可空局部变量再兜底。
+    override fun onStatus(text: String) {
+        val raw: String? = text
+        val line = raw ?: "state=unknown (native sent null)"
         guard("onStatus") {
             when {
                 line.startsWith("state=connected") || line.startsWith("state=live") -> live = true
@@ -54,8 +57,9 @@ class RdpClient(
         }
     }
 
-    override fun onError(text: String?) {
-        val line = text ?: "native error (null message)"
+    override fun onError(text: String) {
+        val raw: String? = text
+        val line = raw ?: "native error (null message)"
         guard("onError") {
             live = false
             ui.post { guard("onError/UI") { onError(line) } }
