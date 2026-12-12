@@ -10,7 +10,11 @@
 use std::sync::Arc;
 
 use ironrdp_async::FramedWrite;
-use ironrdp_connector::ConnectionResult;
+use ironrdp_connector::connection_activation::{
+    ConnectionActivationFactory, ConnectionActivationSequence, ConnectionActivationState,
+};
+use ironrdp_connector::{ConnectionFinalizationState, ConnectionResult, Sequence, Written};
+use ironrdp_core::WriteBuf;
 use ironrdp_graphics::image_processing::PixelFormat;
 use ironrdp_graphics::pointer::DecodedPointer;
 use ironrdp_pdu::geometry::InclusiveRectangle;
@@ -36,6 +40,8 @@ pub const EVENT_QUEUE: usize = 128;
 pub const INPUT_BATCH: usize = 32;
 /// 动态分辨率请求队列深度。
 pub const DISPLAY_QUEUE: usize = 8;
+/// 重激活期间一次最多补走几步「不需要输入」的状态机步骤。
+pub const MAX_PUMP_STEPS: usize = 8;
 
 /// 一次「把远端桌面改成这个尺寸」的请求。
 ///
@@ -99,6 +105,13 @@ pub enum SessionEvent {
     PointerBitmap(Arc<DecodedPointer>),
     /// 服务端要求反激活 / 重激活。
     DeactivateAll,
+    /// 重激活收尾，服务端最终采纳的桌面尺寸变了。
+    Resized {
+        /// 新宽。
+        width: u16,
+        /// 新高。
+        height: u16,
+    },
     /// 服务端要求建立旁路传输（UDP Shortpath 未启用时记一条日志）。
     Multitransport,
     /// 服务端主动结束会话。
@@ -139,6 +152,10 @@ impl SessionHandle {
 pub trait FrameTap {
     /// `rect` 是本次更新的脏矩形，`image` 是累积后的整幅画布。
     fn on_frame(&mut self, image: &DecodedImage, rect: &InclusiveRectangle);
+
+    /// 桌面尺寸变了（动态分辨率那次的 Deactivation-Reactivation 收尾）。
+    /// 默认实现什么都不做，钩子自己会在 `on_frame` 里按 `image` 的尺寸重建。
+    fn on_resize(&mut self, _width: u16, _height: u16) {}
 }
 
 /// 会话循环需要的两端。
@@ -227,6 +244,8 @@ where
         pointer_software_rendering: cfg.pointer_software_rendering,
     }
     .build();
+    // 动态分辨率那次 Deactivation-Reactivation 要靠它重放能力协商。
+    let activation = result.activation_factory;
 
     let (mut reader, mut writer) = split_tokio_framed(framed);
     let (out_tx, mut out_bytes) = mpsc::channel::<Vec<u8>>(OUT_QUEUE);
@@ -261,10 +280,111 @@ where
         cancel,
         out_tx,
         cfg,
+        activation,
     )
     .await;
     writer_task.abort();
     outcome
+}
+
+/// 读循环的两态：正常收帧，或正在重放 Deactivation-Reactivation 的能力协商。
+enum RxState {
+    /// 正常收帧。
+    Live,
+    /// 服务端发了 DeactivateAll 之后：把这之后的帧喂给连接激活序列，
+    /// 直到它 Finalized（那时才知道服务端最终采纳的桌面尺寸与 share_id）。
+    Reactivating(Box<ConnectionActivationSequence>),
+}
+
+impl RxState {
+    /// 收到 DeactivateAll：起一条新的激活序列。
+    fn deactivated(activation: &ConnectionActivationFactory) -> Self {
+        Self::Reactivating(Box::new(activation.create()))
+    }
+
+    /// 把一帧喂给激活序列，然后把能自己推进的步骤走完。
+    ///
+    /// 连接激活序列一个 `step` 只前进一步：收下服务端的 DemandActive 之后，
+    /// 还要连着发 Synchronize / Control / FontList 才算进到等回应的那一步。
+    /// 这些「不需要输入」的步骤要在这里补上，否则双方都在等对方的下一帧。
+    fn step(&mut self, frame: &[u8]) -> Result<Vec<Vec<u8>>, NetError> {
+        let Self::Reactivating(seq) = self else {
+            return Ok(Vec::new());
+        };
+        let mut pending = Vec::new();
+        push_step(seq, frame, &mut pending)?;
+        // `MAX_PUMP_STEPS` 是保险丝：状态机只在真的前进时才会继续写。
+        for _ in 0..MAX_PUMP_STEPS {
+            // 还有 PDU 提示就是「在等输入」，不能硬推；其余非终态步骤自己往前走。
+            if seq.next_pdu_hint().is_some() || seq.state().is_terminal() {
+                break;
+            }
+            let before = step_name(seq);
+            push_step(seq, &[], &mut pending)?;
+            if step_name(seq) == before {
+                break;
+            }
+        }
+        Ok(pending)
+    }
+
+    /// 协商完了就返回服务端最终采纳的桌面尺寸与 share_id。
+    fn finalized(&self) -> Option<((u16, u16), u32)> {
+        let Self::Reactivating(seq) = self else {
+            return None;
+        };
+        match seq.connection_activation_state() {
+            ConnectionActivationState::Finalized {
+                desktop_size,
+                share_id,
+                ..
+            } => Some(((desktop_size.width, desktop_size.height), share_id)),
+            _ => None,
+        }
+    }
+}
+
+/// 激活序列里那一步的细粒度状态名。
+///
+/// 外层 `ConnectionActivationState::ConnectionFinalization` 在收尾几步之间不会变，
+/// 判断「有没有真前进」必须看里面那台小状态机。
+fn step_name(seq: &ConnectionActivationSequence) -> &'static str {
+    use ConnectionActivationState::*;
+    match seq.connection_activation_state() {
+        ConnectionFinalization {
+            connection_finalization,
+            ..
+        } => match connection_finalization.state {
+            ConnectionFinalizationState::Consumed => "Consumed",
+            ConnectionFinalizationState::SendSynchronize => "SendSynchronize",
+            ConnectionFinalizationState::SendControlCooperate => "SendControlCooperate",
+            ConnectionFinalizationState::SendRequestControl => "SendRequestControl",
+            ConnectionFinalizationState::SendFontList => "SendFontList",
+            ConnectionFinalizationState::WaitForResponse => "WaitForResponse",
+            _ => "Finished",
+        },
+        Consumed => "Consumed",
+        CapabilitiesExchange => "CapabilitiesExchange",
+        Finalized { .. } => "Finalized",
+    }
+}
+
+/// 走一步激活序列，把这一步要发的字节追加到 `out`。
+fn push_step(
+    seq: &mut ConnectionActivationSequence,
+    input: &[u8],
+    out: &mut Vec<Vec<u8>>,
+) -> Result<(), NetError> {
+    let mut buf = WriteBuf::new();
+    let written = seq
+        .step(input, &mut buf)
+        .map_err(|e| NetError::Protocol(format!("reactivation: {e}")))?;
+    if let Written::Size(n) = written {
+        let mut bytes = buf.into_inner();
+        bytes.truncate(n.get());
+        out.push(bytes);
+    }
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -278,6 +398,7 @@ async fn read_loop<S>(
     cancel: CancellationToken,
     out_tx: mpsc::Sender<Vec<u8>>,
     cfg: SessionCfg,
+    activation: ConnectionActivationFactory,
 ) -> Result<(), NetError>
 where
     S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Send + Sync + Unpin,
@@ -286,6 +407,9 @@ where
     let mut image = DecodedImage::new(cfg.pixel_format, cfg.width, cfg.height);
     // DisplayControl 的通道号只有服务端发 Create 时才知道，发送前要查这一份。
     let display_chan = io.display_chan.clone();
+    // 动态分辨率改尺寸走 Deactivation-Reactivation，读循环在这一态要先重放能力协商，
+    // 不能把期间的服务端 PDU 直接交给 `ActiveStage`（它会当成未处理的 PDU 报解码错）。
+    let mut rx = RxState::Live;
 
     loop {
         tokio::select! {
@@ -302,9 +426,43 @@ where
                     }
                 })?;
                 metrics.on_rx(frame.len());
+                if matches!(rx, RxState::Reactivating(_)) {
+                    // 重新激活期间：帧归激活序列，回应字节直接发给服务端。
+                    for bytes in rx.step(&frame)? {
+                        send_out(&out_tx, bytes).await?;
+                    }
+                    if let Some((size, share_id)) = rx.finalized() {
+                        rx = RxState::Live;
+                        stage.set_share_id(share_id);
+                        if size != (image.width(), image.height()) {
+                            image = DecodedImage::new(cfg.pixel_format, size.0, size.1);
+                            if let Some(tap) = io.tap.as_deref_mut() {
+                                tap.on_resize(size.0, size.1);
+                            }
+                            let _ = io.events.try_send(SessionEvent::Resized {
+                                width: size.0,
+                                height: size.1,
+                            });
+                        }
+                        tracing::info!(
+                            width = size.0,
+                            height = size.1,
+                            share_id,
+                            "session reactivated with a new desktop size"
+                        );
+                    }
+                    continue;
+                }
                 let outputs = stage
                     .process(&mut image, action, &frame)
                     .map_err(|e| NetError::Protocol(format!("session: {e}")))?;
+                // 服务端要改尺寸：下一帧起交给激活序列处理。
+                if outputs
+                    .iter()
+                    .any(|o| matches!(o, ActiveStageOutput::DeactivateAll))
+                {
+                    rx = RxState::deactivated(&activation);
+                }
                 tap_frames(&mut io.tap, &image, &outputs);
                 if !handle_outputs(outputs, &out_tx, &io.events, &metrics).await? {
                     return Ok(());
@@ -460,7 +618,153 @@ pub fn encode_outbound(
 mod tests {
     use std::sync::Mutex;
 
+    use ironrdp_pdu::rdp::capability_sets::{
+        Bitmap, CapabilitySet, DemandActive, ServerDemandActive,
+    };
+    use ironrdp_pdu::rdp::headers::{ServerDeactivateAll, ShareControlHeader, ShareControlPdu};
+
     use super::*;
+
+    /// 重激活测试用的激活序列工厂（连接参数取默认值即可）。
+    fn activation_factory() -> ConnectionActivationFactory {
+        let mut opts = crate::connect::ConnectOpts::new("127.0.0.1", "probe", "Probe0nly!");
+        opts.desktop = (800, 600);
+        ConnectionActivationFactory::new(crate::connect::build_config(&opts), 1003, 1002)
+    }
+
+    /// 把一条 Share Control PDU 包成线上的 X.224 / MCS 帧（激活序列吃的是这一层）。
+    fn wrap(header: ShareControlHeader) -> Vec<u8> {
+        use ironrdp_pdu::mcs::SendDataIndication;
+        use ironrdp_pdu::x224::X224;
+        let user_data = ironrdp_core::encode_vec(&header)
+            .expect("encode")
+            .into();
+        let msg = X224(SendDataIndication {
+            initiator_id: 1003,
+            channel_id: 1002,
+            user_data,
+        });
+        ironrdp_core::encode_vec(&msg).expect("encode")
+    }
+
+    /// 服务端 `Server Deactivate All` 帧。
+    fn deactivate_all_frame() -> Vec<u8> {
+        wrap(ShareControlHeader {
+            share_id: 0,
+            pdu_source: 1003,
+            share_control_pdu: ShareControlPdu::ServerDeactivateAll(ServerDeactivateAll),
+        })
+    }
+
+    /// 服务端重激活用的 `Server Demand Active` 帧；尺寸就是它协商出来给客户端看的。
+    fn demand_active_frame(width: u16, height: u16) -> Vec<u8> {
+        wrap(ShareControlHeader {
+            share_id: 0,
+            pdu_source: 1003,
+            share_control_pdu: ShareControlPdu::ServerDemandActive(ServerDemandActive {
+                pdu: DemandActive {
+                    source_descriptor: String::new(),
+                    capability_sets: vec![CapabilitySet::Bitmap(Bitmap {
+                        pref_bits_per_pix: 32,
+                        desktop_width: width,
+                        desktop_height: height,
+                        desktop_resize_flag: true,
+                        drawing_flags: ironrdp_pdu::rdp::capability_sets::BitmapDrawingFlags::empty(),
+                    })],
+                },
+            }),
+        })
+    }
+
+    /// 重激活：服务端改尺寸时不能把帧丢给 `ActiveStage`（那会报解码错并且直接杀掉会话）。
+    ///
+    /// 这里覆盖的就是那条回归：服务端发 DeactivateAll → DemandActive，
+    /// 客户端要回 ConfirmActive 并把收尾那几步一次发完，最终拿到新尺寸。
+    #[test]
+    fn reactivation_replays_the_activation_sequence_and_yields_the_new_size() {
+        let mut rx = RxState::deactivated(&activation_factory());
+
+        // DeactivateAll 本身不用回东西。
+        let out = rx.step(&deactivate_all_frame()).expect("deactivate all");
+        assert!(out.is_empty(), "DeactivateAll 不该产生回应");
+        assert_eq!(step_name_of(&rx), "CapabilitiesExchange");
+
+        // DemandActive：一条 ConfirmActive + 收尾的 Synchronize/Control/FontList。
+        let out = rx.step(&demand_active_frame(640, 1170)).expect("demand active");
+        assert!(
+            out.len() >= 4,
+            "收尾那几步必须一次补完，否则双方都在等对方：got {}",
+            out.len()
+        );
+        assert!(out[0].len() > 100, "第一条应当是 ConfirmActive");
+        assert_eq!(rx.finalized(), None, "还没收到服务端的收尾回应");
+    }
+
+    /// 收到服务端收尾的那三条之后，序列 Finalized 并交出最终尺寸与 share_id。
+    #[test]
+    fn reactivation_finalizes_on_the_server_finalization_pdus() {
+        let mut rx = RxState::deactivated(&activation_factory());
+        rx.step(&deactivate_all_frame()).expect("deactivate all");
+        rx.step(&demand_active_frame(640, 1170)).expect("demand active");
+
+        // 服务端在收尾阶段发 Synchronize / Control(Cooperate) / Control(GrantedControl) / FontMap。
+        for frame in finalization_frames() {
+            rx.step(&frame).expect("finalization");
+        }
+        assert_eq!(rx.finalized(), Some(((640, 1170), 0)));
+    }
+
+    /// 收尾阶段服务端发来的那几条 PDU：Synchronize / Control(Cooperate) /
+    /// Control(GrantedControl) / FontMap。
+    ///
+    /// 客户端只有吃到 FontMap 才算收尾结束，所以最后一条固定是它。
+    fn finalization_frames() -> [Vec<u8>; 4] {
+        use ironrdp_pdu::rdp::capability_sets::SERVER_CHANNEL_ID;
+        use ironrdp_pdu::rdp::finalization_messages::{
+            ControlAction, ControlPdu, FontPdu, SequenceFlags, SynchronizePdu,
+        };
+        use ironrdp_pdu::rdp::headers::{CompressionFlags, ShareDataHeader, ShareDataPdu, StreamPriority};
+
+        let data = |pdu: ShareDataPdu| {
+            wrap(ShareControlHeader {
+                share_id: 0,
+                pdu_source: 1003,
+                share_control_pdu: ShareControlPdu::Data(ShareDataHeader {
+                    share_data_pdu: pdu,
+                    stream_priority: StreamPriority::Medium,
+                    compression_flags: CompressionFlags::empty(),
+                    compression_type: ironrdp_pdu::rdp::client_info::CompressionType::K8,
+                }),
+            })
+        };
+        [
+            data(ShareDataPdu::Synchronize(SynchronizePdu { target_user_id: 1002 })),
+            data(ShareDataPdu::Control(ControlPdu {
+                action: ControlAction::Cooperate,
+                grant_id: 0,
+                control_id: 0,
+            })),
+            data(ShareDataPdu::Control(ControlPdu {
+                action: ControlAction::GrantedControl,
+                grant_id: 1002,
+                control_id: u32::from(SERVER_CHANNEL_ID),
+            })),
+            data(ShareDataPdu::FontMap(FontPdu {
+                number: 0,
+                total_number: 0,
+                flags: SequenceFlags::FIRST | SequenceFlags::LAST,
+                entry_size: 4,
+            })),
+        ]
+    }
+
+    /// 取 `RxState` 里那台状态机的细粒度状态名，测试用。
+    fn step_name_of(rx: &RxState) -> &'static str {
+        match rx {
+            RxState::Live => "Live",
+            RxState::Reactivating(seq) => step_name(seq),
+        }
+    }
 
     #[test]
     fn queues_have_sane_bounds() {

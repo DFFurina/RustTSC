@@ -118,6 +118,13 @@ pub enum UiMsg {
     },
     /// 有新的像素/脏区需要重绘（真实场景由 [`FrameSignal`] 发）。
     Frame,
+    /// 重激活之后服务端最终采纳的桌面尺寸；窗口按新尺寸整屏重画。
+    Desktop {
+        /// 新宽。
+        width: u16,
+        /// 新高。
+        height: u16,
+    },
     /// 连接或会话失败。
     Failed(String),
     /// 会话结束。
@@ -447,6 +454,10 @@ fn run_worker(
                     }
                     Some(SessionEvent::Terminate(msg)) => break format!("server terminated: {msg}"),
                     Some(SessionEvent::DeactivateAll) => signal.notify(),
+                    Some(SessionEvent::Resized { width, height }) => {
+                        let _ = ui.send(UiMsg::Desktop { width, height });
+                        signal.notify();
+                    }
                     Some(_) => {}
                     None => break "session event stream closed".to_string(),
                 },

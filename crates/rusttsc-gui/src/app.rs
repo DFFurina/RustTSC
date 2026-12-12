@@ -532,6 +532,16 @@ impl App {
                     w.request_redraw();
                 }
             }
+            UiMsg::Desktop { width, height } => {
+                // 动态分辨率那次的 Deactivation-Reactivation 收尾：远端画布换了尺寸。
+                self.desktop = (width, height);
+                self.canvas_dirty = true;
+                tracing::info!(
+                    desktop = %format!("{width}x{height}"),
+                    "remote desktop resized"
+                );
+                self.refresh_status();
+            }
             UiMsg::Failed(e) => {
                 tracing::error!(error = %e, "connection failed");
                 self.stage = ConnStage::Failed;

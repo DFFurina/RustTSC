@@ -175,13 +175,11 @@ impl Sessions {
         let screen = self.hub.size();
         let target = Arc::new(Mutex::new(screen));
         let mapper = Arc::new(Mutex::new(InputMapper::new(screen, screen)));
-        let sub = self.hub.subscribe();
         let profile = profile(&self.cfg.codec, &rusttsc_core::NetMeasurement::default());
 
         let display = SessionDisplay {
             cfg: self.cfg.clone(),
             hub: Arc::clone(&self.hub),
-            sub: Some(sub),
             target: Arc::clone(&target),
             mapper: Arc::clone(&mapper),
             profile,
@@ -382,7 +380,6 @@ async fn idle_watchdog(secs: u64, stats: Arc<InputStats>) {
 struct SessionDisplay {
     cfg: Config,
     hub: Arc<Hub>,
-    sub: Option<Subscription>,
     target: Arc<Mutex<Size>>,
     mapper: Arc<Mutex<InputMapper>>,
     profile: EncoderProfile,
@@ -496,9 +493,10 @@ impl RdpServerDisplay for SessionDisplay {
 
     async fn updates(&mut self) -> anyhow::Result<Box<dyn RdpServerDisplayUpdates>> {
         let (tx, rx) = mpsc::channel(4);
-        let Some(sub) = self.sub.take() else {
-            return Err(anyhow::anyhow!("capture subscription already taken"));
-        };
+        // 每次重激活都会重来一遍 `client_loop`，所以这里必须能反复订阅：
+        // 原来用 `sub.take()` 只够用一次，动态分辨率一改尺寸就报
+        // "capture subscription already taken" 把会话掐掉。
+        let sub = self.hub.subscribe();
         let pump = Pump {
             sub,
             cfg: self.cfg.capture.clone(),
@@ -805,6 +803,52 @@ pub async fn close_quietly(mut stream: TcpStream) {
 mod tests {
     use super::*;
     use crate::config::{CaptureCfg, Config};
+
+    /// 显示处理器必须能反复 `updates()`：动态分辨率的 Deactivation-Reactivation
+    /// 会重跑一遍 `client_loop`，第二次订阅失败就等于把会话掐掉
+    /// （原来报的是 "capture subscription already taken"）。
+    ///
+    /// 会真的起采集线程，所以跟其它碰 Win32 全局状态的测试串行（见 `test_support`）。
+    ///
+    /// 用同步 `#[test]` 而不是 `#[tokio::test]`：`test_support::lock()` 给的是
+    /// `std::sync::MutexGuard`，**跨 await 持有会被 clippy 拒绝**
+    /// （`await_holding_lock`）。这里自己建运行时、在锁内用 `block_on` 跑完两次订阅，
+    /// 这样锁的生命周期就在同步帧里，语义一点没变。
+    #[test]
+    fn the_display_handler_can_be_asked_for_updates_more_than_once() {
+        let _g = crate::test_support::lock();
+        let Ok(hub) = Hub::open(&CaptureCfg::default(), Arc::new(std::sync::atomic::AtomicBool::new(false)))
+        else {
+            // 非 Windows 上开不了采集，跳过。
+            return;
+        };
+        let screen = hub.size();
+        let mut display = SessionDisplay {
+            cfg: Config::default(),
+            hub: Arc::clone(&hub),
+            target: Arc::new(Mutex::new(screen)),
+            mapper: Arc::new(Mutex::new(InputMapper::new(screen, screen))),
+            profile: profile(&Config::default().codec, &rusttsc_core::NetMeasurement::default()),
+            stats: Arc::new(CodecStats::default()),
+            trace: Arc::new(Mutex::new(SeqTrace::default())),
+            up_tx: None,
+        };
+
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime");
+        let (first, second) = rt.block_on(async {
+            let first = display.updates().await.is_ok();
+            // 第一次取到的订阅器丢掉（对应「重激活时旧的更新流结束」）。
+            let second = display.updates().await.is_ok();
+            (first, second)
+        });
+        assert!(first, "第一次订阅就该成功");
+        // 重激活之后服务端会再要一次；这里失败就是这次回归的根因。
+        assert!(second, "重激活后必须还能订阅");
+        hub.stop();
+    }
 
     #[test]
     fn config_validation() {

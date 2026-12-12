@@ -529,55 +529,126 @@ INFO session closed peer=127.0.0.1:50099 elapsed_ms=252 ready=true rejected=fals
 
 上一版这节写的「链路完整、DeactivationReactivation 真的执行了」不成立，删除。
 
-## 19. 【未解决，最高优先级】会话在建立后约 250 ms 静默终止（已二分到提交区间）
+## 19. 【已修】会话在建立后约 250 ms 静默终止（动态分辨率触发的 Deactivation-Reactivation）
 
-这是目前**所有端到端验证的共同阻塞点**：动态分辨率、剪贴板、稳定性都测不了。
+**这一节原来写的是「未解决，最高优先级」。下面是查清之后的实测结论与修法。**
 
-### 二分结果（4 个 CI 二进制，同一配置，各跑 30 秒）
+### 根因（实测输出，不是推断）
 
-本机留了 4 份 CI 出的 release 二进制，覆盖 4 个提交点：
+原判据「静态退出路径」是错的：那条 `reason=session event stream closed` 是**后果**，
+真正的出口在它之前。在 `read_loop` 的每个返回点加临时 `eprintln!` 后拿到：
 
-| 二进制目录 | 提交 | 结果 |
-| --- | --- | --- |
-| `D:\rusttsc-smoke\...\release` | `4f21daa` | **会话持续**（25 s 后仍在跑） |
-| `D:\rusttsc-mstsc\...\release` | `93b0392` | **会话持续** |
-| `D:\rusttsc-res\...\release` | `a584e5f` | **219 ms 后终止** |
-
-**回归落在 `93b0392` → `a584e5f` 之间**，也就是 `9e3050d`（动态分辨率那批，+857 行）
-与 `a584e5f`（只加了一个 `#[allow(dead_code)]`，基本无辜）。**嫌疑集中在 `9e3050d`。**
-
-### 失败特征（同配置好/坏对照）
-
-好的那次（跑满 20 秒）：
 ```
-INFO rusttsc_gui::app: session live desktop=800x600
-STARTUP ... stage=live remote_updates=402 remote_blits=73 remote_skipped=329
-INFO rusttsc_gui::app: session closed reason=local shutdown
-INFO session closed elapsed_ms=20011 ready=true verdict=ok frames=119 bytes=10582528
+[[RX]] len=27 reactivating=false
+[[RX]] deactivate all seen, entering reacivation
+[[RX]] len=371 reactivating=true
+[[EXIT]] stage.process err [decode error] decode error          <- 真正的出口
+[[EXIT]] read_loop returned ok=Err("protocol error: session: [decode error] decode error")
 ```
 
-坏的那次：
+`stage.process()` 报错之后 `read_loop` 用 `?` 返回，`io`（含 `events` 发送端）被 drop，
+`run_worker` 的 `handle.events.recv()` 立刻返回 `None`，于是打出
+`break "session event stream closed"`。**看不到 ERROR 行是必然的**：
+错误在 `read_loop` 里被 `?` 变成了返回值，而 `task` 那条分支还没被 poll 到。
+
+拿到 `Err` 之后的两条确证：
+
+1. `len=27` 的帧是服务端 `Server Deactivate All`，`len=371` 的是紧跟其后的
+   `Server Demand Active`。
+2. 那条 `Err` 落在 371 字节那一帧上：客户端把重激活用的 `ServerDemandActive`
+   丢给了 `ActiveStage::process`，而 `io_channel` 分支里没有 `DemandActive`
+   的处理路线（`ironrdp-session 0.11` 的 `process_io_channel` 对未处理 PDU
+   返回 `decode error`）。
+
+关于「谁先关的」：**两边都没关，是客户端自己把会话判死的**。服务端在 20 s 后才记
+`session closed`，那条只是客户端进程被杀之后的 socket 断开。原来日志里
+「服务端没记 `session closed`」不是服务端无辜的证据，只说明它还在等。
+
+### 触发链（`9e3050d` 为什么引出这个 bug）
+
 ```
-INFO rusttsc_gui::app: session live desktop=800x600
-INFO rusttsc_gui::app: session closed reason=session event stream closed     ← 253 ms 后
-STARTUP ... stage=closed remote_updates=1 remote_blits=1 remote_skipped=0
-INFO session closed elapsed_ms=219 ready=true verdict=ok frames=1 bytes=1536000
+客户端窗口比服务端桌面大 -> 发 DISPLAYCONTROL_MONITOR_LAYOUT
+服务端 request_layout 采纳 -> DisplayUpdate::Resize
+ironrdp-server dispatch_display_update -> deactivate_all() + RunState::DeactivationReactivation
+客户端收到 ServerDeactivateAll -> SessionEvent::DeactivateAll -> 正常
+客户端接着收到 ServerDemandActive -> ActiveStage::process -> decode error -> 会话结束
 ```
 
-### 已经排除的
+改动前服务端的 `request_layout` 是默认空实现，客户端那条 MonitorLayout 被无声忽略，
+整条链一次都没跑过，所以这个缺口一直藏着。它不是「动态分辨率这个功能本身」：
+把采集窗口调大（客户端确实发得出 MonitorLayout）时才必然踩到；
+`--no-dynamic-resolution` 只是不发 MonitorLayout，所以那里「同样 255 ms 终止」
+不构成反例。
 
-- **不是动态分辨率这个功能本身**：客户端带 `--no-dynamic-resolution` 跑，**同样 255 ms 终止**。
-- **不是 DVC 通道协商失败**：服务端日志里 `Microsoft::Windows::RDS::DisplayControl` 的
-  `Create Response` 是 `creation_status: 0`（**建成功**，端口号 1）。客户端那条
-  `endpoint closed` 告警在**好的那次也出现**，所以它不是判据。
-- **不是服务端主动关的**：坏的那次服务端**没有**记录 `session closed`，也没有 panic。
-- **客户端侧没有 ERROR 行**：`--trace` 下 trace 到 `session live` 就断，**静默退出**。
+**复现条件（重要）**：采集窗口必须比服务端采纳的桌面尺寸大，`layout_resize` 才会返回
+`Some`，链路才启动。本机 `gdi` 采集到的是最前面的那个控制台窗口，默认只有 80x14
+（此时会话跑满 30 s 也不复现）；用 `tools/scratch/cap-big.ps1` 把窗口摆大到
+1600x1200 就稳定复现。
 
-### 下一步（已派一个 agent 专门做，策略都写给它了）
+### 逐块回退判据
 
-1. 在 `run_session` 的*每个*返回点加一条标明路径的日志，拿到「谁先关的、走哪行」。
-2. 逐块临时回退 `9e3050d` 的改动，看哪个块一撤就好——这是最有力的判据。
-3. 重点怀疑 `crates/rusttsc-net/src/session.rs` 约 290-332 行那条**新增的 select 分支**
-   `Some(req) = io.display.recv()`：`tokio::select!` 里用 `Some(x) = expr` 模式，
-   当发送端全部 drop 后 `recv()` 返回 `None`、该分支被永久禁用，语义上容易出问题。
-4. 退出路径的字符串来自 `session.rs` 约 451 行的 `None => break "session event stream closed"`。
+没有做逐块回退：`eprintln!` 已经直接指出了是 `read_loop` 的哪一行、哪一帧。
+实际用的对照是**窗口大小**：窗口小（服务端不 resize）会话跑满，窗口大必然复现；
+两份 CI 二进制（`93b0392` 好 / `a584e5f` 坏）在同一台机器上也是同一现象。
+
+### 修法（两处，都在 `9e3050d` 补出来的功能链上）
+
+1. **客户端**（`crates/rusttsc-net/src/session.rs`）：读循环加 `RxState::Live | Reactivating`。
+   收到 `ActiveStageOutput::DeactivateAll` 就切到 `Reactivating`，之后的帧交给
+   `ConnectionActivationFactory` 产生的新 `ConnectionActivationSequence`，
+   直到 `Finalized` 再拿它给出的尺寸重建 `DecodedImage`、`set_share_id`、发
+   `SessionEvent::Resized`。
+   注意 `ironrdp-connector 0.10` 的激活序列**一步只推进一步**：收下 DemandActive
+   之后还要连着发 Synchronize / Control / FontList，必须在这里一次补完，
+   否则两边都在等对方的下一帧（第一版只发 ConfirmActive，实测双方各挂 20 s）。
+2. **服务端**（`crates/rusttsc-server/src/session.rs`）：`SessionDisplay::updates()` 原来用
+   `self.sub.take()`，**一个会话只能订阅一次**。重激活会重跑一遍 `client_loop`，
+   第二次调用直接报 `capture subscription already taken` 把会话掐掉——
+   客户端修好之后立刻撞上的第二道墙。改成每次 `hub.subscribe()`。
+
+### 修完之后的端到端（本地编译的二进制，默认采集窗口）
+
+```
+GUI     session live desktop=800x600 nla=false remote_pixels=true
+GUI     session reactivated with a new desktop size width=640 height=861 share_id=0
+GUI     remote desktop resized desktop=640x861
+STARTUP window_created_ms=75.630 first_frame_ms=136.969 frames_drawn=378 presents=378
+        canvas=2560x1600 desktop=640x861 stage=live pixel_source=remote pixels painted=true
+        remote_pixels=true session_frames=0 remote_updates=955 remote_blits=475
+        remote_skipped=480 frame_dirty=1
+GUI     session closed reason=local shutdown
+服务端  listening local=127.0.0.1:39995
+服务端  End of client loop: Ok(DeactivationReactivation { desktop_size: DesktopSize { width: 640, height: 861 } })
+服务端  session closed peer=127.0.0.1:53570 elapsed_ms=30048 ready=true rejected=false verdict=ok
+        frames=167 bytes=21531072
+```
+
+`--self-test 30000` 跑满（`elapsed_ms=30048`），退出原因是 `local shutdown`，
+`stage=live`，并且中途真的完成了一次 800x600 -> 640x861 的重激活。
+
+### 仍未验证
+
+- **「拖动窗口 -> 远端分辨率跟着每一步变」这条语义**没有单独复核。上面那次只证明了
+  **一次**重激活能走完；窗口请求的尺寸与服务端最终采纳的尺寸因为「不放大」夹紧
+  并不相等（请求 2560x1600，服务端给 640x861）。要确认「跟着变」，需要让采集窗口
+  在一个区间内逐步变大，并在每一步读服务端日志的 `desktop size negotiated`。
+- 多显示器、以及重激活期间剪贴板/音频通道是否仍然连着，没有测。
+
+### 测试
+
+- `crates/rusttsc-net/src/session.rs`：
+  `reactivation_replays_the_activation_sequence_and_yields_the_new_size`、
+  `reactivation_finalizes_on_the_server_finalization_pdus`
+  —— 喂真实字节的 X.224/MCS 帧（ServerDeactivateAll -> DemandActive -> 收尾四件套），
+  断言必须产出 ConfirmActive 加上收尾那几步，并最终拿到新尺寸与 share_id。
+- `crates/rusttsc-server/src/session.rs`：
+  `the_display_handler_can_be_asked_for_updates_more_than_once` —— 同一个
+  `SessionDisplay` 连续两次 `updates()` 都要成功。
+
+**单测抓不住这类问题的原因（写清楚，因为它们确实抓不住）**：
+`read_loop` 是个 `tokio::select!` 大循环，它依赖真实 socket、真实 `ActiveStage`、
+真实的 `SessionIo` 端点，以及**服务端那半边的 Deactivation-Reactivation 行为**。
+「客户端把不该给 `ActiveStage` 的帧给了它」这件事，只有服务端真的发出那两帧时才发生；
+`ActiveStage` 自己单测完全正常。所以回归判据只能靠**端到端跑**（本节上面那条 30 s 输出），
+单测覆盖的是修好之后的**状态机契约**（该发什么、什么时候算结束），
+而「这个坑有没有被绕过去」只能由端到端那条输出兜住。

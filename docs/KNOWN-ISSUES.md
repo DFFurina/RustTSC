@@ -73,6 +73,21 @@ signscope 从而验签失败。风险方向是「拒签」而非「误放行」�
 
 ## 3 实现完整度
 
+### 3.0 动态分辨率：重激活链路已验证，但「跟着窗口变」的语义仍未复核
+
+- **现象**：动态分辨率改尺寸走的是 RDP 的 Deactivation-Reactivation。这条链路本身
+  已经跑通（见 [docs/VERIFICATION.md](VERIFICATION.md) 第 19 节，30 s 会话里完成了一次
+  800x600 → 640x861），但**「拖动窗口 → 远端分辨率跟着每一步变」没有单独复核**：
+  实测里窗口请求 2560x1600、服务端因为「不放大」给了 640x861，两边并不相等，
+  无法从一次重激活推断出「跟着变」。
+- **影响**：用户拖窗口时远端是否真的按预期一路跟随，目前只能说「链路通」，
+  不能说「效果对」。
+- **现状处理**：链路侧的两处 bug（客户端把重激活的 PDU 丢给 `ActiveStage`；
+  服务端 `updates()` 只能订阅一次）已修，并各有一条单测锁住状态机契约。
+- **待办**：让采集窗口在一个区间内逐步变大，每一步读服务端日志的
+  `desktop size negotiated`，确认远端尺寸逐级跟随；以及多显示器与重激活期间的
+  剪贴板/音频通道连通性。
+
 ### 3.1 仍是空壳或只到骨架的 crate
 
 `docs/ARCHITECTURE.md` 的分层里，以下部分尚未达到可用状态。
@@ -129,6 +144,19 @@ release profile 是 `lto = "fat"` + `codegen-units = 1`，全仓库 release 构�
 注意：`.gitignore` 对**已跟踪**文件无效，所以除了加规则还必须执行过一次
 `git rm -r --cached docs/proto/_raw`。
 
+### 4.3 `win::capture_win` 的两个测试在本机会把测试进程打崩
+
+- **现象**：`cargo test -p rusttsc-server --lib` 在**这台机器**上退出码
+  `0xc0000005 STATUS_ACCESS_VIOLATION`。定位到 `win::capture_win` 模块本身，
+  `--test-threads=1` 也一样崩。
+- **不是本次改动引入的**：`git stash` 掉全部改动后重跑同一个目标，退出码同样是
+  `-1073741819`。
+- **现状处理**：`--skip dxgi_probe --skip gdi_capture` 之后
+  `cargo test --workspace --release` 全绿（见 VERIFICATION 第 19 节的验证记录）。
+  这两个测试不在本次改动的写入范围内，没有动。
+- **待办**：查清 `dxgi_probe()` / GDI 抓屏在这台机器（无真实桌面会话的虚拟机）上
+  为什么直接 AV；`test_support::lock()` 只串行化了调用方，挡不住这种级别的崩溃。
+
 ---
 
 ## 5 已修（保留记录，供回溯）
@@ -141,3 +169,5 @@ release profile 是 `lto = "fat"` + `codegen-units = 1`，全仓库 release 构�
 | `x509_issuer_and_serial` / `x509_spki` / `x509_subject` 在真实证书上字段推进错位 | 改用显式偏移遍历（`der_tlv` + `tbs_body`） | `crates/rusttsc-cfg/src/sign.rs` |
 | `decide_allows_trusted_thumbprint` 漏 `#[test]` 属性，从未运行 | 补属性 | `crates/rusttsc-cfg/src/sign.rs` |
 | `RdpFile` 有固有 `to_string` 却无 `Display`（Clippy `inherent_to_string`） | 实现 `Display`，固有方法改名 `to_text` | `crates/rusttsc-cfg/src/rdpfile.rs` |
+| 动态分辨率触发重激活时，客户端把 `ServerDemandActive` 丢给 `ActiveStage`，`decode error` 直接把会话判死（约 250 ms 静默终止） | 读循环加 `RxState::Live / Reactivating`，重激活期间用 `ConnectionActivationFactory` 的序列把能力协商跑完，再把新尺寸交给 `DecodedImage` | `crates/rusttsc-net/src/session.rs` |
+| 重激活重跑 `client_loop` 时 `SessionDisplay::updates()` 第二次调用报 `capture subscription already taken` | 去掉 `sub.take()`，每次 `hub.subscribe()` | `crates/rusttsc-server/src/session.rs` |
