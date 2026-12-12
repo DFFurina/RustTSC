@@ -1,0 +1,271 @@
+//! 纯 TLS 路径的凭据校验策略。
+//!
+//! 校验顺序（`auth.user` 为空时跳过第一步）：
+//! 1. 配置账号精确匹配（沿用原来的语义）；
+//! 2. 本机账号：Windows 上走 `LogonUserW`（`LOGON32_LOGON_NETWORK`）真的校验用户名/口令，
+//!    失败按 Win32 错误码分类（锁定 / 过期 / 禁用 / 口令错）并打 warn 日志；
+//! 3. `auth.allow_anonymous` 为真才无条件放行，默认 false —— 没配账号时默认拒绝。
+//!
+//! 限速：`CredentialValidator` 拿不到客户端来源 IP，这里的失败计入 `LoginGuard` 的全局桶，
+//! 判定用的是同一份 `auth.max_fails` / `fail_window_sec` / `lock_sec`。
+
+use std::net::IpAddr;
+use std::sync::Arc;
+
+use ironrdp_server::{CredentialDecision, CredentialValidationError, CredentialValidator, Credentials};
+use tracing::{debug, info, warn};
+
+use crate::config::Config;
+use crate::handshake::LoginGuard;
+use crate::logon::{logon_check, LogonFault};
+
+/// 被拒绝的原因。`AuthReject::reason()` 是给日志用的英文短句。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuthReject {
+    /// 配置了账号但客户端给的这组不正确。
+    ConfiguredAccountMismatch,
+    /// 本机账号校验失败，带分类原因。
+    LocalAccount(LogonFault),
+    /// 没配账号，且 `auth.allow_anonymous` 没打开。
+    AnonymousDenied,
+}
+
+impl AuthReject {
+    /// 日志用原因名。
+    pub const fn reason(self) -> &'static str {
+        match self {
+            Self::ConfiguredAccountMismatch => "does not match the configured account",
+            Self::LocalAccount(_) => "local account check failed",
+            Self::AnonymousDenied => "no account configured and anonymous login is disabled",
+        }
+    }
+
+    /// 细分原因（仅本机账号失败时有值）。
+    pub const fn fault(self) -> Option<LogonFault> {
+        match self {
+            Self::LocalAccount(f) => Some(f),
+            _ => None,
+        }
+    }
+}
+
+/// 校验实现。
+pub struct ServerAuth {
+    cfg: Config,
+    guard: Arc<LoginGuard>,
+}
+
+/// 全局失败桶的键：来源 IP 在 `CredentialValidator` 里拿不到，用未指定地址占位。
+const GLOBAL_BUCKET: IpAddr = IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED);
+
+impl ServerAuth {
+    /// 新建。
+    pub fn new(cfg: Config, guard: Arc<LoginGuard>) -> Self {
+        Self { cfg, guard }
+    }
+
+    /// 配置账号是否配置齐全（用户名 + 口令）。
+    fn configured(&self) -> bool {
+        !self.cfg.auth.user.is_empty() && self.cfg.auth.password.is_some()
+    }
+
+    /// 与配置账号比对；没配账号时返回 `None`，表示「这一步不表态」。
+    fn match_configured(&self, creds: &Credentials) -> Option<core::result::Result<(), AuthReject>> {
+        if !self.configured() {
+            return None;
+        }
+        let expected = Credentials {
+            username: self.cfg.auth.user.clone(),
+            password: self.cfg.auth.password.clone().unwrap_or_default(),
+            // 空域必须归一成 None，否则客户端不填域时永远匹配不上。
+            domain: Some(self.cfg.auth.domain.clone()).filter(|d| !d.is_empty()),
+        };
+        // 域沿用精确匹配；用户名按 ASCII 大小写不敏感比，贴近 Windows 账号名语义。
+        let same = creds.password == expected.password
+            && username_eq(&creds.username, &expected.username)
+            && creds.domain == expected.domain;
+        Some(if same { Ok(()) } else { Err(AuthReject::ConfiguredAccountMismatch) })
+    }
+
+    /// 本机账号校验。
+    fn check_local(&self, creds: &Credentials) -> core::result::Result<(), AuthReject> {
+        let domain = creds.domain.clone().unwrap_or_default();
+        match logon_check(&domain, &creds.username, &creds.password) {
+            Ok(()) => Ok(()),
+            Err(f) => {
+                debug!(fault = %f, user = %creds.username, "local account check failed");
+                Err(AuthReject::LocalAccount(f))
+            }
+        }
+    }
+
+    /// 校验一组凭据。
+    pub fn decide(&self, creds: &Credentials) -> core::result::Result<(), AuthReject> {
+        if let Some(r) = self.match_configured(creds) {
+            return r;
+        }
+        match self.check_local(creds) {
+            Ok(()) => Ok(()),
+            Err(reject) if self.cfg.auth.allow_anonymous => {
+                debug!(reason = reject.reason(), "anonymous login allowed by config");
+                Ok(())
+            }
+            Err(reject) => Err(reject),
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl CredentialValidator for ServerAuth {
+    async fn validate(&self, credentials: &Credentials) -> core::result::Result<CredentialDecision, CredentialValidationError> {
+        match self.decide(credentials) {
+            Ok(()) => {
+                self.guard.success(GLOBAL_BUCKET);
+                info!(user = %credentials.username, "credentials accepted");
+                Ok(CredentialDecision::Accept)
+            }
+            Err(reject) => {
+                self.guard.fail(GLOBAL_BUCKET);
+                match reject.fault() {
+                    Some(f) => warn!(
+                        user = %credentials.username,
+                        reason = reject.reason(),
+                        win32 = f.code(),
+                        "credentials rejected: {f}"
+                    ),
+                    None => warn!(
+                        user = %credentials.username,
+                        reason = reject.reason(),
+                        "credentials rejected"
+                    ),
+                }
+                Ok(CredentialDecision::Reject)
+            }
+        }
+    }
+}
+
+/// ASCII 大小写不敏感的用户名比较。
+fn username_eq(a: &str, b: &str) -> bool {
+    a.len() == b.len() && a.eq_ignore_ascii_case(b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::Config;
+
+    /// 取一条 `reject` 的判定：`decide` 只在 Any 平台上做纯字符串判断。
+    fn reject(cfg: &Config, user: &str, pass: &str, domain: Option<&str>) -> AuthReject {
+        let auth = ServerAuth::new(cfg.clone(), Arc::new(LoginGuard::new(cfg.auth.clone())));
+        auth.decide(&Credentials {
+            username: user.into(),
+            password: pass.into(),
+            domain: domain.map(str::to_owned),
+        })
+        .expect_err("must be rejected")
+    }
+
+    #[test]
+    fn no_account_and_default_config_denies() {
+        // 默认最严：没配账号、没开匿名开关 → 拒绝。
+        let cfg = Config::default();
+        assert!(!cfg.auth.allow_anonymous, "anonymous must default to off");
+        assert_eq!(
+            reject(&cfg, "anyone", "anything", None),
+            AuthReject::AnonymousDenied
+        );
+    }
+
+    #[test]
+    fn anonymous_only_when_explicitly_enabled() {
+        let mut cfg = Config::default();
+        cfg.auth.allow_anonymous = true;
+        let auth = ServerAuth::new(cfg.clone(), Arc::new(LoginGuard::new(cfg.auth.clone())));
+        assert!(auth
+            .decide(&Credentials {
+                username: "anyone".into(),
+                password: "anything".into(),
+                domain: None,
+            })
+            .is_ok());
+    }
+
+    #[test]
+    fn configured_account_mismatch_is_reported_as_such() {
+        let cfg = Config {
+            auth: crate::config::AuthCfg {
+                user: "alice".into(),
+                password: Some("secret".into()),
+                ..crate::config::AuthCfg::default()
+            },
+            ..Config::default()
+        };
+        // 口令错
+        assert_eq!(
+            reject(&cfg, "alice", "wrong", None),
+            AuthReject::ConfiguredAccountMismatch
+        );
+        // 用户名大小写不敏感
+        let auth = ServerAuth::new(cfg.clone(), Arc::new(LoginGuard::new(cfg.auth.clone())));
+        assert!(auth
+            .decide(&Credentials {
+                username: "ALICE".into(),
+                password: "secret".into(),
+                domain: None,
+            })
+            .is_ok());
+        // 域必须一致
+        assert_eq!(
+            reject(&cfg, "alice", "secret", Some("OTHER")),
+            AuthReject::ConfiguredAccountMismatch
+        );
+        // 空域等价于不填域
+        let auth = ServerAuth::new(cfg.clone(), Arc::new(LoginGuard::new(cfg.auth.clone())));
+        assert!(auth
+            .decide(&Credentials {
+                username: "alice".into(),
+                password: "secret".into(),
+                domain: Some(String::new()),
+            })
+            .is_ok());
+    }
+
+    #[test]
+    fn configured_account_does_not_fall_through_to_local_account() {
+        // 配了账号就是唯一接受集合，本机真账号也不能顶替（改动前的语义）。
+        let mut cfg = Config::default();
+        cfg.auth.user = "alice".into();
+        cfg.auth.password = Some("secret".into());
+        assert_eq!(
+            reject(&cfg, "bob", "secret", None),
+            AuthReject::ConfiguredAccountMismatch
+        );
+    }
+
+    #[test]
+    fn reject_reasons_are_english_and_distinct() {
+        assert_eq!(
+            AuthReject::AnonymousDenied.reason(),
+            "no account configured and anonymous login is disabled"
+        );
+        assert_eq!(
+            AuthReject::ConfiguredAccountMismatch.reason(),
+            "does not match the configured account"
+        );
+        assert!(AuthReject::AnonymousDenied.fault().is_none());
+        let f = LogonFault::LockedOut;
+        assert_eq!(AuthReject::LocalAccount(f).fault(), Some(f));
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn local_check_is_unavailable_off_windows() {
+        // 非 Windows 上第二步退化；此时只有「匿名开关」或「配置账号」能放行。
+        let cfg = Config::default();
+        assert_eq!(
+            reject(&cfg, "anyone", "x", None),
+            AuthReject::LocalAccount(LogonFault::Unavailable)
+        );
+    }
+}

@@ -1,7 +1,7 @@
 //! Windows 端 RDP 服务端。
 //!
 //! 分层：`config`/`error` 打底 → `capture` 采屏 → `codec` 编码策略 → `input` 注入
-//! → `tls`/`nla` 安全 → `handshake` 连接序列 → `session`/`listener` 会话管理
+//! → `tls`/`logon`/`auth`/`nla` 安全 → `handshake` 连接序列 → `session`/`listener` 会话管理
 //! → `audio`/`clip` 重定向 → `service` 服务模式。
 //!
 //! 无 GPU 约束：采集只走 GDI（Desktop Duplication 仅作可选加速，探测失败自动回退），
@@ -11,6 +11,7 @@
 #![allow(clippy::field_reassign_with_default)]
 
 pub mod audio;
+pub mod auth;
 pub mod caps;
 pub mod capture;
 pub mod clip;
@@ -20,6 +21,7 @@ pub mod error;
 pub mod handshake;
 pub mod input;
 pub mod listener;
+pub mod logon;
 pub mod nla;
 pub mod selftest;
 pub mod service;

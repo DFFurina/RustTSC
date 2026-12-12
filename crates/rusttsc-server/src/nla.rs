@@ -1,17 +1,21 @@
 //! NLA / CredSSP 与凭据策略。
 //!
 //! 安全模式三选一，由配置决定：
-//! - `nla.enabled`：广告 HYBRID（CredSSP over TLS），客户端必须走 NLA，账号来自配置；
-//! - 仅 TLS：走 TLS 通道，凭据用配置账号做精确匹配（未配置账号则不校验）；
+//! - `nla.enabled`：广告 HYBRID（CredSSP over TLS），客户端必须走 NLA；
+//!   服务端 CredSSP 的 NTLM 应答由 `ironrdp-acceptor` 用配置账号（预置 AuthIdentity）做，
+//!   所以这里的账号/口令是**必需**的，且必须与客户端输入一致；
+//! - 仅 TLS：走 TLS 通道，凭据交给 `crate::auth::ServerAuth`：
+//!   先比配置账号，没配就落到 `LogonUserW` 校验本机账号，都不行才看 `auth.allow_anonymous`；
 //! - 都不开：明文 Standard RDP Security（仅调试，日志会告警）。
 //!
-//! 已知限制（见 GAPS.md）：服务端 CredSSP 的 NTLM 应答对手是**配置账号**，
-//! 不是本机 SAM/AD 账号库；要对全域账号鉴权需要走 SSPI AcceptSecurityContext。
+//! 已知限制（见 GAPS.md 第 6 条）：`ironrdp-acceptor 0.10` 的 `credssp::CredentialsProxyImpl`
+//! 是私有类型、`CredsspSequence::init` 是唯一构造入口，没有注入自定义 CredentialsProxy 的接缝，
+//! 因此 NLA 路径无法改成对本机 SAM/AD 鉴权。
 
 use std::sync::Arc;
 
-use ironrdp_server::{Credentials, ExactMatchCredentialValidator, RdpServerSecurity};
-use tracing::warn;
+use ironrdp_server::RdpServerSecurity;
+use tracing::{info, warn};
 
 use crate::config::Config;
 use crate::error::{Result, ServerError};
@@ -22,20 +26,21 @@ pub fn security(cfg: &Config, id: &Identity) -> Result<RdpServerSecurity> {
     let acceptor = id.acceptor()?;
     let want_nla = cfg.nla.enabled || cfg.nla.required;
     if want_nla {
-        let pass = cfg
-            .auth
-            .password
-            .clone()
-            .ok_or_else(|| ServerError::cfg("nla requires auth.user and auth.password"))?;
         if cfg.auth.user.is_empty() {
             return Err(ServerError::cfg("nla requires auth.user"));
         }
         if !cfg.tls.enabled {
             return Err(ServerError::cfg("nla requires tls"));
         }
+        let pass = cfg.auth.password.clone().ok_or_else(|| {
+            ServerError::cfg(
+                "nla requires auth.password: the acceptor answers NTLM with the configured account",
+            )
+        })?;
         let user = cfg.auth.user.clone();
+        information(cfg, &user);
         if cfg.auth.verify_local_account {
-            verify_account(&cfg.auth.domain, &user, &pass)?;
+            crate::logon::verify_logon(&cfg.auth.domain, &user, &pass)?;
         }
         return Ok(RdpServerSecurity::Hybrid((acceptor, id.pub_key())));
     }
@@ -46,77 +51,34 @@ pub fn security(cfg: &Config, id: &Identity) -> Result<RdpServerSecurity> {
     Ok(RdpServerSecurity::None)
 }
 
-/// 配置账号对应的精确匹配校验器；没有配置账号时返回 None（不校验）。
-pub fn validator(cfg: &Config) -> Option<Arc<ExactMatchCredentialValidator>> {
-    if cfg.nla.enabled || cfg.nla.required {
-        // HYBRID 路径由 CredSSP 校验，不走这里。
-        return None;
+/// NLA 路径每次启动都提示账号范围：这台机器上其余账号过不了 NLA。
+fn information(cfg: &Config, user: &str) {
+    if cfg.auth.verify_local_account {
+        info!(user = %user, "nla account verified against the local machine");
     }
-    if cfg.auth.user.is_empty() {
-        return None;
-    }
-    let creds = Credentials {
-        username: cfg.auth.user.clone(),
-        password: cfg.auth.password.clone().unwrap_or_default(),
-        // 空字符串的域必须归一成 None：客户端不填域时发的是 None，
-        // 这里若保留 Some("")，双方都"填对了"却永远匹配不上。
-        domain: Some(cfg.auth.domain.clone()).filter(|d| !d.is_empty()),
-    };
-    Some(Arc::new(ExactMatchCredentialValidator::new(creds)))
+    info!(
+        user = %user,
+        "nla enabled: credssp answers ntlm with the configured account only"
+    );
 }
 
-/// 用 LogonUser 验证配置的本地账号确实存在。
-pub fn verify_account(domain: &str, user: &str, pass: &str) -> Result<()> {
-    #[cfg(windows)]
-    {
-        crate::win::account_win::verify_logon(domain, user, pass)
+/// 纯 TLS 路径的凭据校验器：配置账号 → 本机账号 → `auth.allow_anonymous`。
+///
+/// NLA 路径由 CredSSP 自己校验（用配置账号），这里必须让位，否则会双重拒绝。
+pub fn validator(
+    cfg: &Config,
+    guard: Arc<crate::handshake::LoginGuard>,
+) -> Option<Arc<dyn ironrdp_server::CredentialValidator>> {
+    if cfg.nla.enabled || cfg.nla.required {
+        return None;
     }
-    #[cfg(not(windows))]
-    {
-        let _ = (domain, user, pass);
-        Err(ServerError::Unsupported(
-            "account verification requires Windows".into(),
-        ))
-    }
+    Some(Arc::new(crate::auth::ServerAuth::new(cfg.clone(), guard)))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::config::Config;
-
-    #[test]
-    fn empty_domain_normalises_to_none() {
-        // 空字符串的域等于没填域。不归一的话，服务端存 Some("")、客户端发 None，
-        // 双方都"填对了"却永远匹配不上——实测就是这条把连接挡在 ready 之前。
-        // 这里只断言归一化后的实际取值，不去猜 ExactMatchCredentialValidator 的内部。
-        let mut cfg = Config::default();
-        cfg.auth.user = "probe".into();
-        cfg.auth.password = Some("secret".into());
-        cfg.auth.domain = String::new();
-        assert!(validator(&cfg).is_some(), "configured account needs a validator");
-
-        // 归一化本身：Some("") 与 None 必须等价。
-        let d = Some(cfg.auth.domain.clone()).filter(|d| !d.is_empty());
-        assert!(d.is_none(), "empty domain must not stay as Some(\"\")");
-
-        cfg.auth.domain = "RUSTTSC".into();
-        let d2 = Some(cfg.auth.domain.clone()).filter(|d| !d.is_empty());
-        assert_eq!(d2.as_deref(), Some("RUSTTSC"));
-
-        // 没配账号时不校验（等同信任任何完成 TLS 的客户端），这条语义也不能变。
-        cfg.auth.user = String::new();
-        assert!(validator(&cfg).is_none(), "no configured account means no validator");
-    }
-
-    #[test]
-    fn hybrid_disables_the_exact_match_validator() {
-        // HYBRID 路径由 CredSSP 自己校验，这里必须让位，否则会双重拒绝。
-        let mut cfg = Config::default();
-        cfg.auth.user = "probe".into();
-        cfg.nla.enabled = true;
-        assert!(validator(&cfg).is_none());
-    }
 
     /// 每个用例一个独立目录：测试并行跑，共用目录会互相删文件。
     fn identity(tag: &str) -> Identity {
@@ -128,6 +90,32 @@ mod tests {
         let id = crate::tls::ensure(&cfg).expect("identity");
         let _ = std::fs::remove_dir_all(&dir);
         id
+    }
+
+    #[test]
+    fn tls_path_defaults_to_a_validator() {
+        // 改动后的语义：纯 TLS 一定有校验器，没配账号时由它默认拒绝。
+        let cfg = Config::default();
+        let guard = Arc::new(crate::handshake::LoginGuard::new(cfg.auth.clone()));
+        assert!(
+            validator(&cfg, Arc::clone(&guard)).is_some(),
+            "tls path must always carry a validator"
+        );
+        let id = identity("tlsonly");
+        assert!(matches!(
+            security(&cfg, &id).expect("sec"),
+            RdpServerSecurity::Tls(_)
+        ));
+    }
+
+    #[test]
+    fn nla_defers_to_credssp() {
+        // HYBRID 路径由 CredSSP 自己校验，这里必须让位，否则会双重拒绝。
+        let mut cfg = Config::default();
+        cfg.auth.user = "probe".into();
+        cfg.nla.enabled = true;
+        let guard = Arc::new(crate::handshake::LoginGuard::new(cfg.auth.clone()));
+        assert!(validator(&cfg, guard).is_none());
     }
 
     #[test]
@@ -143,6 +131,20 @@ mod tests {
     }
 
     #[test]
+    fn nla_requires_password_for_the_ntlm_answer() {
+        // 口令不是可选的：acceptor 拿它做 NTLM 应答，缺了就连不上。
+        let mut cfg = Config::default();
+        cfg.nla.enabled = true;
+        cfg.auth.user = "alice".into();
+        let id = identity("nopass");
+        let e = match security(&cfg, &id) {
+            Ok(_) => panic!("nla without password must fail"),
+            Err(e) => e,
+        };
+        assert!(e.to_string().contains("auth.password"));
+    }
+
+    #[test]
     fn nla_with_account_yields_hybrid() {
         let mut cfg = Config::default();
         cfg.nla.enabled = true;
@@ -154,21 +156,13 @@ mod tests {
     }
 
     #[test]
-    fn tls_only_without_account_has_no_validator() {
-        let cfg = Config::default();
-        assert!(validator(&cfg).is_none());
-        let id = identity("tlsonly");
+    fn without_tls_and_nla_security_is_none() {
+        let mut cfg = Config::default();
+        cfg.tls.enabled = false;
+        let id = identity("plain");
         assert!(matches!(
             security(&cfg, &id).expect("sec"),
-            RdpServerSecurity::Tls(_)
+            RdpServerSecurity::None
         ));
-    }
-
-    #[test]
-    fn account_config_builds_validator() {
-        let mut cfg = Config::default();
-        cfg.auth.user = "bob".into();
-        cfg.auth.password = Some("pw".into());
-        assert!(validator(&cfg).is_some());
     }
 }

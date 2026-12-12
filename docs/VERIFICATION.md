@@ -145,3 +145,45 @@ aarch64 上 `masked_row_copy` 不清 alpha、`simd.rs` 整个模块没做架构�
 **总判断**：客户端与自研服务端之间的画面链路、客户端与微软服务端之间的协议与安全
 链路、十个平台目标的构建、Windows 安装包、服务模式，这五项有实测证据。
 跨平台**运行时**行为与真实桌面会话这两项没有。
+
+## 9. 服务端鉴权（部分验证）
+
+### 已修的安全问题
+
+改动前：**没配 `auth.user` 时不做任何校验**，等于信任任何完成 TLS 的客户端。
+现在：`auth.allow_anonymous` 默认 `false`，没配账号就默认拒绝；要放行必须显式打开。
+这符合 AGENTS.md「安全开关默认最严」。
+
+### 纯 TLS 路径换成真账号校验
+
+`ExactMatchCredentialValidator` 只比配置字符串。现在先比配置账号，没配就落到
+`LogonUserW` 校验**本机账号**，并把 Windows 错误码分类成不同原因
+（口令错 / 账号锁定 / 口令过期 / 账号禁用）——锁定不再被当成口令错。
+
+### NLA 的账号范围没有任何改善，这是硬边界
+
+`ironrdp-acceptor 0.10` 的 `CredentialsProxyImpl` 是**私有类型**，`CredsspSequence`
+只有 `init(&AuthIdentity)` 一个构造入口，**没有注入自定义 proxy 的接缝**：
+
+| 证据 | 位置 |
+| --- | --- |
+| `CredentialsProxyImpl` 私有，仅一个 `credentials: &AuthIdentity` 字段 | `ironrdp-acceptor-0.10.0/src/credssp.rs:46-48` |
+| `CredsspSequence::init(creds: &AuthIdentity, ...)` 是唯一入口，无注入参数 | 同文件 `:105`、`:111` |
+| `CredentialValidator` 钩子在 HYBRID 下**根本收不到客户端凭据** | `acceptor/connection.rs:693`（只在协议不含 HYBRID/HYBRID_EX 时才存）、`server.rs:1350-1370` |
+
+所以 NLA 分支维持「用配置账号应答 NTLM」，并在启动时固定打一条提示说明这个限制；
+缺口令时直接启动报错而不是静默降级。要对 SAM/AD 鉴权需要自己重写 CredSSP accept 侧
+（工作量约等于再写一个 acceptor），或等上游给出可注入的 proxy——当前工作区对 ironrdp
+那一代有版本钉死，不能升级。
+
+### 未验证
+
+- **`LogonUserW` 那一次真实调用**没有验证：本机是唯一环境，管理员口令不在手上，
+  也不许猜（避免锁账户）。为不触发真实登录，没有加任何会调用它的测试。
+- 所有**决策**逻辑（配置账号比对、域归一、拒绝原因分类、默认拒绝、匿名开关）是纯函数，
+  已被单测覆盖，会被 CI 在三平台执行。
+- 「客户端用本机账号连上纯 TLS 服务端」没有端到端跑过。
+- 客户端仍只看到泛化的拒绝（`CredentialValidator` 只能返回 Accept/Reject，
+  上游固定发 `ServerDeniedConnection`），细分原因只落在服务端日志。
+- 凭据校验的失败计入 `LoginGuard` 的全局桶（`CredentialValidator::validate` 拿不到来源 IP），
+  所以达到 `max_fails` 是**全局限定**而非按 IP——比原来更严，但不是按 IP 限速。

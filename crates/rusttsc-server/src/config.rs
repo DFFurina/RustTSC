@@ -340,7 +340,7 @@ pub struct NlaCfg {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AuthCfg {
-    /// 允许登录的用户名；空表示不校验（仅在有 TLS 的前提下）。
+    /// 允许登录的用户名；空表示改判本机账号（由 `allow_anonymous` 决定是否兜底放行）。
     pub user: String,
     /// 口令；空表示只认用户名。
     pub password: Option<String>,
@@ -354,6 +354,8 @@ pub struct AuthCfg {
     pub lock_sec: u64,
     /// 启动时用 LogonUser 验证本地账号是否存在。
     pub verify_local_account: bool,
+    /// 是否无条件放行凭据校验；默认 false（没配账号时默认拒绝）。
+    pub allow_anonymous: bool,
 }
 
 impl Default for AuthCfg {
@@ -366,6 +368,7 @@ impl Default for AuthCfg {
             fail_window_sec: 300,
             lock_sec: 300,
             verify_local_account: false,
+            allow_anonymous: false,
         }
     }
 }

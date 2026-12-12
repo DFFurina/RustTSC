@@ -40,7 +40,7 @@ pub struct Sessions {
     per_ip: Mutex<HashMap<IpAddr, usize>>,
     caps: CapsPlan,
     security: RdpServerSecurity,
-    validator: Option<Arc<ironrdp_server::ExactMatchCredentialValidator>>,
+    validator: Option<Arc<dyn ironrdp_server::CredentialValidator>>,
     audio: Option<Arc<crate::audio::AudioFactory>>,
     clip: Option<Arc<crate::clip::ClipFactory>>,
     total: AtomicU64,
@@ -58,13 +58,15 @@ impl Sessions {
     pub fn with_hub(cfg: Config, hub: Arc<Hub>) -> Result<Arc<Self>> {
         let caps = crate::caps::plan(&cfg.codec);
         let cfg_auth = cfg.auth.clone();
+        let guard = Arc::new(LoginGuard::new(cfg_auth));
         let security = if cfg.tls.enabled || cfg.nla.enabled || cfg.nla.required {
             let identity = crate::tls::ensure(&cfg.tls)?;
             crate::nla::security(&cfg, &identity)?
         } else {
             RdpServerSecurity::None
         };
-        let validator = crate::nla::validator(&cfg);
+        // 校验器与连接层共用同一个限速器：口径是同一份 auth.*，计数也互相看得见。
+        let validator = crate::nla::validator(&cfg, Arc::clone(&guard));
         let audio = cfg.audio.enabled.then(|| {
             Arc::new(crate::audio::AudioFactory::new(
                 cfg.audio.clone(),
@@ -80,7 +82,7 @@ impl Sessions {
         Ok(Arc::new(Self {
             cfg,
             hub,
-            guard: Arc::new(LoginGuard::new(cfg_auth)),
+            guard,
             codec: Arc::new(CodecStats::default()),
             input: Arc::new(InputStats::default()),
             active: AtomicUsize::new(0),
@@ -211,9 +213,7 @@ impl Sessions {
             .with_sound_factory(sound)
             .build();
         if let Some(v) = &self.validator {
-            server.set_credential_validator(Some(
-                Arc::clone(v) as Arc<dyn ironrdp_server::CredentialValidator>
-            ));
+            server.set_credential_validator(Some(Arc::clone(v)));
         }
         server.enable_autodetect();
 

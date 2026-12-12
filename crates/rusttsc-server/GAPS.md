@@ -51,10 +51,71 @@
 
 ## 6. NLA / CredSSP 的账号范围
 
-- **现状**：`nla.enabled=true` 时广告 HYBRID，走 TLS + CredSSP（NTLM）。`ironrdp-acceptor` 的服务端 CredSSP 用**预置 AuthIdentity** 做 NTLM 应答，也就是「配置账号」而不是本机 SAM/AD。
-- **后果**：配置之外的账号即使在本机存在也过不了 NLA；反过来，配置账号的口令必须与客户端输入一致。
-- **替代**：要对全域账号鉴权需要服务端 `AcquireCredentialsHandle`/`AcceptSecurityContext`（SSPI）或 `LogonUser` + 自定义 credential validator，本 crate 目前只做了 `LogonUserW` 的启动期账号存在性校验（`auth.verify_local_account`）。
-- 纯 TLS 模式下用 `ExactMatchCredentialValidator` 做用户名/口令精确匹配；**未配置账号时不校验**（等同于信任任何完成 TLS 的客户端），要严格请配 `auth.user` 或开 NLA。
+### 已做
+
+- **纯 TLS 路径改成真鉴权 + 默认拒绝**（`auth.rs` 的 `ServerAuth`，由 `nla::validator` 装配）。
+  校验顺序：
+  1. `auth.user` 非空时先比配置账号（沿用原来的精确匹配；用户名按 ASCII 大小写不敏感比，
+     域仍然精确且空域归一成 `None`）——**这一步仍然是本次改动的行为主体**，
+     它的作用是把老部署（配了单一账号又不想改配置文件）的行为保持不变；
+  2. 配置之外的账号落到本机账号：Windows 上 `LogonUserW` + `LOGON32_LOGON_NETWORK`
+     （`logon::logon_check` → `win::account_win::logon_user`），真的校验用户名/口令；
+  3. 两步都不行时，只有 `auth.allow_anonymous = true` 才放行。
+- **默认行为改严**：`auth.allow_anonymous` 默认 `false`。改动前「没配账号 = 不校验 = 信任任何
+  完成 TLS 的客户端」，现在没配账号会默认拒绝，必须显式开开关才回到老行为。
+- **失败原因分类**（`logon.rs` 的 `classify`，纯函数，任何平台可测）：
+  `ERROR_LOGON_FAILURE` / `ERROR_ACCOUNT_LOCKED_OUT` / `ERROR_PASSWORD_EXPIRED` /
+  `ERROR_PASSWORD_MUST_CHANGE` / `ERROR_ACCOUNT_DISABLED` / `ERROR_ACCOUNT_RESTRICTION` /
+  `ERROR_INVALID_LOGON_HOURS` / `ERROR_LOGON_TYPE_NOT_GRANTED` /
+  `ERROR_INVALID_LOGON_TYPE`，其余原样带 `Other(code)`。
+  **锁定、过期、禁用不再混进「口令错」**：`classify(1909) != classify(1326)`，且有单测钉住。
+- **限速接到新路径上**：`ServerAuth` 与连接层共用同一个 `Arc<LoginGuard>`（`Sessions::with_hub`
+  里只建一次），接受即 `success`、拒绝即 `fail`，判定口径就是 `auth.max_fails` /
+  `fail_window_sec` / `lock_sec`，没有新增一套计数。
+- **NLA 启动期提示**：`nla.enabled` 时若 `auth.verify_local_account` 为真，用同一套分类校验
+  配置账号（早失败）；无论是否校验都打一条 `nla enabled: credssp answers ntlm with the
+  configured account only`，避免运维以为它认本机账号库。
+
+### 仍受限（NLA 路径）
+
+- **NLA（HYBRID）路径本来想接 SSPI accept 侧，结论是接不上**，证据：
+  - `ironrdp-acceptor-0.10.0/src/credssp.rs:46` 的 `CredentialsProxyImpl<'a>` 是**私有**类型，
+    只有 `credentials: &'a AuthIdentity` 一个字段；`:105` 的 `CredsspSequence::init` 是唯一构造
+    入口，`:111` 直接 `CredentialsProxyImpl::new(creds)`，**没有任何注入自定义 CredentialsProxy
+    的参数或 trait 对象**。`CredsspSequence` 本身是公有的，但字段私有、也没有 `new`，
+    外部无法换掉里面的 proxy。
+  - `:59` 的 `auth_data_by_user` 就是从预置 `AuthIdentity` 里掏口令，`sspi-0.23.0` 是纯 Rust NTLM
+    （`credssp/mod.rs:42` 的 `CredentialsProxy` 拿到的就是明文口令），**不碰本机 SAM/AD**。
+  - 上层 `ironrdp-server-0.13.0/src/server.rs:815` 用 `Acceptor::new(..., self.creds.clone())` 把
+    配置账号喂给 acceptor，`:877` 的 Hybrid 分支自己调 `accept_credssp`，**这条链路没有可插的钩子**；
+    `credssp.rs` 里也没有公开的 accept 侧 context 接口，只有 `CredSspServer::new` 这一个入口，
+    而它要的就是一组 `AuthIdentity`。
+- 因此 **NLA 仍然只认配置账号**：配置之外的账号即使在本机真实存在也过不了 NLA，配置账号的口令
+  也必须与客户端输入一致。`auth.password` 在 NLA 下是**必需项**，缺了直接启动报错
+  （错误文案已改成说明原因：acceptor 拿它做 NTLM 应答）。
+- 改不动的条件：ironrdp 那一代（acceptor 0.10 / server 0.13 / connector 0.10）版本钉死，
+  picky 冲突，不能靠升级依赖拿接缝；在 `crates/rusttsc-server/**` 范围内也没有绕过它的办法
+  ——要让 NLA 认本机账号，只能等上游给出可注入的 CredentialsProxy，或本 crate 自己重写
+  CredSSP accept 侧（工作量等于再实现一个 acceptor）。
+- **客户端看到的错误文本仍然只是泛化的拒绝**：`CredentialValidator`（`ironrdp-server-0.13.0/
+  src/server.rs:190`）只允许返回 `Accept/Reject`，拒绝路径固定发
+  `ServerSetErrorInfoPdu(ServerDeniedConnection)`（同文件 `:1356`），没有携带原因的位置；
+  纯 TLS 路径的细分原因（账号不存在 / 口令错 / 锁定 / 过期 / 禁用）落在**服务端 warn 日志**里
+  （`credentials rejected: … win32=…`），不是线路上的文本。NLA 路径由 sspi 决定 NTSTATUS，
+  本 crate 也改不了。
+- **`auth.max_fails` 的计数口径**：`CredentialValidator::validate` 只拿到
+  `Credentials { username, password, domain }`，**拿不到客户端来源 IP**，所以凭据校验的失败
+  计入 `LoginGuard` 的全局桶（键是 `IpAddr::UNSPECIFIED`）；连接层的每 IP 桶仍然照旧按来源 IP
+  计。也就是说校验失败达到 `max_fails` 时是**全局锁定**，比按 IP 更严。
+
+### 已做的替代/落点
+
+- 纯 TLS 路径已经能对**本机真实账号**鉴权（第 1 条），这是能在本 crate 范围内拿到的最大范围。
+- `auth.verify_local_account` 保留，作用从「配置账号存在性校验」细化为「按错误码分类的启动期校验」，
+  日志会写清是锁定还是口令错。
+- 要全域账号鉴权（含 NLA）需要服务端 `AcquireCredentialsHandleW` / `AcceptSecurityContext`（SSPI）
+  或上游可注入的 `CredentialsProxy`；本 crate 已把凭据决策集中到 `auth::ServerAuth`，
+  将来换实现只动这一个文件。
 
 ## 7. Progressive / EGFX / H.264 编码器
 
