@@ -478,3 +478,34 @@ t=240s  srv WS=29.6M CPU=93.0s   gui WS=46.9M CPU=121.1s
 
 **仍未测**：分钟以上的更长会话（本轮 5 分钟够说明无泄漏趋势，但没到小时级）；
 断线重连；以及网络中断恢复。
+
+## 18. 动态分辨率：拖动窗口真的改了远端尺寸（端到端实测）
+
+§13 之后两端都实现了 DisplayControl 的 MonitorLayout（客户端发、服务端 `request_layout` 收），
+本轮第一次拿到端到端证据。做法：服务端窗口模式采集一个持续刷新的 `powershell` 窗口，
+客户端 `--self-test 120000`，连上后用 `SetWindowPos` 把 GUI 窗口从 `1024x768` 改到 `700x500`。
+
+服务端原样日志（只摘关键行）：
+
+```
+DEBUG client asked for a larger desktop than this machine has; sending native size wanted=1024x768 native=640x861
+DEBUG desktop size negotiated want=Size { w: 640, h: 768 } screen=Size { w: 540, h: 861 }
+DEBUG client asked for a larger desktop than this machine has; sending native size wanted=2560x1600 native=640x861
+DEBUG desktop resize requested want=Size { w: 640, h: 861 } curr=Size { w: 640, h: 768 }
+DEBUG Display resize desktop_size=DesktopSize { width: 640, height: 861 }
+DEBUG End of client loop: Ok(DeactivationReactivation { desktop_size: DesktopSize { width: 640, height: 861 } })
+```
+
+**这条链路是完整的**：窗口尺寸变化 → GUI 组 MonitorLayout 经 DisplayControl 通道发出 →
+服务端 `request_layout` → 夹紧（本机桌面只有 640x861，客户端要的更大，所以按本机尺寸发）→
+`DisplayUpdate::Resize` → **ironrdp-server 真的执行了 DeactivationReactivation** 并用新尺寸
+重发 Demand Active（日志里能看到重发的那份 `Bitmap { desktop_width: 640, desktop_height: 861,
+desktop_resize_flag: true }`）。
+
+**一处要说明的**：这次实测里客户端请求的尺寸比本机桌面大，所以最终解析到的是**本机桌面尺寸**
+而不是客户端要的尺寸——这恰好走的是「不放大」那条分支，也就是 §17 记的那个策略。要验证
+「往小拖真的变小」需要**客户端窗口小于服务端桌面**的场景；本机桌面只有 640x861（因为服务端
+在采一个被缩放的窗口），而 GUI 的最小客户区比它还大，所以**没测到"变小"那一半**。
+
+结论：**通道、编码、夹紧、推送、DeactivationReactivation 全通，`Ready` 之后的 resize 生效**；
+「客户端窗口小于服务端桌面」的组合未验证。
