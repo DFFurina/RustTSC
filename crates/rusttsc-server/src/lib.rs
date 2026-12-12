@@ -26,6 +26,8 @@ pub mod nla;
 pub mod selftest;
 pub mod service;
 pub mod session;
+#[cfg(test)]
+mod test_alloc;
 pub mod tls;
 
 pub use config::Config;
@@ -33,6 +35,11 @@ pub use error::{Result, ServerError};
 
 /// 日志与审计里用的名字。
 pub const NAME: &str = "rusttsc-server";
+
+/// 测试期挂上计数分配器，让「热路径零分配」这条断言有真数字（判据见 `capture::RectScratch` 的单测）。
+#[cfg(test)]
+#[global_allocator]
+pub static COUNTING_ALLOC: test_alloc::CountingAlloc = test_alloc::CountingAlloc;
 
 /// Windows API 封装。unsafe 只出现在 `win/` 下的文件里，每个文件头写明原因。
 #[cfg(windows)]

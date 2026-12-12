@@ -1,0 +1,40 @@
+﻿session=RDP-Tcp#37 pid=18716 DwmIsCompositionEnabled=1 SM=540x1170
+CreateDXGIFactory1 -> 0x00000000
+adapter 0: Microsoft Basic Render Driver | VendorId=0x1414 DeviceId=0x008C SubSysId=0x00000000 Rev=0 Flags=0x2 DXGI_ADAPTER_FLAG_SOFTWARE
+   DedicatedVideoMemory=0 DedicatedSystemMemory=0 SharedSystemMemory=4294688768 luid=00000000:00006CED
+   GetDesc(DXGI 0) -> 0x00000000 : Microsoft Basic Render Driver
+   output 0: \\.\DISPLAY1 rect=(0,0)-(540,1170) attached=1 rotation=1
+     QI IUnknown     -> 0x00000000 OK
+     QI IDXGIOutput  -> 0x00000000 OK
+     QI IDXGIOutput1 -> 0x00000000 OK
+     QI IDXGIOutput2 -> 0x00000000 OK
+     QI IDXGIOutput3 -> 0x80004002 
+     QI IDXGIOutput4 -> 0x80004002 
+     QI IDXGIOutput5 -> 0x80004002 
+     GetDisplayModeList(B8G8R8A8) count=0
+   EnumOutputs(1) -> 0x887A0002 未找到对象。如果调用 IDXGIFactory::EnumAdaptes，则没有具有指定序号的适配器。 (end)
+adapter 1: Microsoft Basic Render Driver | VendorId=0x1414 DeviceId=0x008C SubSysId=0x00000000 Rev=0 Flags=0x0
+   DedicatedVideoMemory=0 DedicatedSystemMemory=0 SharedSystemMemory=4294688768 luid=00000000:00006C37
+   GetDesc(DXGI 0) -> 0x00000000 : Microsoft Basic Render Driver
+   EnumOutputs(0) -> 0x887A0002 未找到对象。如果调用 IDXGIFactory::EnumAdaptes，则没有具有指定序号的适配器。 (end)
+EnumAdapters1(2) -> 0x887A0002 未找到对象。如果调用 IDXGIFactory::EnumAdaptes，则没有具有指定序号的适配器。 (end)
+
+SUMMARY: 2 adapter(s), 1 output(s) with IDXGIOutput1
+
+DuplicateOutput attempts (device x output):
+  adapter 0 output 0 | NULL adapter / HARDWARE / BGRA / 11_0      DuplicateOutput -> 0x887A0001 应用程序进行了无效的调用。调用的参数或某对象的状态不正确。
+
+启用 D3D 调试层以便通过调试消息查看详细信息。
+  adapter 0 output 0 | NULL adapter / WARP / BGRA / 11_0          DuplicateOutput -> 0x887A0001 应用程序进行了无效的调用。调用的参数或某对象的状态不正确。
+
+启用 D3D 调试层以便通过调试消息查看详细信息。
+  adapter 0 output 0 | NULL adapter / HARDWARE / no flag / 11_0   DuplicateOutput -> 0x887A0001 应用程序进行了无效的调用。调用的参数或某对象的状态不正确。
+
+启用 D3D 调试层以便通过调试消息查看详细信息。
+  adapter 0 output 0 | NULL adapter / HARDWARE / BGRA / 11_1,11_0,10_1 DuplicateOutput -> 0x887A0001 应用程序进行了无效的调用。调用的参数或某对象的状态不正确。
+
+启用 D3D 调试层以便通过调试消息查看详细信息。
+  adapter 0 output 0 | this adapter / UNKNOWN / BGRA / 11_0       DuplicateOutput -> 0x887A0001 应用程序进行了无效的调用。调用的参数或某对象的状态不正确。
+
+启用 D3D 调试层以便通过调试消息查看详细信息。
+  adapter 0 output 0 | this adapter / HARDWARE / BGRA / 11_0      device -> 0x80070057 参数错误。

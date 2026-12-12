@@ -22,7 +22,7 @@ use tokio::time::timeout;
 use tracing::{debug, info, warn};
 
 use crate::caps::CapsPlan;
-use crate::capture::{diff_blocks, merge_blocks, scale_bgra, Hub, Subscription};
+use crate::capture::{scale_bgra, Hub, RectScratch, Subscription};
 use crate::codec::{profile, CodecStats, EncoderProfile, FrameSet};
 use crate::config::{Config, ScaleMode};
 use crate::error::{Result, ServerError};
@@ -524,6 +524,9 @@ impl Pump {
         prev.mark_full();
         let mut min_gap = self.profile.send_gap();
         let mut last_sent = Instant::now() - min_gap;
+        // 脏区缓冲跨帧复用：diff 与 merge 原先每次调用各建几个 `Vec`，
+        // 整屏变化时每帧几百次堆分配。见 capture::RectScratch。
+        let mut scratch = RectScratch::default();
 
         while let Some(native) = self.sub.next().await {
             let mut dst = match frames.take_dst() {
@@ -534,8 +537,8 @@ impl Pump {
                 }
             };
             scale_bgra(&native, &mut dst, self.cfg.scale);
-            let blocks = diff_blocks(&prev, &dst, 16);
-            if blocks.is_empty() {
+            scratch.diff(&prev, &dst, 16);
+            if scratch.blocks().is_empty() {
                 frames.give_dst(dst);
                 continue;
             }
@@ -545,7 +548,7 @@ impl Pump {
                 frames.give_dst(dst);
                 continue;
             }
-            let rects = merge_blocks(&blocks);
+            scratch.merge();
             let mut sent_bytes: u64 = 0;
             let mut cnt: u64 = 0;
             let t0 = Instant::now();
@@ -559,7 +562,7 @@ impl Pump {
             // `data` 逐矩形读，不关心它在哪个分配里。
             let mut frame_buf: Vec<u8> = Vec::new();
             let mut spans: Vec<(usize, usize, u32, u32, u32, u32)> = Vec::new();
-            for r in rects {
+            for r in scratch.merged() {
                 let x = r.x.max(0) as u32;
                 let y = r.y.max(0) as u32;
                 let w = r.w.min(dst.w.saturating_sub(x));

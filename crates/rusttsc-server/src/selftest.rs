@@ -24,6 +24,8 @@ use crate::error::{Result, ServerError};
 pub enum Cmd {
     /// 探测 GPU 路径并打印回退结果。
     Gpu,
+    /// 枚举 adapter/output 并逐组合试 DuplicateOutput，打印每个组合的错误码。
+    Dxgi,
     /// 真实采屏计时。
     Capture,
     /// 合成 1080p 帧做缩放/脏区/拷贝计时。
@@ -43,6 +45,7 @@ impl Cmd {
     pub fn parse(s: &str) -> Option<Self> {
         match s {
             "gpu" => Some(Self::Gpu),
+            "dxgi" => Some(Self::Dxgi),
             "capture" => Some(Self::Capture),
             "pipeline" => Some(Self::Pipeline),
             "encode" => Some(Self::Encode),
@@ -85,6 +88,7 @@ pub fn sample_process() -> ProcSample {
 pub fn run(cmd: Cmd, frames: usize, secs: u64, window: Option<&str>) -> Result<()> {
     match cmd {
         Cmd::Gpu => gpu(),
+        Cmd::Dxgi => dxgi(),
         Cmd::Capture => capture(frames, window),
         Cmd::Pipeline => pipeline(frames, window),
         Cmd::Encode => encode(frames, window),
@@ -92,6 +96,7 @@ pub fn run(cmd: Cmd, frames: usize, secs: u64, window: Option<&str>) -> Result<(
         Cmd::Idle => idle(secs, window),
         Cmd::All => {
             gpu()?;
+            dxgi()?;
             capture(frames, window)?;
             pipeline(frames, window)?;
             encode(frames, window)?;
@@ -141,6 +146,41 @@ pub fn gpu() -> Result<()> {
         Err(e) => println!("forced_fallback_error={e}"),
     }
     Ok(())
+}
+
+/// 枚举 adapter/output 并逐组合试 Desktop Duplication，打印每个组合的错误码。
+///
+/// 用于判定 DuplicateOutput 失败到底是调用方式还是环境：输出里能看到本机有几个
+/// adapter/output、各自是什么、以及每个组合上 DuplicateOutput 的具体 HRESULT。
+pub fn dxgi() -> Result<()> {
+    #[cfg(windows)]
+    {
+        let p = crate::win::capture_win::dxgi_probe();
+        println!("dxgi_adapters_outputs={}", p.env.len());
+        for line in &p.env {
+            println!("dxgi_env={line}");
+        }
+        println!("dxgi_combinations={}", p.attempts.len());
+        for line in &p.attempts {
+            println!("dxgi_attempt={line}");
+        }
+        match p.outcome {
+            Ok(src) => {
+                println!("dxgi_result=available");
+                println!("dxgi_backend={}", src.backend());
+                println!("dxgi_size={}x{}", src.size().w, src.size().h);
+            }
+            Err(e) => {
+                println!("dxgi_result=unavailable");
+                println!("dxgi_error={e}");
+            }
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        Err(ServerError::Unsupported("dxgi probe requires Windows".into()))
+    }
 }
 
 /// 真实采屏计时。
@@ -826,6 +866,7 @@ mod tests {
     #[test]
     fn cmd_parsing() {
         assert_eq!(Cmd::parse("gpu"), Some(Cmd::Gpu));
+        assert_eq!(Cmd::parse("dxgi"), Some(Cmd::Dxgi));
         assert_eq!(Cmd::parse("pipeline"), Some(Cmd::Pipeline));
         assert_eq!(Cmd::parse("encode"), Some(Cmd::Encode));
         assert_eq!(Cmd::parse("nope"), None);

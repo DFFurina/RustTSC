@@ -87,31 +87,148 @@ pub fn probe_gpu() -> Result<Box<dyn FrameSource>> {
     }
 }
 
+/// 脏区计算的复用缓冲。
+///
+/// 用在哪：`Pump` 每帧都要跑一次 diff + merge。`Pump` 传的块边长是 16，1080p 整屏变化
+/// 时块列表是 1920/16 × ⌈1080/16⌉ = 8160 项，原来每次调用新建 3~4 个 `Vec`，也就是
+/// 每帧上千次 `Rect` 拷贝加十几次扩容，和 AGENTS.md「性能关键路径不许有堆分配」冲突。
+/// 这四个 `Vec` 由调用方持有、跨帧复用容量，稳态调用（同样的输入规模）一次分配都不做。
+///
+/// 边界：输入本来就按排序键有序时跳过排序，这是稳态零分配的前提；输入无序时仍走
+/// 一次稳定排序，而 std 的稳定排序内部会申请 n/2 的临时缓冲，那次分配不在本 crate
+/// 能控制的范围（见 GAPS.md 第 21 条）。
+#[derive(Debug, Default)]
+pub struct RectScratch {
+    /// 未合并的块（[`Self::diff`] 的输出）。
+    blocks: Vec<Rect>,
+    /// 排序副本。
+    sorted: Vec<Rect>,
+    /// 同宽行带。
+    rowband: Vec<Rect>,
+    /// 合并结果（[`Self::merged`]）。
+    out: Vec<Rect>,
+}
+
+impl RectScratch {
+    /// 逐块比较两帧，结果进 [`Self::blocks`]。
+    pub fn diff(&mut self, prev: &Frame, cur: &Frame, blk: u32) {
+        self.blocks.clear();
+        let blk = blk.max(1);
+        if prev.data.len() != cur.data.len() || prev.stride != cur.stride {
+            self.blocks.push(cur.bounds());
+            return;
+        }
+        let mut y = 0u32;
+        while y < cur.h {
+            let rows = blk.min(cur.h - y);
+            let mut x = 0u32;
+            while x < cur.w {
+                let cols = blk.min(cur.w - x);
+                if block_differs(prev, cur, x, y, cols, rows) {
+                    self.blocks.push(Rect::new(x as i32, y as i32, cols, rows));
+                }
+                x += blk;
+            }
+            y += blk;
+        }
+    }
+
+    /// 把 [`Self::blocks`] 合并成行带矩形，结果进 [`Self::merged`]。
+    pub fn merge(&mut self) {
+        self.sorted.clear();
+        self.sorted.extend_from_slice(&self.blocks);
+        self.run_merge();
+    }
+
+    /// 合并任意矩形列表，结果进 [`Self::merged`]（[`merge_blocks`] 的复用版）。
+    pub fn merge_from(&mut self, rects: &[Rect]) {
+        self.sorted.clear();
+        self.sorted.extend_from_slice(rects);
+        self.run_merge();
+    }
+
+    /// 未合并的块列表。
+    pub fn blocks(&self) -> &[Rect] {
+        &self.blocks
+    }
+
+    /// 合并结果。
+    pub fn merged(&self) -> &[Rect] {
+        &self.out
+    }
+
+    /// 四个缓冲的容量，单测用它判断跨帧有没有重新分配。
+    pub fn capacities(&self) -> [usize; 4] {
+        [
+            self.blocks.capacity(),
+            self.sorted.capacity(),
+            self.rowband.capacity(),
+            self.out.capacity(),
+        ]
+    }
+
+    /// 合并核心：按 `(y,h,x)` 排一次，同一行带内相邻的块合成一条，再按 `(y,x)` 做列向合并。
+    ///
+    /// 语义与上一版 `merge_blocks` 完全一致，只多做一件事：序列已经有序时不调用排序
+    /// （稳定排序对已有序序列是恒等变换）。
+    fn run_merge(&mut self) {
+        if self.sorted.len() <= 1 {
+            self.out.clear();
+            self.out.extend_from_slice(&self.sorted);
+            return;
+        }
+        if !self.sorted.is_sorted_by_key(|r| (r.y, r.h, r.x)) {
+            self.sorted.sort_by_key(|r| (r.y, r.h, r.x));
+        }
+        self.rowband.clear();
+        for i in 0..self.sorted.len() {
+            let r = self.sorted[i];
+            match self.rowband.iter_mut().find(|m| {
+                m.y == r.y && m.h == r.h && r.x <= m.right() + 1 && m.x <= r.right() + 1
+            }) {
+                Some(m) => {
+                    let left = m.x.min(r.x);
+                    let right = m.right().max(r.right());
+                    m.x = left;
+                    m.w = (right - left) as u32;
+                }
+                None => self.rowband.push(r),
+            }
+        }
+        if !self.rowband.is_sorted_by_key(|r| (r.y, r.x)) {
+            self.rowband.sort_by_key(|r| (r.y, r.x));
+        }
+        self.out.clear();
+        for i in 0..self.rowband.len() {
+            let r = self.rowband[i];
+            match self.out.last_mut() {
+                Some(m) if m.x == r.x && m.w == r.w && m.y + m.h as i32 == r.y => {
+                    m.h += r.h;
+                }
+                _ => self.out.push(r),
+            }
+        }
+    }
+
+    /// 取出块列表（缓冲随之作废）。
+    fn take_blocks(&mut self) -> Vec<Rect> {
+        std::mem::take(&mut self.blocks)
+    }
+
+    /// 取出合并结果（缓冲随之作废）。
+    fn take_merged(&mut self) -> Vec<Rect> {
+        std::mem::take(&mut self.out)
+    }
+}
+
 /// 逐块比较两帧，返回块对齐的脏区（未合并）。
 ///
 /// `blk` 为块边长（像素），16 是常用值：太小则矩形碎片多，太大则发送过量像素。
+/// 每帧调用的热路径用 [`RectScratch::diff`] 复用缓冲，这个函数每次新建一份，留给自检与单测。
 pub fn diff_blocks(prev: &Frame, cur: &Frame, blk: u32) -> Vec<Rect> {
-    let blk = blk.max(1);
-    if prev.data.len() != cur.data.len() || prev.stride != cur.stride {
-        return vec![cur.bounds()];
-    }
-    let bpp = cur.fmt.bpp();
-    let mut out = Vec::new();
-    let mut y = 0u32;
-    while y < cur.h {
-        let rows = blk.min(cur.h - y);
-        let mut x = 0u32;
-        while x < cur.w {
-            let cols = blk.min(cur.w - x);
-            if block_differs(prev, cur, x, y, cols, rows) {
-                out.push(Rect::new(x as i32, y as i32, cols, rows));
-            }
-            x += blk;
-        }
-        y += blk;
-    }
-    let _ = bpp;
-    out
+    let mut scratch = RectScratch::default();
+    scratch.diff(prev, cur, blk);
+    scratch.take_blocks()
 }
 
 /// 单块比较：逐行按字节比，长度按实际块宽（不是对齐宽度）。
@@ -131,38 +248,12 @@ fn block_differs(prev: &Frame, cur: &Frame, x: u32, y: u32, cols: u32, rows: u32
 }
 
 /// 把块对齐的脏区合并成行带矩形：同一行带内相邻的块合成一条，再合并上下相邻行带。
+///
+/// 每帧调用的热路径用 [`RectScratch::merge_from`] / [`RectScratch::merge`] 复用缓冲。
 pub fn merge_blocks(rects: &[Rect]) -> Vec<Rect> {
-    if rects.len() <= 1 {
-        return rects.to_vec();
-    }
-    let mut sorted: Vec<Rect> = rects.to_vec();
-    sorted.sort_by_key(|r| (r.y, r.h, r.x));
-    let mut rowband: Vec<Rect> = Vec::with_capacity(sorted.len());
-    for r in sorted {
-        match rowband
-            .iter_mut()
-            .find(|m| m.y == r.y && m.h == r.h && r.x <= m.right() + 1 && m.x <= r.right() + 1)
-        {
-            Some(m) => {
-                let left = m.x.min(r.x);
-                let right = m.right().max(r.right());
-                m.x = left;
-                m.w = (right - left) as u32;
-            }
-            None => rowband.push(r),
-        }
-    }
-    rowband.sort_by_key(|r| (r.y, r.x));
-    let mut out: Vec<Rect> = Vec::with_capacity(rowband.len());
-    for r in rowband {
-        match out.last_mut() {
-            Some(m) if m.x == r.x && m.w == r.w && m.y + m.h as i32 == r.y => {
-                m.h += r.h;
-            }
-            _ => out.push(r),
-        }
-    }
-    out
+    let mut scratch = RectScratch::default();
+    scratch.merge_from(rects);
+    scratch.take_merged()
 }
 
 /// 缩放 BGRA 帧。尺寸相同时直接拷贝。
@@ -641,6 +732,173 @@ mod tests {
         assert_eq!(
             merged,
             vec![Rect::new(0, 0, 32, 16), Rect::new(0, 16, 16, 16)]
+        );
+    }
+
+    /// 合并的上一版实现（每次新建 3 个 `Vec`）原样留在这里当判据：
+    /// 复用版必须与它逐项相同，见 `scratch_merge_matches_the_old_implementation`。
+    fn merge_blocks_reference(rects: &[Rect]) -> Vec<Rect> {
+        if rects.len() <= 1 {
+            return rects.to_vec();
+        }
+        let mut sorted: Vec<Rect> = rects.to_vec();
+        sorted.sort_by_key(|r| (r.y, r.h, r.x));
+        let mut rowband: Vec<Rect> = Vec::with_capacity(sorted.len());
+        for r in sorted {
+            match rowband
+                .iter_mut()
+                .find(|m| m.y == r.y && m.h == r.h && r.x <= m.right() + 1 && m.x <= r.right() + 1)
+            {
+                Some(m) => {
+                    let left = m.x.min(r.x);
+                    let right = m.right().max(r.right());
+                    m.x = left;
+                    m.w = (right - left) as u32;
+                }
+                None => rowband.push(r),
+            }
+        }
+        rowband.sort_by_key(|r| (r.y, r.x));
+        let mut out: Vec<Rect> = Vec::with_capacity(rowband.len());
+        for r in rowband {
+            match out.last_mut() {
+                Some(m) if m.x == r.x && m.w == r.w && m.y + m.h as i32 == r.y => {
+                    m.h += r.h;
+                }
+                _ => out.push(r),
+            }
+        }
+        out
+    }
+
+    /// xorshift64：测试里要可复现的乱序输入。
+    fn next_rand(state: &mut u64) -> u64 {
+        let mut x = *state;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        *state = x;
+        x
+    }
+
+    #[test]
+    fn scratch_merge_matches_the_old_implementation() {
+        let mut scratch = RectScratch::default();
+        let mut seed = 0x2545_f491_4f6c_dd1du64;
+        for case in 0..128 {
+            let n = (next_rand(&mut seed) % 48) as usize;
+            let mut input = Vec::with_capacity(n);
+            for _ in 0..n {
+                let x = ((next_rand(&mut seed) % 6) * 16) as i32;
+                let y = ((next_rand(&mut seed) % 6) * 16) as i32;
+                let w = 16 * (1 + (next_rand(&mut seed) % 2) as u32);
+                let h = 16 * (1 + (next_rand(&mut seed) % 2) as u32);
+                input.push(Rect::new(x, y, w, h));
+            }
+            scratch.merge_from(&input);
+            assert_eq!(
+                scratch.merged(),
+                merge_blocks_reference(&input).as_slice(),
+                "case {case} input={input:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn scratch_diff_matches_the_free_functions() {
+        let a = frame(64, 64, 0);
+        let mut b = frame(64, 64, 0);
+        for x in 0..8usize {
+            b.data[16 * b.stride + x] = 9;
+            b.data[32 * b.stride + 32 + x] = 9;
+        }
+        let mut scratch = RectScratch::default();
+        scratch.diff(&a, &b, 16);
+        assert_eq!(scratch.blocks(), diff_blocks(&a, &b, 16).as_slice());
+        scratch.merge();
+        assert_eq!(scratch.merged(), merge_blocks(scratch.blocks()).as_slice());
+    }
+
+    #[test]
+    fn merge_reuses_buffers_instead_of_allocating() {
+        let mut input = Vec::new();
+        for y in 0..8i32 {
+            for x in 0..32i32 {
+                input.push(Rect::new(x * 16, y * 16, 16, 16));
+            }
+        }
+        let mut scratch = RectScratch::default();
+        let (warm, _) = crate::test_alloc::count_allocs(|| scratch.merge_from(&input));
+        let caps = scratch.capacities();
+        let (again, _) = crate::test_alloc::count_allocs(|| scratch.merge_from(&input));
+        assert!(warm > 0, "the counter must see the first call's allocations");
+        assert_eq!(again, 0, "reusing the scratch must not allocate again");
+        assert_eq!(scratch.capacities(), caps, "capacities must not grow");
+        assert_eq!(scratch.merged().len(), 1);
+        assert_eq!(scratch.merged()[0], Rect::new(0, 0, 512, 128));
+        // 实测数字，配合 `cargo test -- --nocapture` 看。
+        println!(
+            "merge_reuse blocks={} first_allocs={warm} again_allocs={again} caps={caps:?}",
+            input.len()
+        );
+    }
+
+    #[test]
+    fn full_1080p_frame_change_reuses_buffers() {
+        // 真实规模：整屏变化时 diff 的输出是 16 px 块组成的 8160 项列表。
+        let a = frame(1920, 1080, 0);
+        let mut b = frame(1920, 1080, 0);
+        b.data.fill(0x20);
+        let mut scratch = RectScratch::default();
+        let (first, _) = crate::test_alloc::count_allocs(|| {
+            scratch.diff(&a, &b, 16);
+            scratch.merge();
+        });
+        let caps = scratch.capacities();
+        let (again, _) = crate::test_alloc::count_allocs(|| {
+            scratch.diff(&a, &b, 16);
+            scratch.merge();
+        });
+        assert_eq!(scratch.blocks().len(), 120 * 68);
+        assert_eq!(scratch.merged().len(), 1);
+        assert!(first > 0, "the counter must see the first full frame");
+        assert_eq!(again, 0, "a warm full frame must not allocate");
+        assert_eq!(scratch.capacities(), caps);
+        // 实测数字，配合 `cargo test -- --nocapture` 看。
+        println!(
+            "full_frame_reuse blocks={} first_allocs={first} again_allocs={again} caps={caps:?}",
+            scratch.blocks().len()
+        );
+    }
+
+    #[test]
+    fn frame_path_reuses_buffers_instead_of_allocating() {
+        let a = frame(256, 256, 0);
+        let mut b = frame(256, 256, 0);
+        for (x, y) in [(0usize, 0usize), (64, 64), (128, 16), (240, 240)] {
+            for i in 0..8usize {
+                b.data[y * b.stride + x * 4 + i] = 9;
+            }
+        }
+        let mut scratch = RectScratch::default();
+        let (warm, _) = crate::test_alloc::count_allocs(|| {
+            scratch.diff(&a, &b, 16);
+            scratch.merge();
+        });
+        let caps = scratch.capacities();
+        let (again, _) = crate::test_alloc::count_allocs(|| {
+            scratch.diff(&a, &b, 16);
+            scratch.merge();
+        });
+        assert!(warm > 0, "the counter must see the first frame's allocations");
+        assert_eq!(again, 0, "a warm frame must not allocate");
+        assert_eq!(scratch.capacities(), caps);
+        assert_eq!(scratch.blocks().len(), 4);
+        assert_eq!(scratch.merged().len(), 4);
+        // 实测数字，配合 `cargo test -- --nocapture` 看。
+        println!(
+            "frame_reuse size={}x{} first_allocs={warm} again_allocs={again} caps={caps:?}",
+            a.w, a.h
         );
     }
 

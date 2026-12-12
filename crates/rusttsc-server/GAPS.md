@@ -27,9 +27,49 @@
 
 ## 2. Desktop Duplication（DXGI）路径
 
-- **现状**：实现完整（建 D3D11 设备 → `DuplicateOutput` → `AcquireNextFrame` → staging 纹理 `Map` → 拷 rows），但**本机不稳定**：同一台机器上 `DuplicateOutput` 时而成功、时而 `E_INVALIDARG(0x80070057)`。默认 `capture.backend = gdi`，`auto` 才会探测。
-- **回退**：探测失败时打 `INFO gpu path unavailable, falling back to gdi software path reason=…` 并改用 GDI；单测 `capture::tests::fallback_logs_and_uses_gdi` 覆盖该分支，`selftest gpu` 用注入失败探测复现了规定日志。
-- **未做**：DXGI 路径的长稳验证（连续多小时、分辨率切换、会话锁定/解锁、`DXGI_ERROR_ACCESS_LOST` 后重建 duplication）。目前 `ACCESS_LOST` 会直接冒泡成采集错误并重试下一轮，没有重建 duplication 对象。
+- **现状（2026-12-12 定论：是环境限制，不是调用方式）**：实现完整（建 D3D11 设备 → 枚举
+  adapter/output → `DuplicateOutput` → `AcquireNextFrame` → staging 纹理 `Map` → 拷 rows），
+  **本机拿不到 duplication**：`DuplicateOutput` 在本机所有 (adapter, output) 组合上都失败。
+- **判定依据（原始枚举见 `tools/dxgi_probe_out.txt`，脚本 `tools/dxgi_probe.py` 不依赖编译）**：
+  1. 本机只有 1 个真 output，挂在 adapter 0 上，而 adapter 0 是
+     `Microsoft Basic Render Driver`（`VendorId=0x1414`、`DeviceId=0x008C`、
+     `Flags=0x2 DXGI_ADAPTER_FLAG_SOFTWARE`，显存 0）；adapter 1 是同一个软件适配器且
+     `EnumOutputs(0)` 直接返回 `0x887A0002 DXGI_ERROR_NOT_FOUND`。也就是说**没有硬件 WDDM 显示
+     适配器**，桌面由虚拟显示适配器提供（`Microsoft 基本显示适配器`，
+     `Service=BasicDisplay`、`display.inf`、驱动日期 2006/6/21，即微软基本显示驱动，不带 3D）。
+  2. 该 output 的 `GetDisplayModeList(B8G8R8A8)` 数量为 **0**，且只支持到 `IDXGIOutput2`
+     （`IDXGIOutput3/4/5` 均 `E_NOINTERFACE`）—— 这是「不是真显示输出」的典型形态。
+  3. 7 种设备组合（`NULL`/指定 adapter × `HARDWARE`/`WARP`/`UNKNOWN` × `BGRA`/无 flag ×
+     单档/多档 feature level）在同一个 output 上一致返回 `0x887A0001 DXGI_ERROR_INVALID_CALL`；
+     同一设备连试 5 次同样失败，换采集线程仍失败。**改参数没有任何一次能建起来**。
+  4. 顺带确认调用方式本身没错：C 语义下「指定 adapter 却传 `HARDWARE`/`WARP` 档」确实是
+     `E_INVALIDARG`（本机实测 `adapter0/HARDWARE` 与 `adapter0/WARP` 建设备就 `0x80070057`），
+     规范做法是 `adapter + D3D_DRIVER_TYPE_UNKNOWN` —— 这条在本机**建设备成功**，但
+     `DuplicateOutput` 仍是同一个 `DXGI_ERROR_INVALID_CALL`。
+- **windows 0.58 与 Python ctypes 都会失败，只有错误码不同**：`selftest gpu` 连跑 5 次稳定报
+  `duplicate output: 参数错误。 (0x80070057)`，而同一时刻 Python ctypes 精确复刻同一调用参数
+  （FL 11_0 单档、`BGRA_SUPPORT`、`NULL` adapter）稳定拿到 `0x887A0001`。两者都是失败，
+  结论不依赖具体码值；**Rust 侧那个 `0x80070057` 的来源没有查清**（见下「未查清」）。
+- **已做（本次，@dxgi-capture）**：
+  1. `DxgiSource::open` 改成**枚举全部 adapter/output、逐组合试 `DuplicateOutput`**，
+     而不是只看 `adapter 0 / output 0`；第一个建起来的组合就用来采集（顺带修掉了
+     「多显示器机器上只认 adapter 0 output 0」的隐患）。
+  2. 失败信息**改成可诊断**：报出本机有几个 adapter/output、各自是什么、每个组合的错误码。
+     实测输出（`selftest dxgi`，见下）把 adapter 名、`VendorId`、`Flags`、output 名、分辨率、
+     `AttachedToDesktop` 与每个组合的 HRESULT 都写进 `dxgi_error=` 一行。
+  3. 新增 `selftest dxgi`：只用现成的二进制就能打出上面那份枚举证据（不用编译、不用装工具）。
+- **回退**：探测失败时打 `INFO gpu path unavailable, falling back to gdi software path reason=…`
+  并改用 GDI；单测 `capture::tests::fallback_logs_and_uses_gdi` 覆盖该分支，`selftest gpu` 用注入
+  失败探测复现了规定日志；新增单测 `dxgi_probe_error_names_the_adapter` 钉住「报错必须带 adapter」。
+- **未做**：DXGI 路径的长稳验证（连续多小时、分辨率切换、会话锁定/解锁、
+  `DXGI_ERROR_ACCESS_LOST` 后重建 duplication）。目前 `ACCESS_LOST` 会直接冒泡成采集错误并重试
+  下一轮，没有重建 duplication 对象。**没有在真硬件/WDDM 机器上验证过这条路径能跑起来**。
+- **未查清**：为什么仓库二进制报 `E_INVALIDARG(0x80070057)`、而 Python 复刻同一调用报
+  `DXGI_ERROR_INVALID_CALL(0x887A0001)`。已排除：IID（用仓库依赖 windows-0.58 里的真值
+  `{00CDDEA8-939B-4B83-A340-A685226666CC}`）、COM 套间（STA/MTA 都试过）、线程、feature level
+  数组、device flag、adapter 参数。两者都失败，故不影响本条的结论；但下次在别的机器上再看到
+  这个码时，别把它当成「语法错」。
+
 
 ## 3. 多显示器、动态分辨率、RemoteApp
 
@@ -325,3 +365,61 @@
 - **同一个问题的另一条路（不需要改代码）**：`codec.rfx=false` + `codec.image_rfx=false` +
   `codec.nsc=false` 会把编码器落到原始位图（`NoneHandler` 只做行倒序拷贝）。第 14 条记的对照是
   1.897 ms 对 22.198 ms（640x1138），字节量 2.91 MB 对 95 KB。
+
+## 21. 脏区路径的每帧分配（`RectScratch`）
+
+- **改前**：`merge_blocks` 每次调用新建 3 个 `Vec`（`sorted` = `rects.to_vec()`、`rowband`、
+  `out`），`diff_blocks` 每次调用新建 1 个。`Pump::run` 每帧调用两者，而 `Pump` 传的块边长是
+  **16**（不是编码器的 64），所以 1080p 整屏变化时块列表是 1920/16 × ⌈1080/16⌉ = **8160 项**，
+  每帧要新建 4 个 `Vec`、做两轮最多 8160 个 `Rect` 的拷贝、再加稳定排序自己申请的临时缓冲。
+  这条属于 AGENTS.md「性能关键路径不许有堆分配」。
+  （顺带纠正一个数：合并**之后**传给发送循环的矩形数在整屏变化时是 1，散布变化时最多是行带数
+  ——1080p 最多 68 条。所以「每条矩形一个 `Vec`」那条循环的分配量是 1~几十次/帧，
+  上千次拷贝的分配在 diff → merge 这条路里。）
+- **已做**：`capture::RectScratch` 持有那四个 `Vec`，`Pump` 建一份跨帧复用容量；
+  `diff_blocks` / `merge_blocks` 保留原签名，改成内部新建一份 scratch 的薄封装（自检与单测用）。
+  **合并算法逐行未动**（排序 → 同行带相邻合并 → 列向纵向合并），语义判据两条：
+  旧实现原样留在测试里当参照（`merge_blocks_reference`），
+  `scratch_merge_matches_the_old_implementation` 用 128 组乱序随机输入逐项对比。
+- **零分配的前提与例外**：`run_merge` 在序列已按排序键有序时**跳过排序**（稳定排序对已有序
+  序列是恒等变换），而 `diff_blocks` 的输出正好是 `(y,h,x)` 有序的，所以稳态不分配。
+  例外：输入无序时仍走一次稳定排序，而 std 的稳定排序自己会申请 n/2 的临时缓冲
+  （`slice::sort_by_key` 的行为，本 crate 改不掉）。要消掉它只能换成不稳定排序或自写稳定排序，
+  那会改变同键元素的相对顺序，超出「语义保持一致」的范围。
+- **实测**（`cargo test -p rusttsc-server --lib -- --nocapture`，测试期的计数分配器
+  `src/test_alloc.rs`，`lib.rs` 里 `#[cfg(test)] #[global_allocator]`，线程本地计数避免并行测试
+  互相污染）：
+
+  ```
+  full_frame_reuse blocks=8160 first_allocs=20 again_allocs=0 caps=[8192, 8160, 128, 4]
+  frame_reuse size=256x256 first_allocs=4 again_allocs=0 caps=[4, 4, 4, 4]
+  merge_reuse blocks=256 first_allocs=4 again_allocs=0 caps=[0, 256, 8, 4]
+  ```
+
+  即：冷帧 20 次分配（四个缓冲按倍增扩容），**预热后同样规模的整帧 diff + merge 是 0 次分配**，
+  四个缓冲容量不再变化。内存代价是这四份容量被会话长期持有，1080p 最坏情况
+  (8192+8160+128+4) × 16 字节 ≈ **263 KB/会话**（原来是每帧临时分配、每帧释放）。
+- **还没做（同一类问题的剩余部分，都在 `Pump::run`）**：
+  1. `spans: Vec<(usize,usize,u32,u32,u32,u32)>` 每帧新建一次 → 1 次分配/帧；
+  2. `frame_buf: Vec<u8>` 每帧 `Vec::new()` 后逐 `extend_from_slice`，整屏变化时按倍增扩容
+     （1080p 约 20 次 realloc/帧）。要复用得换一套缓冲回收方式：`Bytes::from(frame_buf)`
+     把所有权交给了 ironrdp，编码完成后才释放，泵这边同步拿不回来（`Bytes` 没有归还 `Vec`
+     的接口）。
+  这两条**没有实测数字**（需要跑真实会话），机制是从 `Vec` 的倍增扩容规则推的，不当作已证事实。
+
+## 22. 配置项与实际行为不符的地方
+
+分三类，别混：**已接上**、**暴露但未实现**、**只有默认值没有任何读取点**。
+证据都是全 crate grep 的结果（`config.rs` 的定义与默认值不算「被读取」）。
+
+| 配置项 | 状态 | 证据 |
+| --- | --- | --- |
+| `codec.max_fps` | **已接上**（第 16 条） | `EncoderProfile::send_gap()` 被 `Pump` 读；改前 `frame_interval()` 全 crate 零读取点 |
+| `codec.dirty_merge_ms`（`CodecCfg` 的字段） | **没接上** | 合并窗口取的是 `TierPolicy::dirty_merge_ms`；`cfg.dirty_merge_ms` 只有定义与默认值，没有读取点 |
+| `codec.max_update_kb` | **暴露但未实现** | 只在 `codec.rs` 里算成 `EncoderProfile::max_update_bytes`，而 `max_update_bytes` 全仓零读取点。要生效需要发送路径按字节预算真的切分更新块——那是行为变更（线路形态变了），不是清理。现在兜底的是 `caps.max_request_size`（8 MB） |
+| `clip.files` | **暴露但未实现** | `ClipCfg::files`（默认 `false`）全仓零引用；文件剪贴板传输没做，`clip.rs` 的 `on_remote_file_list` 只记日志 |
+| `clip.bitmap` | **暴露但未实现** | `ClipCfg::bitmap`（默认 `false`）同样零引用；`clip.rs` 只读 `self.cfg.text` 与 `self.cfg.enabled` |
+| `capture.print_full_content`、`capture.scale`、`capture.honor_client_size`、`capture.idle_poll_ms`、`capture.deep_idle_poll_ms`、`capture.idle_after_ms`、`capture.active_poll_ms`、`auth.*`、`nla.*`、`tls.*`、`audio.enabled` | **已接上** | 各有一处以上真实读取点（`capture.*` 见第 15/16/19 条） |
+
+**改这些之前要知道**：`Config` 是 `deny_unknown_fields` 的，删字段会让老配置文件直接报错，
+所以上面「暴露但未实现」的三项要么补实现、要么在文档里标明无效，不能悄悄删。

@@ -19,8 +19,8 @@ use windows::Win32::Graphics::Direct3D11::{
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Dxgi::{
-    CreateDXGIFactory1, IDXGIFactory1, IDXGIOutput1, IDXGIResource, DXGI_ERROR_ACCESS_LOST,
-    DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTDUPL_FRAME_INFO,
+    CreateDXGIFactory1, IDXGIFactory1, IDXGIOutput1, IDXGIResource, DXGI_ADAPTER_FLAG_SOFTWARE,
+    DXGI_ERROR_ACCESS_LOST, DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTDUPL_FRAME_INFO,
 };
 use windows::Win32::Graphics::Gdi::{
     BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits,
@@ -366,83 +366,283 @@ pub struct DxgiSource {
     size: Size,
 }
 
-impl DxgiSource {
-    /// 打开 Desktop Duplication；无 GPU / 无交互桌面 / 无输出时返回 Err。
-    pub fn open() -> Result<Box<dyn FrameSource>> {
-        unsafe {
-            let factory: IDXGIFactory1 = CreateDXGIFactory1()
-                .map_err(|e| ServerError::Unsupported(format!("dxgi factory: {e}")))?;
-            let adapter = factory
-                .EnumAdapters1(0)
-                .map_err(|e| ServerError::Unsupported(format!("dxgi adapter: {e}")))?;
-            let output = adapter
-                .EnumOutputs(0)
-                .map_err(|e| ServerError::Unsupported(format!("dxgi output: {e}")))?;
-            let desc = output
-                .GetDesc()
-                .map_err(|e| ServerError::Unsupported(format!("dxgi output desc: {e}")))?;
-            let width =
-                (desc.DesktopCoordinates.right - desc.DesktopCoordinates.left).max(1) as u32;
-            let height =
-                (desc.DesktopCoordinates.bottom - desc.DesktopCoordinates.top).max(1) as u32;
+/// 一次 Desktop Duplication 探测的完整结果。
+pub struct DxgiProbe {
+    /// 探测时看到的本机 adapter/output 描述行。
+    pub env: Vec<String>,
+    /// 每个 adapter/output 组合的 DuplicateOutput 结果。
+    pub attempts: Vec<String>,
+    /// 成功时是采集源，失败时是「已带枚举信息」的错误（可直接塞进日志）。
+    pub outcome: std::result::Result<Box<dyn crate::capture::FrameSource>, String>,
+}
 
-            let mut dev: Option<ID3D11Device> = None;
-            D3D11CreateDevice(
-                None,
-                D3D_DRIVER_TYPE_HARDWARE,
-                windows::Win32::Foundation::HMODULE(std::ptr::null_mut()),
-                D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-                Some(&[D3D_FEATURE_LEVEL_11_0]),
-                D3D11_SDK_VERSION,
-                Some(&mut dev),
-                None,
-                None,
-            )
-            .map_err(|e| ServerError::Unsupported(format!("d3d11 device: {e}")))?;
-            let device =
-                dev.ok_or_else(|| ServerError::Unsupported("d3d11 device missing".into()))?;
-            let context = device
-                .GetImmediateContext()
-                .map_err(|e| ServerError::Unsupported(format!("d3d11 context: {e}")))?;
-            let out1: IDXGIOutput1 = output
-                .cast()
-                .map_err(|e| ServerError::Unsupported(format!("dxgi output1: {e}")))?;
-            let dupl = out1
-                .DuplicateOutput(&device)
-                .map_err(|e| ServerError::Unsupported(format!("duplicate output: {e}")))?;
+/// 枚举体上限，防止驱动异常时死循环。
+const MAX_ADAPTERS: u32 = 16;
+/// 同上，adapter 下的 output 上限。
+const MAX_OUTPUTS: u32 = 16;
 
-            let td = D3D11_TEXTURE2D_DESC {
-                Width: width,
-                Height: height,
-                MipLevels: 1,
-                ArraySize: 1,
-                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                SampleDesc: windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC {
-                    Count: 1,
-                    Quality: 0,
-                },
-                Usage: D3D11_USAGE_STAGING,
-                BindFlags: 0,
-                CPUAccessFlags: windows::Win32::Graphics::Direct3D11::D3D11_CPU_ACCESS_READ.0
-                    as u32,
-                MiscFlags: 0,
+/// UTF-16 定长字段转字符串，按第一个 NUL 截断。
+fn utf16_str(v: &[u16]) -> String {
+    let n = v.iter().position(|c| *c == 0).unwrap_or(v.len());
+    String::from_utf16_lossy(&v[..n])
+}
+
+/// adapter 描述：Microsoft Basic Render Driver, VendorId=0x1414, Flags=0x2。
+fn describe_adapter(idx: u32, d: &windows::Win32::Graphics::Dxgi::DXGI_ADAPTER_DESC1) -> String {
+    let sw = if d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0 {
+        " DXGI_ADAPTER_FLAG_SOFTWARE"
+    } else {
+        ""
+    };
+    format!(
+        "adapter {idx} ({}, VendorId=0x{:04X}, DeviceId=0x{:04X}, Flags=0x{:X}{sw})",
+        utf16_str(&d.Description),
+        d.VendorId,
+        d.DeviceId,
+        d.Flags
+    )
+}
+
+/// output 描述：output 0 (\\.\DISPLAY1, 540x1170, AttachedToDesktop=true)。
+fn describe_output(idx: u32, d: &windows::Win32::Graphics::Dxgi::DXGI_OUTPUT_DESC) -> String {
+    let w = (d.DesktopCoordinates.right - d.DesktopCoordinates.left).max(1);
+    let h = (d.DesktopCoordinates.bottom - d.DesktopCoordinates.top).max(1);
+    format!(
+        "output {idx} ({}, {w}x{h}, AttachedToDesktop={})",
+        utf16_str(&d.DeviceName),
+        d.AttachedToDesktop.as_bool()
+    )
+}
+
+/// 枚举所有 adapter 与 output，逐组合试 DuplicateOutput；不留下任何 COM 对象。
+///
+/// 只取一个 D3D11 设备（HARDWARE 档）复用给所有组合：设备与 output 同属一个 adapter 时
+/// DuplicateOutput 才可能成功，而这两条路在坏环境下的错误码一致，无需为统计造多个设备。
+pub fn dxgi_probe() -> DxgiProbe {
+    let mut env = Vec::new();
+    let mut attempts = Vec::new();
+    unsafe {
+        let factory: IDXGIFactory1 = match CreateDXGIFactory1() {
+            Ok(f) => f,
+            Err(e) => {
+                return DxgiProbe {
+                    env,
+                    attempts,
+                    outcome: Err(format!("dxgi factory: {e}")),
+                }
+            }
+        };
+
+        let mut dev: Option<ID3D11Device> = None;
+        if let Err(e) = D3D11CreateDevice(
+            None,
+            D3D_DRIVER_TYPE_HARDWARE,
+            windows::Win32::Foundation::HMODULE(std::ptr::null_mut()),
+            D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+            Some(&[D3D_FEATURE_LEVEL_11_0]),
+            D3D11_SDK_VERSION,
+            Some(&mut dev),
+            None,
+            None,
+        ) {
+            return DxgiProbe {
+                env,
+                attempts,
+                outcome: Err(format!("d3d11 device: {e}")),
             };
-            let mut staging: Option<ID3D11Texture2D> = None;
-            device
-                .CreateTexture2D(&raw const td, None, Some(&mut staging))
-                .map_err(|e| ServerError::Unsupported(format!("staging texture: {e}")))?;
-            let staging = staging
-                .ok_or_else(|| ServerError::Unsupported("staging texture missing".into()))?;
+        }
+        let device = match dev {
+            Some(d) => d,
+            None => {
+                return DxgiProbe {
+                    env,
+                    attempts,
+                    outcome: Err("d3d11 device missing".into()),
+                }
+            }
+        };
 
-            debug!(width, height, "dxgi duplication ready");
-            let size = Size::new(width, height);
-            Ok(Box::new(Self {
-                device,
-                context,
-                dupl,
-                staging,
-                size,
-            }))
+        for ai in 0..MAX_ADAPTERS {
+            let Ok(ad) = factory.EnumAdapters1(ai) else {
+                break;
+            };
+            let adesc = ad.GetDesc1().map_or_else(
+                |_| format!("adapter {ai} (description unavailable)"),
+                |d| describe_adapter(ai, &d),
+            );
+            env.push(adesc.clone());
+            for oi in 0..MAX_OUTPUTS {
+                let Ok(output) = ad.EnumOutputs(oi) else {
+                    break;
+                };
+                let odesc = output.GetDesc().map_or_else(
+                    |_| format!("output {oi} (description unavailable)"),
+                    |d| describe_output(oi, &d),
+                );
+                env.push(format!("{adesc} / {odesc}"));
+                // 先按仓库原本的调用方式试（HARDWARE 档 + NULL adapter）；
+                // 再按 DXGI 规范对指定 adapter 的做法试一次（adapter + UNKNOWN 档）。
+                for as_is in [true, false] {
+                    let mut d2: Option<ID3D11Device> = None;
+                    let created = if as_is {
+                        D3D11CreateDevice(
+                            None,
+                            D3D_DRIVER_TYPE_HARDWARE,
+                            windows::Win32::Foundation::HMODULE(std::ptr::null_mut()),
+                            D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                            Some(&[D3D_FEATURE_LEVEL_11_0]),
+                            D3D11_SDK_VERSION,
+                            Some(&mut d2),
+                            None,
+                            None,
+                        )
+                    } else {
+                        // IDXGIAdapter1 与 IDXGIAdapter 是同一个 COM 指针（单继承向上转换），
+                        // 这里只把指针类型换掉，不加一次 QueryInterface。
+                        let ad_ptr: *mut c_void = ad.as_raw();
+                        let ad_ref: &windows::Win32::Graphics::Dxgi::IDXGIAdapter = &*(ad_ptr
+                            as *const windows::Win32::Graphics::Dxgi::IDXGIAdapter);
+                        D3D11CreateDevice(
+                            Some(ad_ref),
+                            windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_UNKNOWN,
+                            windows::Win32::Foundation::HMODULE(std::ptr::null_mut()),
+                            D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                            Some(&[D3D_FEATURE_LEVEL_11_0]),
+                            D3D11_SDK_VERSION,
+                            Some(&mut d2),
+                            None,
+                            None,
+                        )
+                    };
+                    let probe_dev = match (created, d2) {
+                        (Ok(()), Some(d)) => d,
+                        (Err(e), _) => {
+                            attempts.push(format!("{adesc} / {odesc}: d3d11 device -> {e}"));
+                            continue;
+                        }
+                        (Ok(()), None) => continue,
+                    };
+                    let r = output.cast::<IDXGIOutput1>().and_then(|o1| {
+                        o1.DuplicateOutput(&probe_dev)
+                            .map_err(|e| windows::core::Error::from(e.code()))
+                    });
+                    match r {
+                        Ok(dupl) => {
+                            let ctx = device.GetImmediateContext().ok();
+                            let size = output
+                                .GetDesc()
+                                .map(|d| {
+                                    Size::new(
+                                        (d.DesktopCoordinates.right - d.DesktopCoordinates.left)
+                                            .max(1) as u32,
+                                        (d.DesktopCoordinates.bottom - d.DesktopCoordinates.top)
+                                            .max(1) as u32,
+                                    )
+                                })
+                                .unwrap_or(Size::new(1, 1));
+                            let mut staging: Option<ID3D11Texture2D> = None;
+                            let td = D3D11_TEXTURE2D_DESC {
+                                Width: size.w,
+                                Height: size.h,
+                                MipLevels: 1,
+                                ArraySize: 1,
+                                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                                SampleDesc:
+                                    windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC {
+                                        Count: 1,
+                                        Quality: 0,
+                                    },
+                                Usage: D3D11_USAGE_STAGING,
+                                BindFlags: 0,
+                                CPUAccessFlags:
+                                    windows::Win32::Graphics::Direct3D11::D3D11_CPU_ACCESS_READ.0
+                                        as u32,
+                                MiscFlags: 0,
+                            };
+                            if device
+                                .CreateTexture2D(&raw const td, None, Some(&mut staging))
+                                .is_err()
+                            {
+                                attempts.push(format!(
+                                    "{adesc} / {odesc}: DuplicateOutput ok, staging texture failed"
+                                ));
+                                return DxgiProbe {
+                                    env,
+                                    attempts,
+                                    outcome: Err(format!(
+                                        "staging texture failed on {adesc} / {odesc}; all outputs failed"
+                                    )),
+                                };
+                            }
+                            let Some(staging) = staging else {
+                                return DxgiProbe {
+                                    env,
+                                    attempts,
+                                    outcome: Err(format!(
+                                        "staging texture missing on {adesc} / {odesc}"
+                                    )),
+                                };
+                            };
+                            let Some(context) = ctx else {
+                                return DxgiProbe {
+                                    env,
+                                    attempts,
+                                    outcome: Err(format!("d3d11 context missing on {adesc}")),
+                                };
+                            };
+                            attempts.push(format!("{adesc} / {odesc}: DuplicateOutput ok"));
+                            debug!(adapter = ai, output = oi, width = size.w, height = size.h, "dxgi duplication ready");
+                            return DxgiProbe {
+                                env,
+                                attempts,
+                                outcome: Ok(Box::new(DxgiSource {
+                                    device,
+                                    context,
+                                    dupl,
+                                    staging,
+                                    size,
+                                })),
+                            };
+                        }
+                        Err(e) => {
+                            attempts.push(format!(
+                                "{adesc} / {odesc}: DuplicateOutput -> {} (0x{:08X})",
+                                e.message(),
+                                e.code().0 as u32
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+
+        if attempts.is_empty() {
+            env.push("no adapter/output pair enumerated".to_string());
+        }
+        let total = attempts.len();
+        let mut msg = format!(
+            "no desktop duplication on this machine: {total} adapter/output combination(s) tried, all failed. \
+             first: {}. enumerated: {}",
+            attempts.first().map(String::as_str).unwrap_or("none"),
+            env.join("; ")
+        );
+        if total > 1 {
+            msg.push_str(&format!("; further: {}", attempts[1..].join("; ")));
+        }
+        DxgiProbe {
+            env,
+            attempts,
+            outcome: Err(msg),
+        }
+    }
+}
+
+impl DxgiSource {
+    /// 打开 Desktop Duplication；无 GPU / 无交互桌面 / 无输出时返回 Err 交给上层回退。
+    pub fn open() -> Result<Box<dyn FrameSource>> {
+        match dxgi_probe().outcome {
+            Ok(src) => Ok(src),
+            Err(msg) => Err(ServerError::Unsupported(msg)),
         }
     }
 }
@@ -497,6 +697,19 @@ impl FrameSource for DxgiSource {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 探测要么给出采集源，要么给出带 adapter/output 信息的错误：报错必须可诊断。
+    #[test]
+    fn dxgi_probe_error_names_the_adapter() {
+        let p = dxgi_probe();
+        match p.outcome {
+            Ok(src) => assert_eq!(src.backend(), "dxgi"),
+            Err(e) => {
+                eprintln!("dxgi unavailable: {e}");
+                assert!(e.contains("adapter"), "error must name the adapter: {e}");
+            }
+        }
+    }
 
     #[test]
     fn gdi_capture_matches_screen_size() {
