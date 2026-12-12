@@ -15,7 +15,10 @@ use ironrdp_server::{BitmapUpdate, PixelFormat};
 use rusttsc_common::{Frame, PixelFmt, Size};
 use tracing::{info, warn};
 
-use crate::capture::{diff_blocks, merge_blocks, open, open_with, probe_gpu, scale_bgra, Captured};
+use crate::capture::{
+    diff_blocks, grab, merge_blocks, open, open_with, probe_gpu, scale_bgra, Captured,
+    CompositeSwitch,
+};
 use crate::config::{CaptureBackend, CaptureCfg, ScaleMode};
 use crate::error::{Result, ServerError};
 
@@ -184,46 +187,85 @@ pub fn dxgi() -> Result<()> {
 }
 
 /// 真实采屏计时。
+///
+/// 与采集线程走同一条兜底策略：配置路径连续失败到阈值就换成合成式全桌面采集，所以这条
+/// 命令在「屏幕 DC 抓不到画面」的机器上也应当成功，并报出 `capture_backend=gdi-composite`。
 pub fn capture(frames: usize, window: Option<&str>) -> Result<()> {
     let cfg = selftest_capture_cfg(window);
     let mut src = open(&cfg)?;
+    let initial = src.backend();
     let size = src.size();
     let mut f = Frame::new(size.w, size.h, PixelFmt::Bgra8888)?;
+    let mut sw = CompositeSwitch::new();
     let mut total = Duration::ZERO;
     let mut min = Duration::from_secs(999);
     let mut max = Duration::ZERO;
     let mut changed = 0usize;
+    let mut ok = 0usize;
+    let mut fails = 0usize;
+    let mut last_err = String::new();
     let mut prev: Option<Vec<u8>> = None;
     let n = frames.max(1);
+    let mut series: Vec<String> = Vec::with_capacity(n);
     for _ in 0..n {
         let t = Instant::now();
-        let outcome = src.capture(&mut f)?;
+        let g = grab(&mut src, &cfg, &mut sw, &mut f);
         let dt = t.elapsed();
-        total += dt;
-        min = min.min(dt);
-        max = max.max(dt);
-        match outcome {
-            Captured::Changed => changed += 1,
-            Captured::Unchanged => {}
-            Captured::Unknown => {
-                let same = prev.as_ref().map(|p| p == &f.data[..]).unwrap_or(false);
-                if !same {
-                    changed += 1;
+        series.push(format!("{:.1}", dt.as_secs_f64() * 1000.0));
+        match g.outcome {
+            Ok(outcome) => {
+                ok += 1;
+                total += dt;
+                min = min.min(dt);
+                max = max.max(dt);
+                match outcome {
+                    Captured::Changed => changed += 1,
+                    Captured::Unchanged => {}
+                    Captured::Unknown => {
+                        let same = prev.as_ref().map(|p| p == &f.data[..]).unwrap_or(false);
+                        if !same {
+                            changed += 1;
+                        }
+                        prev = Some(f.data.to_vec());
+                    }
                 }
-                prev = Some(f.data.to_vec());
+            }
+            Err(e) => {
+                fails += 1;
+                last_err = e.to_string();
+                if fails == 1 || fails % 5 == 0 {
+                    warn!(error = %e, "capture attempt failed");
+                }
             }
         }
     }
     println!("capture_backend={}", src.backend());
+    if src.backend() != initial {
+        println!("capture_backend_initial={initial}");
+        println!("capture_switched={}", u8::from(sw.switched()));
+    }
     println!("capture_size={}x{}", size.w, size.h);
+    if src.size() != size {
+        println!("capture_backend_size={}x{}", src.size().w, src.size().h);
+    }
     println!("capture_frames={n}");
-    println!(
-        "capture_avg_ms={:.3}",
-        total.as_secs_f64() * 1000.0 / n as f64
-    );
-    println!("capture_min_ms={:.3}", min.as_secs_f64() * 1000.0);
-    println!("capture_max_ms={:.3}", max.as_secs_f64() * 1000.0);
+    println!("capture_ok={ok}");
+    println!("capture_failures={fails}");
+    if ok > 0 {
+        println!(
+            "capture_avg_ms={:.3}",
+            total.as_secs_f64() * 1000.0 / ok as f64
+        );
+        println!("capture_min_ms={:.3}", min.as_secs_f64() * 1000.0);
+        println!("capture_max_ms={:.3}", max.as_secs_f64() * 1000.0);
+    }
+    println!("capture_series_ms={}", series.join(","));
     println!("capture_changed={changed}");
+    if ok == 0 {
+        return Err(ServerError::Capture(format!(
+            "no frame captured in {n} attempt(s): {last_err}"
+        )));
+    }
     Ok(())
 }
 
@@ -295,17 +337,20 @@ pub fn pipeline(iters: usize, window: Option<&str>) -> Result<()> {
     println!("pipe_dirty_copy_avg_ms={:.3}", ms_per(t.elapsed(), n));
 
     // 整链 CPU 折算：抓屏 + 缩放 + 脏区 + 拷贝，按 CPU 时间算（wall 时间会被阻塞等待污染）。
-    if let Ok(mut cap) = open(&selftest_capture_cfg(window)) {
+    // 抓屏同样走兜底策略，否则「屏幕 DC 抓不到画面」的机器上这一整段会直接跳过。
+    let chain_cfg = selftest_capture_cfg(window);
+    if let Ok(mut cap) = open(&chain_cfg) {
         let size = cap.size();
         let mut raw = Frame::new(size.w, size.h, PixelFmt::Bgra8888)?;
         let mut target = Frame::new(size.w, size.h, PixelFmt::Bgra8888)?;
         let mut prev = Frame::new(size.w, size.h, PixelFmt::Bgra8888)?;
+        let mut sw = CompositeSwitch::new();
         let chain = n.min(30);
         let c0 = sample_process().cpu_ms;
         let mut grabbed = 0usize;
         for _ in 0..chain {
-            // 会话断开时桌面不可访问，这里只跳过整链测量，不影响其它项。
-            if cap.capture(&mut raw).is_err() {
+            // 采集彻底不可用时只跳过整链测量，不影响其它项。
+            if grab(&mut cap, &chain_cfg, &mut sw, &mut raw).outcome.is_err() {
                 eprintln!("skip chain: desktop not accessible");
                 break;
             }

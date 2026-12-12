@@ -221,6 +221,9 @@
 - 现象：本机 RDP 会话被断成 `Disc` 之后，`BitBlt(desktop)` 直接失败，采集报 `capture error: bitblt/printwindow failed`；服务端本身正常，只打 `WARN capture failed …` 并继续监听（实测日志见会话 `elapsed_ms=298 ready=false`）。
 - 影响：无桌面（会话 0 服务、锁屏、断开）时抓不到画面。**这不是配置能绕过的**，需要第 9 条的会话内采集代理，或让服务在被断开时主动降级（当前行为：只打告警、不出帧）。
 - 已做：会话恢复（重新连接）后采集自动恢复；分辨率变化时缓冲自愈（重建 + 裁剪重叠区）。
+- **补充（2026-12-13，第 23 条）**：现在「屏幕 DC 取不到画面」会先自动切到合成式采集
+  （逐窗口 `PrintWindow` 拼整屏）。本机实测（无真实显示适配器）这条兜底能出真帧；
+  **会话 0 / 锁屏下能不能出画面没有实测**，那两种环境里可能连可打印的窗口都没有。
 
 ## 14. 每帧编码成本的出处（`WARN Encoding bitmap took 29 ms!`）
 
@@ -423,3 +426,69 @@
 
 **改这些之前要知道**：`Config` 是 `deny_unknown_fields` 的，删字段会让老配置文件直接报错，
 所以上面「暴露但未实现」的三项要么补实现、要么在文档里标明无效，不能悄悄删。
+
+## 23. 合成式全桌面采集（无屏幕表面时的兜底）
+
+- **背景（2026-12-13 实测）**：本机没有真实显示适配器（只有 `Microsoft 基本显示适配器`，
+  `Microsoft Basic Render Driver`），**「屏幕 DC 作为 BitBlt 源」一律失败**：纯 Python ctypes
+  复刻同样调用得到 `err=6`（`BitBlt(screen DC) → false/6`，100x100 小块、`CreateDIBSection`、
+  `GetDC(GetDesktopWindow)`、`CreateDCW("DISPLAY")` 全部一样），但**内存位图之间一切正常**、
+  `PrintWindow` 对普通窗口正常（`Progman` ret=1）。本机 `selftest capture` 的改前证据：
+  `ERROR capture error: bitblt/printwindow failed: err=6 adv=1728x1080 buf=1728x1080 mem_valid=true
+  src_valid=true window=false`，退出码 1。
+- **已做（本次，@capture-fix）**：新增 `CompositeSource`
+  （`src/win/capture_win.rs`，后端名 `gdi-composite`）。做法与约束：
+  1. `EnumWindows` 给的是 z-order **顶 → 底**，绘制列表存成**反序**（底 → 顶）；逐个
+     `PrintWindow` 到单窗口暂存位图，再按 `GetWindowRect` 的落点 `BitBlt` 进整屏画布。
+     后画的盖住先画的，对非透明窗口成立，这是方案能拼出正确画面的前提。
+  2. 窗口部分出屏时用 `clip_put` 把目标矩形夹紧到画布，源偏移让开屏外部分；最大化窗口的
+     外框本来就比屏幕大 8 px（DWM 不可见边框），这条夹紧是必须的。
+     不用 `DWMWA_EXTENDED_FRAME_BOUNDS` 定位：`PrintWindow` 的绘制原点就是 `GetWindowRect`
+     外框左上角，扩展边框是内缩后的可见框，拿它定位会让内容整体错开几像素；DWM 属性只用来
+     过滤 cloaked 窗口。
+  3. 跳过规则：不可见、空标题、`WS_EX_TOOLWINDOW`、零/负尺寸、完全在画布外、cloaked、
+     面积小于画布千分之二、超出单帧上限（24 个，按面积取大的），以及 `PrintWindow` 返回 0 的
+     窗口（标死到下一次重建，不中断整帧）。单帧画不出任何窗口时返回 `Err`（不假装出画面）。
+  4. 列表缓存：每帧只做一次「只列句柄」的廉价枚举比对（数量 + 句柄序列签名），句柄序列变了或
+     每 60 帧强制重建一次；标题、扩展样式、cloaked、覆盖判断都只在重建时做。热路径零分配
+     （画布、单窗口位图、回读缓冲、两个 `Vec` 都跨帧复用，位图只增不减）。
+  5. **完全被更高层窗口盖住的窗口不画**（GDI 区域差集 `RGN_DIFF` 判空，见 `mark_covered`）。
+     这是最大的一笔成本优化：一个满屏窗口盖住一切时，单帧只 `PrintWindow` 1 个窗口。
+- **兜底切换**（`src/capture.rs`）：`CompositeSwitch` 数「连续失败」，到 3 次打一条带 err 的
+  INFO（`configured capture path kept failing, switching to window composition`，含
+  `backend=gdi-composite width=1728 height=1080`）并**就地替换后端**、同一帧立刻用新后端再抓一次；
+  只切一次、不自动切回；合成式自己连败 120 次后标记放弃（只重试、不再重建后端），
+  两个阈值都只对连续失败计数、成功即清零。`Hub::open` 时记录的后端名改成可更新
+  （`Mutex<&'static str>`），换源后 `hub_report`/日志里看到的就是真实后端。
+- **占位帧口径改了**：那条 `sent one placeholder frame` 现在只在**一次真帧都没抓到过**时发一次
+  （`ever_ok` 门控）；一旦抓到过真帧（含兜底切换后的合成帧）就再也不发占位帧，失败只按
+  40 次节流告警。改前是「每次失败从头开始都发一条」。
+- **实测（2026-12-13，release，本机 1728x1080，无 GPU）**：
+  - 改后 `selftest capture --frames 10`：`capture_backend=gdi-composite`、
+    `capture_backend_initial=gdi`、`capture_switched=1`、`capture_ok=8`、`capture_failures=2`
+    （前两帧是配置路径的失败）、`capture_avg_ms=64.401`、`min 45.340`、`max 99.259`，
+    逐帧 `capture_series_ms=0.1,0.0,99.3,61.0,61.0,66.1,45.3,58.9,61.5,62.1`，退出码 0。
+  - 覆盖优化前（同一台机、同一帧内容）：`capture_avg_ms=152.677`、`min 120.577`、`max 239.431`。
+  - `selftest idle --secs 8`（走 `Hub` 采集线程的真实路径）：`idle_grabs=6`、
+    `idle_published=3`、`idle_grab_avg_ms=112.480`（覆盖优化前的二进制）、
+    `idle_cpu_pct_of_core=1.55`，且**没有**出现占位帧告警。
+  - **独立交叉验证**（不看图，逐像素比）：另写一份不共享代码的 C# 探测（`tools/scratch/
+    probe_composite.cs`），用同样的过滤条件重新枚举窗口、各自单独 `PrintWindow`，再和 Rust
+    导出的 BMP(`tools/scratch/composite_probe.bmp`) 对应区域逐像素比：顶层满屏窗口
+    （本机是最大化的浏览器，外框 `(-8,-8,1744x1056)`）在自己位置上 **97.81% 像素完全相同**
+    （剩下 2% 是浏览器动画/光标在两次抓取之间变了）；被它盖住的另两个窗口匹配率 0.00%，
+    即画面上显示的是上层窗口 —— 落点（含 8 px 夹紧）与绘制顺序都对。
+- **未验证 / 已知边界**：
+  1. **有真实显示适配器的机器上 BitBlt 桌面路径是否正常，本机测不了**（本机只有基本显示适配器，
+     这条路径在本机必然 err=6）。合成路径只是兜底，不改变主路径行为。
+  2. **没有连真实 RDP 客户端看过画面**：`rusttsc-client` 还是空壳，本机也没有可自动化的客户端，
+     所以「合成帧经编码→线路→客户端上屏」这一段没验证；本轮证据到「帧内容正确」为止。
+  3. 空标题窗口一律跳过，代价是**任务栏（`Shell_TrayWnd`，标题为空）不会出现在合成画面里**。
+     这是既定规则（空标题多半是不可见辅助窗口），要改的话得换成更细的判据。
+  4. 多显示器仍然只采主显示器（与第 3 条一致）。
+  5. 单个窗口挂死会拖住整帧：`PrintWindow` 内部走 SendMessage，没有超时参数。
+  6. 覆盖判断与单帧上限都是**重建时**算的，窗口移动/改大小后最多 60 帧沿用旧判断
+     （句柄序列变化会立刻触发重建，z-order 切换属于这一类）。
+  7. 锁屏/会话 0 下合成路径能不能出画面没有实测（那两种环境里可能连可打印的窗口都没有）。
+  8. `capture.window_title` 指定的窗口路径失败时也会兜底切到整桌面合成，此时合成画布
+     （桌面尺寸）比会话帧（窗口尺寸）大，按左上角裁剪——这条路径没有真机验证。

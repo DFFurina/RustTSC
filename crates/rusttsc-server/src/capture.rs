@@ -1,8 +1,11 @@
 //! 采屏：后端抽象、脏区计算、缩放、跨会话共享的采集线程。
 //!
 //! 主路径 GDI（BitBlt/PrintWindow）软件采集，Desktop Duplication 只在 auto/dxgi 档尝试，
-//! 探测失败自动回退并打一条 INFO。整机只有一条采集线程，所有会共享它的帧；
-//! 画面不变时不出帧、不编码，输入事件会立刻唤醒采集以保证交互延迟。
+//! 探测失败自动回退并打一条 INFO。配置的采集路径连续失败到 [`SWITCH_AFTER`] 次时，
+//! 由 [`grab`] 就地换成合成式全桌面采集（`gdi-composite`），打一条带 err 的 INFO，
+//! 之后持续出真帧；占位帧只留给「刚连上还没抓到任何一帧」的情形。
+//! 整机只有一条采集线程，所有会共享它的帧；画面不变时不出帧、不编码，输入事件会立刻唤醒
+//! 采集以保证交互延迟。
 
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -70,6 +73,209 @@ pub fn open_gdi(cfg: &CaptureCfg) -> Result<Box<dyn FrameSource>> {
         Err(crate::error::ServerError::Unsupported(
             "capture requires Windows".into(),
         ))
+    }
+}
+
+/// 合成式全桌面采集（兜底路径）：逐窗口 PrintWindow 拼整屏，不依赖可读的屏幕表面。
+pub fn open_composite(cfg: &CaptureCfg) -> Result<Box<dyn FrameSource>> {
+    #[cfg(windows)]
+    {
+        crate::win::capture_win::CompositeSource::open(cfg)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = cfg;
+        Err(crate::error::ServerError::Unsupported(
+            "window composition requires Windows".into(),
+        ))
+    }
+}
+
+/// 连续失败多少次后切到合成式采集。
+const SWITCH_AFTER: u32 = 3;
+/// 切到合成式之后仍然连续失败多少次就不再重开（避免反复建 GDI 对象、反复刷日志）。
+const SWITCH_GIVEUP_AFTER: u32 = 120;
+
+/// 采集失败时的兜底切换动作。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SwitchAction {
+    /// 继续重试当前后端。
+    Retry,
+    /// 换成合成式采集。
+    Switch,
+    /// 合成式也一直失败，不再重开（只重试）。
+    GiveUp,
+}
+
+/// 兜底切换的状态机。
+///
+/// 策略（可逆性说明）：只切一次，**不自动切回**原先配置的后端——在坏环境里来回切会让每帧
+/// 都付一次建后端的成本。合成式自己也连续失败到 [`SWITCH_GIVEUP_AFTER`] 次后标记放弃，
+/// 之后只重试、不再重建后端；两个阈值都只在「连续」失败上计数，任何一次成功都清零。
+#[derive(Debug)]
+pub struct CompositeSwitch {
+    /// 当前后端的连续失败次数。
+    streak: u32,
+    /// 是否已经切到合成式。
+    switched: bool,
+    /// 是否已经判定合成式也不可用。
+    gave_up: bool,
+}
+
+impl CompositeSwitch {
+    /// 新建（未切换状态）。
+    pub fn new() -> Self {
+        Self {
+            streak: 0,
+            switched: false,
+            gave_up: false,
+        }
+    }
+
+    /// 是否已经切到合成式。
+    pub fn switched(&self) -> bool {
+        self.switched
+    }
+
+    /// 是否已经放弃重开合成式。
+    pub fn gave_up(&self) -> bool {
+        self.gave_up
+    }
+
+    /// 当前连续失败次数。
+    pub fn streak(&self) -> u32 {
+        self.streak
+    }
+
+    /// 成功一次：清零连续失败计数。
+    pub fn note_ok(&mut self) {
+        self.streak = 0;
+    }
+
+    /// 失败一次：累加计数并给出该做什么。
+    pub fn note_err(&mut self) -> SwitchAction {
+        self.streak += 1;
+        if !self.switched {
+            if self.streak >= SWITCH_AFTER {
+                self.switched = true;
+                self.streak = 0;
+                return SwitchAction::Switch;
+            }
+            return SwitchAction::Retry;
+        }
+        if !self.gave_up && self.streak >= SWITCH_GIVEUP_AFTER {
+            self.gave_up = true;
+            return SwitchAction::GiveUp;
+        }
+        SwitchAction::Retry
+    }
+
+    /// 切换本身失败（合成式后端都建不起来）时的收尾：直接判定放弃。
+    pub fn switch_failed(&mut self) {
+        self.gave_up = true;
+    }
+}
+
+impl Default for CompositeSwitch {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// 一次采集的结果。
+pub struct Grab {
+    /// 这一帧的结果。
+    pub outcome: Result<Captured>,
+    /// 本帧刚换成合成式时给出新后端名。
+    pub switched_to: Option<&'static str>,
+}
+
+/// 抓一帧；连续失败到 [`SWITCH_AFTER`] 次就按 [`CompositeSwitch`] 的策略换成合成式采集。
+///
+/// `src` 会被就地替换成新后端，调用方用 `src.backend()` 取当前后端名（换后端时的 INFO 日志
+/// 也在这里打，带上失败原因与画布尺寸）。
+pub fn grab(
+    src: &mut Box<dyn FrameSource>,
+    cfg: &CaptureCfg,
+    sw: &mut CompositeSwitch,
+    dst: &mut Frame,
+) -> Grab {
+    grab_with(src, sw, || open_composite(cfg), dst)
+}
+
+/// [`grab`] 的实现，兜底后端的构造函数可注入，便于单测覆盖切换分支。
+pub fn grab_with<F>(
+    src: &mut Box<dyn FrameSource>,
+    sw: &mut CompositeSwitch,
+    open_fb: F,
+    dst: &mut Frame,
+) -> Grab
+where
+    F: FnOnce() -> Result<Box<dyn FrameSource>>,
+{
+    let outcome = match src.capture(dst) {
+        Ok(o) => {
+            sw.note_ok();
+            return Grab {
+                outcome: Ok(o),
+                switched_to: None,
+            };
+        }
+        Err(e) => e,
+    };
+    let streak = sw.streak() + 1;
+    match sw.note_err() {
+        SwitchAction::Switch => match open_fb() {
+            Ok(fb) => {
+                let name = fb.backend();
+                info!(
+                    streak,
+                    error = %outcome,
+                    backend = name,
+                    width = fb.size().w,
+                    height = fb.size().h,
+                    "configured capture path kept failing, switching to window composition"
+                );
+                *src = fb;
+                // 切换就在本帧生效：立刻用新后端再抓一次，别让客户端多等一轮。
+                match src.capture(dst) {
+                    Ok(o) => {
+                        sw.note_ok();
+                        Grab {
+                            outcome: Ok(o),
+                            switched_to: Some(name),
+                        }
+                    }
+                    Err(e) => Grab {
+                        outcome: Err(e),
+                        switched_to: Some(name),
+                    },
+                }
+            }
+            Err(e) => {
+                sw.switch_failed();
+                warn!(error = %e, "window composition unavailable; retrying the configured path");
+                Grab {
+                    outcome: Err(outcome),
+                    switched_to: None,
+                }
+            }
+        },
+        SwitchAction::GiveUp => {
+            warn!(
+                streak,
+                error = %outcome,
+                "window composition also keeps failing; no further backend switch, will keep retrying"
+            );
+            Grab {
+                outcome: Err(outcome),
+                switched_to: None,
+            }
+        }
+        SwitchAction::Retry => Grab {
+            outcome: Err(outcome),
+            switched_to: None,
+        },
     }
 }
 
@@ -386,7 +592,8 @@ pub struct Hub {
     tx: broadcast::Sender<Arc<Frame>>,
     suppressed: Arc<AtomicBool>,
     size: Size,
-    backend: &'static str,
+    /// 当前后端名；兜底切换后就地更新（采集线程持有 src，换源时同步改这里）。
+    backend: Mutex<&'static str>,
     stats: Arc<HubStats>,
 }
 
@@ -413,7 +620,7 @@ impl Hub {
             tx,
             suppressed,
             size,
-            backend,
+            backend: Mutex::new(backend),
             stats: Arc::new(HubStats::default()),
         }))
     }
@@ -423,9 +630,20 @@ impl Hub {
         self.size
     }
 
-    /// 后端名。
+    /// 后端名（可能被兜底切换改过）。
     pub fn backend(&self) -> &'static str {
-        self.backend
+        match self.backend.lock() {
+            Ok(g) => *g,
+            Err(e) => *e.into_inner(),
+        }
+    }
+
+    /// 记录当前后端名。
+    fn set_backend(&self, name: &'static str) {
+        match self.backend.lock() {
+            Ok(mut g) => *g = name,
+            Err(e) => *e.into_inner() = name,
+        }
     }
 
     /// 统计句柄。
@@ -505,6 +723,10 @@ impl Hub {
         // 采集连续失败计数与「占位帧已发」标记，避免每帧重复发。
         let mut fail_streak: u32 = 0;
         let mut placeholder_sent = false;
+        // 抓到过真帧之后就不再发占位帧：占位帧只服务「刚连上还没抓到任何一帧」。
+        let mut ever_ok = false;
+        // 连续失败到阈值就换合成式采集（策略见 CompositeSwitch）。
+        let mut sw = CompositeSwitch::new();
         loop {
             if self.subs.load(Ordering::SeqCst) == 0 {
                 break;
@@ -543,14 +765,18 @@ impl Hub {
                     continue;
                 };
                 f.dirty.clear();
-                src.capture(f)
+                grab(&mut src, &self.cfg, &mut sw, f)
             };
+            if let Some(name) = grabbed.switched_to {
+                self.set_backend(name);
+            }
             let elapsed = t0.elapsed().as_micros() as u64;
             self.stats.grabs.fetch_add(1, Ordering::Relaxed);
             self.stats.grab_us.fetch_add(elapsed, Ordering::Relaxed);
-            let outcome = match grabbed {
+            let outcome = match grabbed.outcome {
                 Ok(o) => {
                     fail_streak = 0;
+                    ever_ok = true;
                     if placeholder_sent {
                         placeholder_sent = false;
                         info!("capture recovered");
@@ -565,9 +791,10 @@ impl Hub {
                     } else if fail_streak % 40 == 0 {
                         warn!(error = %e, streak = fail_streak, "capture still failing");
                     }
-                    // 桌面抓不到时也要发一帧可辨识的占位画面，否则客户端只能空等，
+                    // 一次真帧都没抓到过时才发一条可辨识的占位画面，否则客户端只能空等，
                     // 连"链路是通的"都验证不了。图案是斜条纹，肉眼一眼能认出不是真桌面。
-                    if fail_streak >= 3 && !placeholder_sent {
+                    // 抓到过真帧（含兜底切换后的合成帧）就绝不发占位：那时该出的是真画面。
+                    if fail_streak >= 3 && !placeholder_sent && !ever_ok {
                         if let Some(f) = Arc::get_mut(&mut slots[idx]) {
                             placeholder_frame(f);
                             last_slot = Some(idx);
@@ -578,8 +805,8 @@ impl Hub {
                             self.stats.published.fetch_add(1, Ordering::Relaxed);
                             placeholder_sent = true;
                             warn!(
-                                "desktop capture unavailable; sent one placeholder frame so the \
-                                 client can verify the pipeline, no further frames until it recovers"
+                                "no frame captured yet; sent one placeholder frame so the client \
+                                 can verify the pipeline, no further frames until real capture works"
                             );
                         }
                     }
@@ -965,6 +1192,129 @@ mod tests {
         }
     }
 
+    /// 单测用的假后端：`fails` 次内连续失败，之后成功。
+    struct FakeSrc {
+        name: &'static str,
+        fails: u32,
+        size: Size,
+    }
+
+    impl FrameSource for FakeSrc {
+        fn size(&self) -> Size {
+            self.size
+        }
+
+        fn capture(&mut self, _dst: &mut Frame) -> Result<Captured> {
+            if self.fails > 0 {
+                self.fails -= 1;
+                return Err(crate::error::ServerError::Capture(format!(
+                    "{} failed: err=6",
+                    self.name
+                )));
+            }
+            Ok(Captured::Unknown)
+        }
+
+        fn backend(&self) -> &'static str {
+            self.name
+        }
+    }
+
+    fn fake(name: &'static str, fails: u32) -> Box<dyn FrameSource> {
+        Box::new(FakeSrc {
+            name,
+            fails,
+            size: Size::new(8, 8),
+        })
+    }
+
+    #[test]
+    fn switch_policy_counts_consecutive_failures() {
+        let mut sw = CompositeSwitch::new();
+        for _ in 1..SWITCH_AFTER {
+            assert_eq!(sw.note_err(), SwitchAction::Retry);
+        }
+        assert_eq!(sw.note_err(), SwitchAction::Switch);
+        assert!(sw.switched());
+        // 切换后重置计数：合成式自己从 0 开始数。
+        assert_eq!(sw.streak(), 0);
+        assert_eq!(sw.note_err(), SwitchAction::Retry);
+        // 成功清零。
+        sw.note_ok();
+        assert_eq!(sw.streak(), 0);
+        assert!(!sw.gave_up());
+    }
+
+    #[test]
+    fn switch_policy_gives_up_once_after_composite_keeps_failing() {
+        let mut sw = CompositeSwitch::new();
+        for _ in 0..SWITCH_AFTER {
+            sw.note_err();
+        }
+        assert!(sw.switched());
+        let mut gave_up = 0;
+        for _ in 0..SWITCH_GIVEUP_AFTER + 5 {
+            if sw.note_err() == SwitchAction::GiveUp {
+                gave_up += 1;
+            }
+        }
+        assert_eq!(gave_up, 1, "放弃只报一次，不能每帧刷日志");
+        assert!(sw.gave_up());
+    }
+
+    #[test]
+    fn grab_switches_to_composite_and_keeps_producing_frames() {
+        let mut src = fake("gdi", u32::MAX);
+        let mut sw = CompositeSwitch::new();
+        let mut f = frame(8, 8, 0);
+        let mut switched_to = None;
+        let mut ok = 0;
+        for i in 0..SWITCH_AFTER {
+            let g = grab_with(
+                &mut src,
+                &mut sw,
+                || Ok(fake("gdi-composite", 0)),
+                &mut f,
+            );
+            if i + 1 < SWITCH_AFTER {
+                assert!(g.outcome.is_err(), "阈值前不该换后端");
+                assert!(g.switched_to.is_none());
+            }
+            if let Some(n) = g.switched_to {
+                switched_to = Some(n);
+            }
+            if g.outcome.is_ok() {
+                ok += 1;
+            }
+        }
+        assert_eq!(switched_to, Some("gdi-composite"));
+        assert_eq!(src.backend(), "gdi-composite", "src 必须被就地换掉");
+        assert_eq!(ok, 1, "切换那一帧就要出真帧，不是错一帧再等下一轮");
+    }
+
+    #[test]
+    fn grab_marks_give_up_when_composition_cannot_open() {
+        let mut src = fake("gdi", u32::MAX);
+        let mut sw = CompositeSwitch::new();
+        let mut f = frame(8, 8, 0);
+        for _ in 0..SWITCH_AFTER {
+            let g = grab_with(
+                &mut src,
+                &mut sw,
+                || {
+                    Err(crate::error::ServerError::Unsupported(
+                        "window composition requires Windows".into(),
+                    ))
+                },
+                &mut f,
+            );
+            assert!(g.switched_to.is_none());
+            assert!(g.outcome.is_err());
+        }
+        assert!(sw.gave_up(), "建不出合成后端就直接放弃，不要每帧重开");
+        assert_eq!(src.backend(), "gdi", "换不过去时必须保留原后端继续重试");
+    }
+
     #[test]
     fn hub_starts_and_stops_with_subscribers() {
         let cfg = CaptureCfg {
@@ -976,6 +1326,7 @@ mod tests {
             return;
         };
         assert_eq!(hub.size().w, hub.size().w);
+        assert_eq!(hub.backend(), "gdi");
         assert_eq!(hub.subscribers(), 0);
         {
             let _sub = hub.subscribe();
