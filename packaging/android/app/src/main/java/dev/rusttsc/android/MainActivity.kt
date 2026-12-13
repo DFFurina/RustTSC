@@ -47,6 +47,7 @@ class MainActivity : Activity() {
     private lateinit var insecure: CheckBox
     private lateinit var connectBtn: Button
     private lateinit var status: TextView
+    private lateinit var crashView: TextView
     private lateinit var form: ScrollView
     private lateinit var image: FrameView
     private lateinit var mouseRow: LinearLayout
@@ -60,6 +61,12 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 第一件事就是把日志文件建起来：后面所有崩溃与运行状态都往它里面写。
+        CrashLog.init(this)
+        CrashLog.log(
+            "lifecycle",
+            "onCreate model=${Build.MODEL} api=${Build.VERSION.SDK_INT} abi=${Build.SUPPORTED_ABIS.joinToString(",")}",
+        )
         setTitle("RustTSC")
         val pad = (12 * resources.displayMetrics.density).toInt()
 
@@ -123,6 +130,16 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.argb(230, 24, 24, 28))
         }
         column.addView(label(libTitle(), 16f))
+
+        // 上一次运行的日志：只有上次异常结束时才显示。本机复现不了崩溃，这段文本就是现场。
+        crashView = TextView(this).apply {
+            textSize = 10f
+            setTextColor(Color.parseColor("#ffff9a9a"))
+            movementMethod = ScrollingMovementMethod()
+            visibility = View.GONE
+        }
+        column.addView(crashView)
+
         host = field("host / ip", "rdp.example.com", false)
         port = field("port", "3389", false).apply { inputType = InputType.TYPE_CLASS_NUMBER }
         user = field("user", "Administrator", false)
@@ -135,6 +152,15 @@ class MainActivity : Activity() {
         column.addView(password)
         column.addView(domain)
         column.addView(insecure)
+
+        // 回填上次填过的表单：用户抱怨过「填好的数据变回了一开始的」。
+        Prefs.load(this)?.let { saved ->
+            host.setText(saved.host)
+            port.setText(saved.port)
+            user.setText(saved.user)
+            domain.setText(saved.domain)
+            insecure.isChecked = saved.insecure
+        }
 
         connectBtn = Button(this).apply {
             text = "Connect"
@@ -189,6 +215,20 @@ class MainActivity : Activity() {
             "native library NOT loaded: ${Native.loadError}"
         } else {
             "ready: ${Build.MODEL} ${Build.VERSION.RELEASE} api=${Build.VERSION.SDK_INT} ${Build.SUPPORTED_ABIS.joinToString(",")}"
+        }
+
+        // 上次是异常结束的（run.marker 没被清掉）：把上一次的日志贴出来。
+        //
+        // 贴在 crashView 而不是状态行：状态行会被每 500ms 的心跳覆盖掉，报告根本留不住。
+        val prevLog = CrashLog.prevText
+        if (CrashLog.prevCrashed && prevLog.isNotBlank()) {
+            crashView.text = "=== previous run ended abnormally ===\n" +
+                "log file: ${CrashLog.logPath}\n" + prevLog
+            crashView.visibility = View.VISIBLE
+            status.text = "last run ended abnormally; log shown above, send ${CrashLog.logPath}"
+            CrashLog.log("lifecycle", "previous run log shown, ${prevLog.length} chars")
+            // 显示过一次就不再重复（本次运行的标记留着，本次崩了下次照样能发现）。
+            CrashLog.ackPreviousRun()
         }
     }
 
@@ -259,6 +299,15 @@ class MainActivity : Activity() {
         val portNum = port.text.toString().trim().toIntOrNull() ?: 3389
         // 请求的桌面尺寸用当前可用屏幕，缩放失真最小；SurfaceView 这时可能还没量出尺寸。
         val size = availableSize()
+        // 表单先落盘：连接过程崩了，下次启动还能把填好的数据回填回来（口令不存）。
+        Prefs.save(
+            this,
+            hostText,
+            port.text.toString().trim(),
+            user.text.toString().trim(),
+            domain.text.toString().trim(),
+            insecure.isChecked,
+        )
         // 配置对象就在 Kotlin 侧建：`SessionCfg` 是普通类，Rust 侧只读它的字段。
         // 从前那个「Rust 造 Kotlin 对象」的入口（Native.sessionCfg）已经删掉。
         val cfg = try {
@@ -287,6 +336,14 @@ class MainActivity : Activity() {
         } catch (e: Throwable) {
             "start threw: $e"
         }
+        // 表单里最关键的一行：端口、域名、证书策略、请求尺寸（口令不进日志）。
+        CrashLog.log(
+            "connect",
+            "start host=$hostText port=$portNum user=${user.text.toString().trim()}" +
+                " domain=${domain.text.toString().trim()}" +
+                " cert=${if (insecure.isChecked) "insecure" else "tofu"}" +
+                " size=${size.x}x${size.y} -> ${if (err == null) "accepted" else "err=$err"}",
+        )
         if (err != null) {
             status.text = "start failed: $err"
             toast(err)
@@ -336,6 +393,7 @@ class MainActivity : Activity() {
         if (!Native.loaded) {
             out.append("result=FAILED library not loaded; every JNI call throws UnsatisfiedLinkError").append('\n')
             status.text = out.toString().trim()
+            CrashLog.log("selfcheck", out.toString().trim())
             return
         }
 
@@ -354,6 +412,7 @@ class MainActivity : Activity() {
         out.append("resize=").append(displaySizeText()).append('\n')
         out.append("result=ok: library, JNI signatures and object plumbing all answer").append('\n')
         status.text = out.toString().trim()
+        CrashLog.log("selfcheck", out.toString().trim())
     }
 
     /// 调一次 native 并返回结果；抛异常时返回异常正文（自检本身不许崩）。
@@ -453,6 +512,11 @@ class MainActivity : Activity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val p = availableSize()
+        CrashLog.log(
+            "lifecycle",
+            "onConfigurationChanged orient=${newConfig.orientation} size=${p.x}x${p.y}",
+        )
+        CrashLog.log("stats", FrameStats.line())
         session?.resize(p.x, p.y, resources.displayMetrics.densityDpi)
     }
 
@@ -464,6 +528,8 @@ class MainActivity : Activity() {
     /// 会话已经断了才回表单。帧缓冲不动：它跟 Surface 无关，清了就没东西可重画了。
     override fun onStart() {
         super.onStart()
+        CrashLog.log("lifecycle", "onStart first=$firstStart connected=$connected")
+        CrashLog.log("stats", FrameStats.line())
         if (firstStart) {
             firstStart = false
             return
@@ -486,13 +552,26 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         // 切后台时把按键全放掉，免得远端一直保持按住。
+        CrashLog.log("lifecycle", "onPause stats=${FrameStats.line()}")
+        // 顺手存一次表单：用户可能只填了字段就去接电话了。
+        Prefs.save(
+            this,
+            host.text.toString().trim(),
+            port.text.toString().trim(),
+            user.text.toString().trim(),
+            domain.text.toString().trim(),
+            insecure.isChecked,
+        )
         session?.releaseAll()
     }
 
     override fun onDestroy() {
+        CrashLog.log("lifecycle", "onDestroy finishing=$isFinishing session=${session?.connected}")
         hideIme()
         if (isFinishing) session?.stop()
         super.onDestroy()
+        // 正常退出：清掉运行标记，下次启动就不会把这次当成崩溃。放最后，让上面的日志先落盘。
+        if (isFinishing) CrashLog.markCleanExit()
     }
 
     private fun toast(msg: String) {

@@ -22,7 +22,9 @@ packaging/android/
       RdpClient.kt                会话回调实现 + 输入回传（全部包兜底捕获）
       KeyMap.kt                   Android 键码 → Windows VK 的映射表
       ImeSink.kt                  收输入法字符的隐式输入框
-      FrameView.kt                SurfaceView + 远端帧双缓冲与等比视口
+      FrameView.kt                SurfaceView + 远端帧缓冲、等比视口、黑屏分型计数（FrameStats）
+      CrashLog.kt                 崩溃与运行日志落盘、上次运行的日志回显
+      Prefs.kt                    连接表单持久化（不存口令）
       MainActivity.kt             连接表单、画面切换、本机自检、键盘分发
     src/main/res/                 字符串与矢量图标
   settings.gradle.kts / build.gradle.kts / gradle.properties
@@ -52,11 +54,20 @@ packaging/android/
   但**安全、可读、且细节都能在本机验证**（事件编码、脏矩形切片、缓冲换页都有单测）。
 
 代价与优化：跨 JNI 只传**脏矩形**，不是整屏；像素在 Rust 侧先整理成
-`Bitmap.Config.ARGB_8888` 的内存布局，Kotlin 不用再判格式；Kotlin 侧用双缓冲
-（`FrameStore`）避免渲染线程与网络线程碰同一块 `Bitmap`，小画布复用避免每帧分配。
-渲染线程按帧序号唤醒，**画面没变化时不重画**（静止时整条渲染线程都在睡）；
-surface 重建（切后台回来、转屏）时由 `FrameStore.requestRepaint()` 让它重画一次当前缓冲，
-不然它会一直等一帧永远不来的新帧。
+`Bitmap.Config.ARGB_8888` 的内存布局，Kotlin 不用再判格式；小画布（`ensureTile`）按
+「尺寸与当前矩形完全相同」复用，避免每帧分配。渲染线程按帧序号唤醒，**画面没变化时不重画**
+（静止时整条渲染线程都在睡）；surface 重建（切后台回来、转屏）时由
+`FrameStore.requestRepaint()` 让它重画一次，不然它会一直等一帧永远不来的新帧。
+
+**`FrameStore` 是单缓冲，不是双缓冲**。原来是「每个脏矩形画完就换页」，而服务端一屏会拆成
+多个脏矩形分别回调 —— 按矩形翻页会让同一屏的矩形交替落进两块 `Bitmap`，两块都不完整，
+渲染线程画哪块都是大面积黑，这正是「连上后黑屏」。要按帧翻页得先有帧边界信号，而 tap
+只按矩形回调（帧边界在 `rusttsc-net` 里，不属于本目录），所以改成单缓冲：`blit` 写、
+`drawTo(canvas, rect, paint)` 读，两者都在同一把锁下操作这一块 `Bitmap`。锁只在
+「拷贝像素」与「drawBitmap」这两小步里持有，`lockCanvas` 在锁外先拿（它会阻塞）。
+代价是渲染线程绘制时网络线程要等一小步，换来的是「画出来的永远是同一块、且是已经写进去的
+全部内容」。`serial` 的语义不变：递增 = 「有新内容了」，`awaitNextFrame` /
+`requestRepaint` 仍按它工作；`front()` 已删除，需要判空用 `hasFrame`。
 
 ## 数据流
 
@@ -65,8 +76,8 @@ session 读循环（rusttsc-net）
    └─ FrameTap::on_frame(image, rect)        ← crates/rusttsc-net/src/session.rs 的接缝
         ├─ 拷进连续 BGRA8 缓冲（逐像素拆 R/G/B，兼容 RGBA / 大端）
         └─ 经 JNI 调 Kotlin onFrame(bgra, x, y, w, h, scale)
-             └─ FrameStore.blit：画进后台 Bitmap → 换页 → 唤醒渲染线程
-                  └─ FrameView.renderLoop：等比居中 drawBitmap 到 Surface
+             └─ FrameStore.blit：画进那一块 Bitmap → 递增帧序号 → 唤醒渲染线程
+                  └─ FrameView.renderLoop：lockCanvas → 等比居中 drawTo 到 Surface
 输入：
    MotionEvent / KeyEvent
      └─ RdpClient → Native.pointer / Native.key / Native.text
@@ -85,6 +96,7 @@ session 读循环（rusttsc-net）
 | `start(cfg: SessionCfg, cb: Callbacks): String?` | `Java_dev_rusttsc_android_Native_start` |
 | `stop(): Boolean` | `Java_dev_rusttsc_android_Native_stop` |
 | `alive(): Boolean` | `Java_dev_rusttsc_android_Native_alive` |
+| `setLogFile(path: String): Boolean` | `Java_dev_rusttsc_android_Native_setLogFile` |
 | `setScale(scale: Float)` | `Java_dev_rusttsc_android_Native_setScale` |
 | `resize(w, h, dpi): Boolean` | `Java_dev_rusttsc_android_Native_resize` |
 | `pointer(x, y, action, mask, units): Boolean` | `Java_dev_rusttsc_android_Native_pointer` |
@@ -127,22 +139,82 @@ session 读循环（rusttsc-net）
 
 ## 崩溃防护
 
-release profile 是 `panic = "abort"`：Rust 侧任何 panic 都会直接带走整个 App。
+release profile 现在是 `panic = "unwind"`（原来是 `abort`）：abort 让 Rust 的任何 panic
+直接带走整个 App，没有 Java 异常、没有堆栈，用户看到的就是「闪退到初始界面」。
 两侧都按「崩不了」的要求重写过：
 
 - **Rust 侧**：非测试代码里没有 `unwrap()` / `expect()` / `panic!`；
   所有切片下标都先夹到缓冲内，`u32 * 4` 这类乘法一律用 `usize` 的
   `checked_mul`/`checked_add`（32 位 ABI 上 `x*4` 会回绕成能通过边界检查的值，
-  写出错位花屏）；尺寸乘法超 `usize` 就拒绝建缓冲。另装了一个 panic hook，
-  panic 正文会在进程死之前经回调写进状态行（`native panic: ...`）。
+  写出错位花屏）；尺寸乘法超 `usize` 就拒绝建缓冲。
+- **Rust panic 不穿 FFI**：每个 JNI 入口都包在 `guarded()` 里（`catch_unwind`），
+  panic 变成返回值 —— 回 `String` 的入口回错误正文、回 `boolean` 的入口回 false、
+  `void` 入口只记日志；会话线程顶层也包了一层，panic 时状态行写
+  `state=failed reason=native panic in session thread (see the run log)` 并优雅结束。
+  `&mut JNIEnv` 之类不满足 `UnwindSafe`，用 `AssertUnwindSafe` 包住（理由写在 `guarded`
+  的文档注释里：这次调用整体作废、`JNIEnv` 只是线程局部句柄、捕获的值都会正常 drop）。
+- **Rust panic hook**：`std::panic::set_hook` 把 `file:line:column` 与 message 先写进
+  `CrashLog` 那个日志文件，再经回调送到状态行，最后照调原 hook（保留 logcat 行为）。
+- **Rust 体积代价**：`panic = "unwind"` 要带展开表，包会大几百 KB。正确性优先；如果哪天
+  必须缩小体积，先看 `docs/KNOWN-ISSUES.md` 有没有记这条取舍。
 - **Kotlin 侧**：`RdpClient` 的每个回调、每条 native 调用都在 `guard()` 里，
-  异常只写状态行。回调是 native 经 JNI 调进来的，**内联地抛出去会被 ART 记成
+  异常只写状态行（并落盘）。回调是 native 经 JNI 调进来的，**内联地抛出去会被 ART 记成
   「异常穿过 JNI 边界」，release 下直接 abort**。
 - **Kotlin 渲染线程**：`lockCanvas` / `unlockCanvasAndPost` / `drawBitmap` 全在 try 里；
   surface 已销毁还去锁 canvas 会抛异常，那条异常在渲染线程上是未捕获 → 直接崩，
   所以锁不到就退出这一轮/整条循环。
 - **Kotlin 缓冲**：`bw*bh*4` 用 Long 算并按 `bgra.size` 校验，尺寸超 4096×4096 直接拒；
   `Bitmap.createBitmap` 失败只丢这一帧。
+- **未捕获异常**：`CrashLog` 装了 `Thread.setDefaultUncaughtExceptionHandler`，
+  写异常类型、message 与**完整堆栈**，然后把原 handler 也调一遍（不吞系统原有行为）。
+
+## 崩溃与黑屏诊断（本机复现不了时的唯一办法）
+
+用户真机上出现过「连上 → 黑屏 → 闪退 → 表单数据变回默认值」：表单重置说明进程死了、
+Activity 被重建。本机没有真机与模拟器，复现不了，所以让 App 自己留下现场。
+
+**落盘位置**：`context.filesDir`（应用私有目录，不是 `/data/local/tmp`）：
+
+| 文件 | 内容 |
+| --- | --- |
+| `crash-log.txt` | 本次运行的日志（每次启动新开一份；超过 256 KB 就用最近 200 行重写自己） |
+| `crash-log.prev.txt` | 上一次运行的日志（启动时归档过来） |
+| `run.marker` | 本次运行的 pid 与开始时间；正常退出时删除 |
+
+**判断上次是不是异常结束**：启动时 `run.marker` 还在 = 上次没走到 `onDestroy(isFinishing)`
+（native abort、Java 崩溃、被系统低内存杀掉都算）。这时把上一次的日志读出来（留最后 6000 字符）
+显示在表单顶部的红色状态块里，并在状态行写 `send <日志路径>`；显示过一次就清状态，
+不重复显示（本次运行的标记留着，本次崩了下次照样能发现）。
+
+**flush 策略**：每写一行就 `write()` + `flush()`。进程被 native abort 时没有收尾机会，
+只靠内存缓冲会丢掉最后几行 —— 那几行正好是崩溃原因。`flush` 把数据推进内核页缓存，
+进程随后死掉数据仍在（`fsync` 只在断电场景有区别，不做）。
+
+**记什么**：`onCreate` / `onStart` / `onPause` / `onDestroy` / `onConfigurationChanged`；
+每次 `onStatus`（同一状态只记一次，心跳不刷盘）与 `onError`；`connect` 的 host/port/user/
+domain/证书策略/请求尺寸（**口令不进日志**）；`surfaceCreated` / `surfaceChanged(w,h)` /
+`surfaceDestroyed`；渲染线程起停；native 侧的连上、会话结束与 `onSize`。
+
+**黑屏分型计数**（`FrameStats`，每 3 秒落一行，关键生命周期各落一行）：
+
+| 计数特征 | 对应的故障 |
+| --- | --- |
+| `frames=0 sizes=0` | 一帧都没收到：会话或协议层 |
+| `frames>0` 且 `blitSkip>0 sizeFail=0` | 帧到了但矩形被跳过：坐标越界、长度对不上 |
+| `frames>0 sizeFail>0` | 桌面尺寸没建出来（太大或分配失败），矩形全进不去 |
+| `blits>0 draws=0 threads=0` | 渲染线程没起来 |
+| `blits>0 draws=0 lockFail>0` | surface 锁不到（生命周期问题） |
+| `draws>0 emptyFit>0` | `fit()` 算出空矩形：视口或 surface 尺寸 |
+| `draws>0 noFrame>0` | 画的时候手上没内容（surface 重建后没重画） |
+
+同一行还带一句 `hint=`，按上面的顺序给出最可能的原因。`blitFail` 单列一个计数：
+`copyPixelsFromBuffer` / `drawBitmap` 抛异常不再静默丢块（曾经因为那个宽 catch 吃掉
+「缓冲不够」而大面积黑屏，只能靠读代码发现）。
+
+**下次真机出问题，用户要发回来的东西**：`crash-log.txt`（或状态区里那段文本）。手机上可
+用 `adb shell run-as dev.rusttsc.android cat files/crash-log.txt` 取，或直接用「Self check」
+按钮旁边状态区里显示的路径。日志里 `[status]`、`[stats]`、`[native]`、`[surface]`、
+`[render]`、`[guard]` 这几类标签就是定位用的：先看最后一行是谁写的，再看 `hint=`。
 
 ## 功能
 
@@ -208,11 +280,18 @@ result=ok: library, JNI signatures and object plumbing all answer
 
 ### 动态分辨率（双向）
 
-- 服务端改尺寸：`onSize` → 重建 Kotlin 双缓冲（原有行为）。
-- 客户端改尺寸：`FrameView.surfaceChanged` / `onConfigurationChanged` →
+- 服务端改尺寸：`onSize` → 重建帧缓冲（原有行为）；客户端改尺寸：`FrameView.surfaceChanged` / `onConfigurationChanged` →
   `Native.resize(w, h, dpi)` → `DisplayReq` → 会话循环发
   `DISPLAYCONTROL_MONITOR_LAYOUT_PDU`；连接建立后还会把表单里请求的尺寸先报一次。
   DisplayControl 通道没协商出来时请求会被会话循环丢掉并记日志，不会报错。
+
+### 表单持久化
+
+`Prefs` 用 `SharedPreferences`（`rusttsc-form`）存 `host` / `port` / `user` / `domain` /
+`insecure`（证书策略就是这一个勾），`onCreate` 回填，`connect()` 与 `onPause` 各存一次。
+**不存口令**：`SharedPreferences` 是应用私有目录里的明文 XML，root 过的设备与 `adb backup`
+都读得到，仓库约定也是「凭据落地默认关闭」，口令每次手输。
+host 为空时不覆盖已存的值（用户只是切了个后台、表单还没填，不该把上次的冲掉）。
 
 ## 构建
 
@@ -254,16 +333,23 @@ ABI 与 target 的对应：
   本版没加（怕再动一次 JNI 签名）。
 - **同一个 Activity 实例只能有一条会话**：重复 Connect 会停掉旧会话。切后台不再断会话，
   所以「切出去再切回来」不用重连了。
+- **`panic = "unwind"` 的包体积代价**：展开表让 `.so` 大几百 KB（精确数字要等 CI 真编一次
+  才知道，本机没有 NDK）。正确性优先，先记在这里。
+- **崩溃标记会有一次误报来源**：进程被系统低内存杀掉（LMK）也没走 `onDestroy`，
+  下次启动同样会显示「上次异常结束」。那本来也不是正常退出，日志照样有用。
+- **`CrashLog` 的 rotation 没在真机上跑过**：超过 256 KB 时用最近 200 行重写文件的逻辑
+  只有编译检查，没有实跑（`android.jar` 的方法在桌面 JVM 上抛 `Stub!`，本机跑不了）。
 
 ## 本机验证到哪一步
 
 本机是 Windows，**没有 NDK、没有 cargo-ndk、没有 Android SDK/Gradle、没有真机与模拟器**，
 所以：
 
-- 能跑：`cargo check --all-targets` / `cargo test` / `cargo clippy --all-targets -- -D warnings`
-  （工作目录 `packaging/android/rusttsc-android`），以及本机的 Kotlin 编译
-  `tools/check-android-kotlin.sh`（需要 `KOTLINC` 与 `ANDROID_JAR`）。**Kotlin 侧这一版是
-  过了 `-Werror` 的**：`exit=0` 且零输出。
+- 能跑：`cargo check --all-targets` / `cargo check --release --all-targets` / `cargo test` /
+  `cargo clippy --all-targets -- -D warnings`（工作目录 `packaging/android/rusttsc-android`），
+  以及本机的 Kotlin 编译 `tools/check-android-kotlin.sh`（需要 `KOTLINC` 与 `ANDROID_JAR`）。
+  **`--release` 那一条是必须的**：`panic = "unwind"` 只写在 `[profile.release]` 里，dev
+  profile 的 `cargo check` 看不到它。**Kotlin 侧这一版是过了 `-Werror` 的**：`exit=0` 且零输出。
 - **不能跑**：交叉编译出四个 ABI 的 `.so`、Gradle、真机安装。
 - `cargo check --target aarch64-linux-android` 在本机会停在 `ring v0.17.14`：
   它的 build script 要 `aarch64-linux-android-clang`（NDK 里的），本机没有，
@@ -273,6 +359,11 @@ ABI 与 target 的对应：
 - **运行期行为没有结论**：能不能连上、切后台回来画面恢不恢复、帧率、内存、
   输入法在远端能不能出字，本机都没有结论。改动的正确性来自代码路径与编译检查，
   不来自任何实跑。
+- **`catch_unwind` 也没有实跑过**：`guarded_turns_a_panic_into_the_fallback_value`
+  单测证明 `guarded` 会把 panic 变成返回值，但「JNI 入口里 panic 之后 JVM 还干净」
+  这条只有在真机上才能确认。`panic = "unwind"` 之后 Android 侧的
+  `Real unwinding` 行为也建议真机验证一次（构造一个可控 panic 的入口，
+  看日志里有没有 `native panic at file:line:col`）。
 
 CI 里 `release-packaging.yml` 的 `android-apk` job 会装 NDK、四个 target 与 cargo-ndk，
 再 `gradle :app:assembleRelease`，那里才是第一次真实构建。

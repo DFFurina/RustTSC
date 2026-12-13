@@ -25,6 +25,10 @@ class RdpClient(
     private val ui = Handler(Looper.getMainLooper())
     // native 线程写、UI 线程读，必须是 volatile，否则输入会被 stale 值挡住。
     @Volatile private var live = false
+    // 上一次落盘的会话状态。心跳（`state=live ...`）每 500ms 来一行，只有状态**变了**
+    // 才写盘：否则几分钟就把日志文件写满，崩溃前最后几行反而留不下来。
+    // 进展由 FrameStats 的计数行（每 3 秒一次）记录，不靠心跳。
+    @Volatile private var loggedState: String? = null
 
     /// 会话是否在跑。
     val connected: Boolean get() = live
@@ -36,6 +40,9 @@ class RdpClient(
     }
 
     override fun onFrame(bgra: ByteArray, x: Int, y: Int, w: Int, h: Int, scale: Float) {
+        // 计数在 blit 之前：没画进去（尺寸没建出来、越界、缓冲不够）才算差异，
+        // 于是「frames 有值但 blits=0」就直接指向那一类故障。
+        FrameStats.onFrame()
         guard("onFrame") { view.frames.blit(bgra, x, y, w, h) }
     }
 
@@ -45,6 +52,12 @@ class RdpClient(
     override fun onStatus(text: String) {
         val raw: String? = text
         val line = raw ?: "state=unknown (native sent null)"
+        // 状态行落盘：崩溃后能看出会话走到哪一步（connecting / connected / live / closed）。
+        val state = line.substringBefore(' ')
+        if (state != loggedState) {
+            loggedState = state
+            CrashLog.log("status", line)
+        }
         guard("onStatus") {
             when {
                 line.startsWith("state=connected") || line.startsWith("state=live") -> live = true
@@ -60,6 +73,7 @@ class RdpClient(
     override fun onError(text: String) {
         val raw: String? = text
         val line = raw ?: "native error (null message)"
+        CrashLog.log("error", line)
         guard("onError") {
             live = false
             ui.post { guard("onError/UI") { onError(line) } }
@@ -184,6 +198,7 @@ class RdpClient(
     /// 停止会话。回调由 native 侧经 `onStatus(state=closed)` 送来，这里不重复通知。
     fun stop() {
         live = false
+        CrashLog.log("session", "stop requested ${FrameStats.line()}")
         guard("stop") { Native.stop() }
     }
 
@@ -192,6 +207,8 @@ class RdpClient(
         body()
     } catch (e: Throwable) {
         val line = "$where failed: $e"
+        // 先落盘：这条异常可能就是崩溃前最后一个信号。
+        CrashLog.log("guard", line)
         // 报告本身失败了就只剩日志，不能再抛。
         try {
             ui.post { onError(line) }

@@ -8,10 +8,15 @@
 //!
 //! 约定：返回 `String` 的入口成功时回 `null`、失败时回错误正文；返回 `boolean`
 //! 的入口表示「这条输入/这个操作有没有被受理」。
+//!
+//! **每个入口都包了 [`guarded`]**：release profile 是 `panic = "unwind"`，panic 会展开，
+//! 而展开到 `extern "system"` 边界上是未定义行为，所以 panic 必须在这里被接住。
 
 pub mod callback;
 pub mod pointer;
 mod session;
+
+use std::panic::AssertUnwindSafe;
 
 use jni::objects::{JObject, JString};
 use jni::sys::{jboolean, jfloat, jint, jstring};
@@ -20,21 +25,56 @@ use jni::JNIEnv;
 /// 像 `JavaVM` 一样，`JNIEnv` 只在调用线程上用；这里不做任何跨线程保存。
 const NATIVE_CLASS: &str = "dev/rusttsc/android/Native";
 
-/// 建一次 panic hook。release profile 是 `panic = "abort"`，
-/// panic 之后进程必死，但 hook 能在死之前把 panic 正文经回调送到状态行，
-/// 用户至少知道崩在哪一行，而不是屏幕直接黑掉。
+/// panic hook：把 panic 的 `file:line` 与 message 写进日志文件并送到状态行。
+///
+/// 顺序是「先落盘再回调」：回调要经 JNI 进 Kotlin，那一步本身可能失败。hook 里只做字符串
+/// 拼接与文件追加，且整体包在 `catch_unwind` 里——hook 自己再 panic 就没救了。
+/// 原 hook 也照调一遍，保留系统原有行为（Android 上会写 logcat）。
 fn install_panic_hook() {
     use std::sync::Once;
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
         let prev = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
-            // 回调本身也可能再 panic（那就只剩 prev 了），所以包一层 catch_unwind。
-            let text = format!("native panic: {info}");
+            let loc = info
+                .location()
+                .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+                .unwrap_or_else(|| "unknown location".to_string());
+            // payload 通常是 &str 或 String，都不是就只记类型未知。
+            let msg = info
+                .payload()
+                .downcast_ref::<&str>()
+                .map(|s| (*s).to_string())
+                .or_else(|| info.payload().downcast_ref::<String>().cloned())
+                .unwrap_or_else(|| "non-string panic payload".to_string());
+            let text = format!("native panic at {loc}: {msg}");
             let _ = std::panic::catch_unwind(|| session::report_panic(&text));
             prev(info);
         }));
     });
+}
+
+/// 在 JNI 入口外面包一层：Rust panic 不许穿过 FFI 边界。
+///
+/// `panic = "unwind"` 之后 panic 会展开，展开穿过 `extern "system"` 是未定义行为
+/// （新版编译器直接 abort），所以每个入口都自己接住，把 panic 变成返回值：返回 `String`
+/// 的入口回错误正文，返回 `boolean` 的入口回 false，`void` 入口什么都不回（只记日志）。
+///
+/// **为什么可以 `AssertUnwindSafe`**：闭包会捕获 `&mut JNIEnv` 一类的值，它们没有实现
+/// `UnwindSafe`。这里这样是安全的，因为 panic 之后这一次调用整体作废（把失败返回给
+/// Kotlin），`JNIEnv` 本身只是线程局部句柄，jni 0.21 的局部帧在析构里退出，
+/// 不会把 JVM 留在半途状态；闭包捕获的 Rust 值也都在展开时正常 drop。
+fn guarded<T>(what: &str, fallback: T, body: impl FnOnce() -> T) -> T {
+    match std::panic::catch_unwind(AssertUnwindSafe(body)) {
+        Ok(v) => v,
+        Err(_) => {
+            // hook 已经写过 file:line 与 message 了；这里补一条「这次调用作废」。
+            session::report_panic(&format!(
+                "jni entry {what} panicked, this call returned a failure"
+            ));
+            fallback
+        }
+    }
 }
 
 /// 把 Rust 字符串交给 JVM；新建失败时返回空指针，Kotlin 侧拿到的就是 null。
@@ -93,7 +133,9 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_version(
 ) -> jstring {
     install_panic_hook();
     let _ = NATIVE_CLASS;
-    to_jstring(&mut env, concat!("RustTSC android ", env!("CARGO_PKG_VERSION")))
+    guarded("version", std::ptr::null_mut(), || {
+        to_jstring(&mut env, concat!("RustTSC android ", env!("CARGO_PKG_VERSION")))
+    })
 }
 
 /// 把 Kotlin 传进来的 `SessionCfg` 字段读回来，拼成一行文本。
@@ -116,19 +158,21 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_describe(
     cfg: JObject,
 ) -> jstring {
     install_panic_hook();
-    let host = cfg_string(&mut env, &cfg, "getHost").unwrap_or_default();
-    let port = cfg_int(&mut env, &cfg, "getPort").unwrap_or(0);
-    let user = cfg_string(&mut env, &cfg, "getUser").unwrap_or_default();
-    let password = cfg_string(&mut env, &cfg, "getPassword").unwrap_or_default();
-    let domain = cfg_string(&mut env, &cfg, "getDomain").unwrap_or_default();
-    let cert = cfg_string(&mut env, &cfg, "getCert").unwrap_or_default();
-    let width = cfg_int(&mut env, &cfg, "getWidth").unwrap_or(0);
-    let height = cfg_int(&mut env, &cfg, "getHeight").unwrap_or(0);
-    let line = format!(
-        "host={host} port={port} user={user} domain={domain} pass={}chars cert={cert} size={width}x{height}",
-        password.chars().count(),
-    );
-    to_jstring(&mut env, &line)
+    guarded("describe", std::ptr::null_mut(), || {
+        let host = cfg_string(&mut env, &cfg, "getHost").unwrap_or_default();
+        let port = cfg_int(&mut env, &cfg, "getPort").unwrap_or(0);
+        let user = cfg_string(&mut env, &cfg, "getUser").unwrap_or_default();
+        let password = cfg_string(&mut env, &cfg, "getPassword").unwrap_or_default();
+        let domain = cfg_string(&mut env, &cfg, "getDomain").unwrap_or_default();
+        let cert = cfg_string(&mut env, &cfg, "getCert").unwrap_or_default();
+        let width = cfg_int(&mut env, &cfg, "getWidth").unwrap_or(0);
+        let height = cfg_int(&mut env, &cfg, "getHeight").unwrap_or(0);
+        let line = format!(
+            "host={host} port={port} user={user} domain={domain} pass={}chars cert={cert} size={width}x{height}",
+            password.chars().count(),
+        );
+        to_jstring(&mut env, &line)
+    })
 }
 
 /// 起一次会话。`cb` 是实现了 `Native.Callbacks` 的对象（Activity 自己实现）。
@@ -142,35 +186,60 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_start(
     cb: JObject,
 ) -> jstring {
     install_panic_hook();
-    // 字段从 Kotlin 侧的对象读回来：配置只有一份来源，Rust 不长期持有 Kotlin 对象。
-    // 读法见 `cfg_string`：getter 名要传 JVM 上的 `getHost` 这种名字。
-    let parsed = (|| -> Result<(), String> {
-        let host = cfg_string(&mut env, &cfg, "getHost").unwrap_or_default();
-        if host.trim().is_empty() {
-            return Err("host is empty".to_string());
-        }
-        let port = cfg_int(&mut env, &cfg, "getPort").unwrap_or(3389);
-        let width = cfg_int(&mut env, &cfg, "getWidth").unwrap_or(0);
-        let height = cfg_int(&mut env, &cfg, "getHeight").unwrap_or(0);
-        let config = session::SessionCfg {
-            host: host.trim().to_string(),
-            port: if port <= 0 || port > i32::from(u16::MAX) {
-                3389
-            } else {
-                port as u16
-            },
-            user: cfg_string(&mut env, &cfg, "getUser").unwrap_or_default(),
-            password: cfg_string(&mut env, &cfg, "getPassword").unwrap_or_default(),
-            domain: cfg_string(&mut env, &cfg, "getDomain").filter(|d| !d.is_empty()),
-            cert: cfg_string(&mut env, &cfg, "getCert")
-                .unwrap_or_else(|| "strict".to_string()),
-            width: clamp_side(width),
-            height: clamp_side(height),
+    guarded("start", std::ptr::null_mut(), || {
+        // 字段从 Kotlin 侧的对象读回来：配置只有一份来源，Rust 不长期持有 Kotlin 对象。
+        // 读法见 `cfg_string`：getter 名要传 JVM 上的 `getHost` 这种名字。
+        let parsed = (|| -> Result<(), String> {
+            let host = cfg_string(&mut env, &cfg, "getHost").unwrap_or_default();
+            if host.trim().is_empty() {
+                return Err("host is empty".to_string());
+            }
+            let port = cfg_int(&mut env, &cfg, "getPort").unwrap_or(3389);
+            let width = cfg_int(&mut env, &cfg, "getWidth").unwrap_or(0);
+            let height = cfg_int(&mut env, &cfg, "getHeight").unwrap_or(0);
+            let config = session::SessionCfg {
+                host: host.trim().to_string(),
+                port: if port <= 0 || port > i32::from(u16::MAX) {
+                    3389
+                } else {
+                    port as u16
+                },
+                user: cfg_string(&mut env, &cfg, "getUser").unwrap_or_default(),
+                password: cfg_string(&mut env, &cfg, "getPassword").unwrap_or_default(),
+                domain: cfg_string(&mut env, &cfg, "getDomain").filter(|d| !d.is_empty()),
+                cert: cfg_string(&mut env, &cfg, "getCert")
+                    .unwrap_or_else(|| "strict".to_string()),
+                width: clamp_side(width),
+                height: clamp_side(height),
+            };
+            let caller = callback::Caller::bind(&mut env, &cb)?;
+            session::open(config, caller)
+        })();
+        reply(&mut env, parsed)
+    })
+}
+
+/// 日志文件路径（应用私有目录里那个）。Rust 拿不到 `filesDir`，只能由 Kotlin 报进来。
+///
+/// panic hook 往这个文件写 `file:line` 与 message；返回是否受理。
+#[no_mangle]
+pub extern "system" fn Java_dev_rusttsc_android_Native_setLogFile(
+    mut env: JNIEnv,
+    _this: JObject,
+    path: JString,
+) -> jboolean {
+    install_panic_hook();
+    guarded("setLogFile", jni::sys::JNI_FALSE, || {
+        let got = match env.get_string(&path) {
+            Ok(v) => jni_bytes(&v),
+            Err(_) => String::new(),
         };
-        let caller = callback::Caller::bind(&mut env, &cb)?;
-        session::open(config, caller)
-    })();
-    reply(&mut env, parsed)
+        if session::set_log_file(&got) {
+            jni::sys::JNI_TRUE
+        } else {
+            jni::sys::JNI_FALSE
+        }
+    })
 }
 
 /// 停当前会话；返回是否真的停掉了。
@@ -179,11 +248,14 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_stop(
     _env: JNIEnv,
     _this: JObject,
 ) -> jboolean {
-    if session::stop() {
-        jni::sys::JNI_TRUE
-    } else {
-        jni::sys::JNI_FALSE
-    }
+    install_panic_hook();
+    guarded("stop", jni::sys::JNI_FALSE, || {
+        if session::stop() {
+            jni::sys::JNI_TRUE
+        } else {
+            jni::sys::JNI_FALSE
+        }
+    })
 }
 
 /// 会话是否在跑。
@@ -192,11 +264,14 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_alive(
     _env: JNIEnv,
     _this: JObject,
 ) -> jboolean {
-    if session::live() {
-        jni::sys::JNI_TRUE
-    } else {
-        jni::sys::JNI_FALSE
-    }
+    install_panic_hook();
+    guarded("alive", jni::sys::JNI_FALSE, || {
+        if session::live() {
+            jni::sys::JNI_TRUE
+        } else {
+            jni::sys::JNI_FALSE
+        }
+    })
 }
 
 /// 视口等比缩放倍率（Kotlin 侧尺寸变化时报一次，只用于状态显示）。
@@ -206,9 +281,12 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_setScale(
     _this: JObject,
     scale: jfloat,
 ) {
-    if scale.is_finite() && scale > 0.0 {
-        session::set_scale(scale);
-    }
+    install_panic_hook();
+    guarded("setScale", (), || {
+        if scale.is_finite() && scale > 0.0 {
+            session::set_scale(scale);
+        }
+    })
 }
 
 /// 动态分辨率：把手机当前可用尺寸作为 `DisplayReq` 投给会话线程。
@@ -223,11 +301,14 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_resize(
     height: jint,
     dpi: jint,
 ) -> jboolean {
-    if session::send_display(width, height, dpi) {
-        jni::sys::JNI_TRUE
-    } else {
-        jni::sys::JNI_FALSE
-    }
+    install_panic_hook();
+    guarded("resize", jni::sys::JNI_FALSE, || {
+        if session::send_display(width, height, dpi) {
+            jni::sys::JNI_TRUE
+        } else {
+            jni::sys::JNI_FALSE
+        }
+    })
 }
 
 /// 指针操作。`action`：0 移动 / 1 按下 / 2 抬起 / 3 垂直滚轮 / 4 水平滚轮。
@@ -241,32 +322,35 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_pointer(
     mask: jint,
     units: jint,
 ) -> jboolean {
-    use pointer::PointerOp;
-    let op = match action {
-        0 => PointerOp::Move,
-        1 => PointerOp::Button {
-            mask,
-            down: true,
-        },
-        2 => PointerOp::Button {
-            mask,
-            down: false,
-        },
-        3 => PointerOp::Wheel {
-            units,
-            vertical: true,
-        },
-        4 => PointerOp::Wheel {
-            units,
-            vertical: false,
-        },
-        _ => return jni::sys::JNI_FALSE,
-    };
-    if session::send(vec![session::Op::Pointer { op, x, y }]) {
-        jni::sys::JNI_TRUE
-    } else {
-        jni::sys::JNI_FALSE
-    }
+    install_panic_hook();
+    guarded("pointer", jni::sys::JNI_FALSE, || {
+        use pointer::PointerOp;
+        let op = match action {
+            0 => PointerOp::Move,
+            1 => PointerOp::Button {
+                mask,
+                down: true,
+            },
+            2 => PointerOp::Button {
+                mask,
+                down: false,
+            },
+            3 => PointerOp::Wheel {
+                units,
+                vertical: true,
+            },
+            4 => PointerOp::Wheel {
+                units,
+                vertical: false,
+            },
+            _ => return jni::sys::JNI_FALSE,
+        };
+        if session::send(vec![session::Op::Pointer { op, x, y }]) {
+            jni::sys::JNI_TRUE
+        } else {
+            jni::sys::JNI_FALSE
+        }
+    })
 }
 
 /// 键盘事件。`vk` 是 Android 虚拟键码（即 Windows VK）。
@@ -279,17 +363,20 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_key(
     down: jboolean,
     extended: jboolean,
 ) -> jboolean {
-    let op = session::Op::Key {
-        vk,
-        scan,
-        down: down == jni::sys::JNI_TRUE,
-        extended: extended == jni::sys::JNI_TRUE,
-    };
-    if session::send(vec![op]) {
-        jni::sys::JNI_TRUE
-    } else {
-        jni::sys::JNI_FALSE
-    }
+    install_panic_hook();
+    guarded("key", jni::sys::JNI_FALSE, || {
+        let op = session::Op::Key {
+            vk,
+            scan,
+            down: down == jni::sys::JNI_TRUE,
+            extended: extended == jni::sys::JNI_TRUE,
+        };
+        if session::send(vec![op]) {
+            jni::sys::JNI_TRUE
+        } else {
+            jni::sys::JNI_FALSE
+        }
+    })
 }
 
 /// 一个有字符的按键（映射不出 VK 时用）。
@@ -300,18 +387,21 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_text(
     ch: jint,
     down: jboolean,
 ) -> jboolean {
-    let Some(c) = char::from_u32(ch as u32) else {
-        return jni::sys::JNI_FALSE;
-    };
-    let op = session::Op::Char {
-        ch: c,
-        down: down == jni::sys::JNI_TRUE,
-    };
-    if session::send(vec![op]) {
-        jni::sys::JNI_TRUE
-    } else {
-        jni::sys::JNI_FALSE
-    }
+    install_panic_hook();
+    guarded("text", jni::sys::JNI_FALSE, || {
+        let Some(c) = char::from_u32(ch as u32) else {
+            return jni::sys::JNI_FALSE;
+        };
+        let op = session::Op::Char {
+            ch: c,
+            down: down == jni::sys::JNI_TRUE,
+        };
+        if session::send(vec![op]) {
+            jni::sys::JNI_TRUE
+        } else {
+            jni::sys::JNI_FALSE
+        }
+    })
 }
 
 /// 桌面边长：夹到 16..=4096，挡住表单里的离谱数字。
@@ -339,5 +429,14 @@ mod tests {
     fn the_class_name_matches_the_kotlin_package() {
         assert_eq!(NATIVE_CLASS, "dev/rusttsc/android/Native");
         assert!(NATIVE_CLASS.starts_with("dev/rusttsc/android/"));
+    }
+
+    /// `guarded` 必须把 panic 变成返回值，而不是让它穿出去。
+    #[test]
+    fn guarded_turns_a_panic_into_the_fallback_value() {
+        let kept = guarded("test", 7_i32, || 7_i32);
+        assert_eq!(kept, 7);
+        let rescued = guarded("test", -1_i32, || panic!("boom"));
+        assert_eq!(rescued, -1);
     }
 }

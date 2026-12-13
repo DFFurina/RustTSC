@@ -8,6 +8,7 @@
 //! 直接把脏矩形整理成连续 BGRA 经 JNI 推给 Kotlin 的 `Bitmap`，不再多一层交接。
 //! 缩放由 Kotlin 侧按等比视口做（`AspectImage`），所以 Rust 侧不做缩放。
 
+use std::io::Write;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc as std_mpsc;
 use std::sync::{Arc, Mutex};
@@ -204,8 +205,9 @@ impl Frame {
         Some(())
     }
 
-    /// 尺寸报给 Kotlin：它按这个建 `Bitmap`。
+    /// 尺寸报给 Kotlin：它按这个建 `Bitmap`（Rust 侧同时往日志写一行，尺寸变化很少，不吵）。
     fn report_size(&self) {
+        native_log(&format!("onSize {}x{}", self.w, self.h));
         if let Some(cb) = self.cb.as_ref() {
             if let Ok(cb) = cb.lock() {
                 if let Err(e) = cb.size(self.w as u16, self.h as u16) {
@@ -217,7 +219,8 @@ impl Frame {
 
     /// 把一块区域推给 Kotlin。
     ///
-    /// 坐标都得落在缓冲里：这里算的是切片下标，算错了就是越界 panic（release 是 abort）。
+    /// 坐标都得落在缓冲里：这里算的是切片下标，算错了就是越界 panic
+    /// （release 是 unwind，panic 会被会话线程顶层的 `catch_unwind` 收掉并结束这次会话）。
     fn push(&self, x0: u32, y0: u32, x1: u32, y1: u32) {
         let Some(out) = self.cb.as_ref() else {
             return;
@@ -413,11 +416,30 @@ pub fn open(cfg: SessionCfg, caller: Caller) -> Result<(), String> {
     let spawned = std::thread::Builder::new()
         .name("rusttsc-session".into())
         .spawn(move || {
-            status(&runner, "state=connecting");
-            if let Err(e) = worker(&runner, cfg, metrics, scale, ops_rx, disp_rx) {
-                error(&runner, &e);
-                status(&runner, &format!("state=failed reason={e}"));
+            // 会话线程顶层兜底：release 是 `panic = "unwind"`，panic 在这里被接住，
+            // 变成一行状态与一条日志，而不是让线程带着未展开的栈死掉。
+            //
+            // AssertUnwindSafe：闭包只持有 Arc、请求队列接收端这类值，panic 之后它们
+            // 都会被正常 drop，没有「已经破坏的共享不变式」被继续使用；跨
+            // catch_unwind 继续持有它们是安全的。
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                status(&runner, "state=connecting");
+                worker(&runner, cfg, metrics, scale, ops_rx, disp_rx)
+            }));
+            match outcome {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => {
+                    error(&runner, &e);
+                    status(&runner, &format!("state=failed reason={e}"));
+                }
+                Err(_) => {
+                    // hook 已经把 file:line 与 message 写进日志与状态行了，这里只收尾。
+                    let line = "state=failed reason=native panic in session thread (see the run log)";
+                    error(&runner, line);
+                    status(&runner, line);
+                }
             }
+            native_log("session thread finished");
         });
     if let Err(e) = spawned {
         // 线程没起来：别把一对没人读的队列留在全局槽里，否则后面每条输入都静默消失。
@@ -496,17 +518,68 @@ pub fn send_display(width: i32, height: i32, dpi: i32) -> bool {
     tx.try_send(req).is_ok()
 }
 
-/// panic 兜底：把 panic 正文送到 Kotlin 的状态行。
+/// panic 兜底：把 panic 正文送到 Kotlin 的状态行，并写进日志文件。
 ///
-/// release profile 是 `panic = "abort"`，这里之后进程还是会 abort，但用户能看到
-/// 「native panic: ...」这一行，比屏幕直接黑掉好定位。函数本身不许 panic。
+/// release profile 是 `panic = "unwind"`，panic 会被 JNI 入口或会话线程顶层的
+/// `catch_unwind` 接住，但用户看不到 `file:line`；这里先落盘再回调，用户至少知道
+/// 崩在哪一行、会话死在哪个阶段。函数本身不许 panic（它会在 panic hook 里被调用）。
 pub fn report_panic(text: &str) {
+    native_log(text);
     let Ok(guard) = CUR.lock() else {
         return;
     };
     if let Some(s) = guard.as_ref() {
         status(s, text);
         error(s, text);
+    }
+}
+
+/// Rust 侧日志文件：Kotlin 在启动时经 `Native.setLogFile` 报进来。
+///
+/// Rust 自己拿不到 `filesDir`，所以路径只能由 Kotlin 给；写它只为了一件事——
+/// 进程被 abort 或还未收尾时，panic 的 `file:line` 与 message 已经在盘上。
+static LOG_PATH: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
+
+/// 记下日志文件路径；空串返回 `false`（调用方据此判断没受理）。
+pub fn set_log_file(path: &str) -> bool {
+    if path.trim().is_empty() {
+        return false;
+    }
+    match LOG_PATH.lock() {
+        Ok(mut g) => {
+            *g = Some(std::path::PathBuf::from(path));
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+/// 往日志文件追加一行（写完就 flush）。
+///
+/// 每次调用现开现关：日志量很小（panic 与线程起停），不值得为此长期占一个 fd，
+/// 也避免 fd 泄漏。路径没设、写不进去都静默返回 —— 这个函数会在 panic hook 里被调用，
+/// 自己再 panic 就没救了。
+pub fn native_log(text: &str) {
+    let path = match LOG_PATH.lock() {
+        Ok(g) => match g.as_ref() {
+            Some(p) => p.clone(),
+            None => return,
+        },
+        Err(_) => return,
+    };
+    // 时间戳用 epoch 毫秒：Android 侧没有本地时区信息；Kotlin 那几行自带 HH:mm:ss.SSS，
+    // 两边对着看就能把顺序拼起来。
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = writeln!(f, "{stamp} [native] {text}");
+        let _ = f.flush();
     }
 }
 
@@ -592,6 +665,10 @@ fn worker(
         );
 
         let net_metrics = connected.metrics.clone();
+        native_log(&format!(
+            "connected server={server} desktop={}x{} connect={connect_ms:.0}ms",
+            desktop.0, desktop.1
+        ));
         let (hub, _ends, out_rx) = connected.channels(ChanCfg::default());
         let cancel = shared.cancel.clone();
         let cfg_session = connected.session_cfg();
@@ -690,6 +767,10 @@ fn worker(
         cancel.cancel();
         pump.abort();
         disp_pump.abort();
+        native_log(&format!(
+            "session loop ended reason={reason} {}",
+            metrics.heartbeat(connect_ms, &server)
+        ));
         Ok::<String, String>(reason)
     })
     .map(|reason| {
@@ -961,5 +1042,13 @@ mod tests {
         set_scale(0.5);
         assert_eq!(f32::from_bits(SCALE.load(Ordering::Relaxed)), 0.5);
         set_scale(1.0);
+    }
+
+    /// 空日志路径不受理；没有路径时 native_log 必须静默返回（它会在 panic hook 里被调用）。
+    #[test]
+    fn an_empty_log_path_is_rejected_and_logging_without_one_is_quiet() {
+        assert!(!set_log_file(""));
+        assert!(!set_log_file("   "));
+        native_log("this must neither panic nor write anywhere");
     }
 }

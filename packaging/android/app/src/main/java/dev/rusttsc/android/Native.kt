@@ -90,6 +90,12 @@ object Native {
     /// 会话是否在跑。
     external fun alive(): Boolean
 
+    /// 把日志文件的绝对路径交给 native：Rust 侧的 panic hook 直接往这个文件写。
+    ///
+    /// Rust 自己拿不到 filesDir，所以路径由 Kotlin 报过去（CrashLog.init 里调一次）。
+    /// 旧 .so 没有这个符号时抛 UnsatisfiedLinkError，调用方自己兜底；返回是否受理。
+    external fun setLogFile(path: String): Boolean
+
     /// 报当前等比缩放倍率（状态显示用）。
     external fun setScale(scale: Float)
 

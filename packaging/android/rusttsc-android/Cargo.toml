@@ -43,4 +43,8 @@ opt-level = "z"
 lto = true
 codegen-units = 1
 strip = "symbols"
-panic = "abort"
+# `panic = "unwind"`：abort 会让 Rust 的任何一个 panic 直接杀死整个 App 进程，
+# 没有 Java 异常、没有堆栈，用户看到的就是「闪退到初始界面」。改成展开之后，
+# 每个 JNI 入口与会话线程顶层都能 catch_unwind 把 panic 变成错误串/日志。
+# 代价是展开表让包大几百 KB（正确性优先）。
+panic = "unwind"
