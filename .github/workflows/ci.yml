@@ -175,7 +175,12 @@ jobs:
   # 原来这里只跑 `cargo ndk build`，并且没装 NDK、也没有 assemble 那一步，
   # 加上 `if-no-files-found: warn`，于是"什么都没产出"被报成 success——
   # 四个作业全绿却零产物，release 里也因此一个 Android 文件都没有。
-  # 现在：装 NDK + SDK，编 .so，gradle assembleDebug，**并把产物缺失当失败**。
+  # 现在：装 NDK + SDK，编 .so，从 secrets 还原 release keystore，gradle assembleRelease，
+  # 再验签并确认 APK 不是 debuggable，**并把产物缺失当失败**。
+  #
+  # 出 release 而不是 debug 的原因：debug 变体的 APK 带 android:debuggable="true"
+  # 且用 Android 自动生成的 debug keystore 签名，真机上会被 Play Protect 拦安装。
+  # 签名口令只存在仓库 secrets 里，keystore 每次构建从 secret 还原到 $RUNNER_TEMP。
   #
   # 注意 `packaging/android/rusttsc-android` 是**独立 workspace**（自带空的
   # `[workspace]`），所以要在它自己的目录里编，而不是靠根 workspace 的 members。
@@ -229,6 +234,31 @@ jobs:
           sdkmanager "ndk;26.1.10909125" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/26.1.10909125" >> "$GITHUB_ENV"
           gradle --version
+      # app/build.gradle.kts 的 release 块只认这四个环境变量，缺一个就不签名（产物装不上）。
+      # keystore 只存在于 secret 与 runner 临时目录，仓库里不放任何签名文件。
+      - name: restore the release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -e
+          [ -n "$KEYSTORE_B64" ] || { echo "ANDROID_KEYSTORE_BASE64 is empty"; exit 1; }
+          [ -n "$KEYSTORE_PASSWORD" ] || { echo "ANDROID_KEYSTORE_PASSWORD is empty"; exit 1; }
+          [ -n "$KEY_ALIAS" ] || { echo "ANDROID_KEY_ALIAS is empty"; exit 1; }
+          [ -n "$KEY_PASSWORD" ] || { echo "ANDROID_KEY_PASSWORD is empty"; exit 1; }
+          ks="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$ks"
+          # gradle 只看到路径与口令，看不到 base64 原文。
+          {
+            echo "RUSTTSC_KEYSTORE=$ks"
+            echo "RUSTTSC_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "RUSTTSC_KEY_ALIAS=$KEY_ALIAS"
+            echo "RUSTTSC_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+          printf 'keystore restored: %s (%s bytes)\n' "$ks" "$(stat -c%s "$ks")"
+
       - name: install cargo-ndk
         run: cargo install cargo-ndk --locked --version 4.1.2
       # 四个 ABI 的 .so 直接落到 app/src/main/jniLibs/<abi>/。
@@ -245,24 +275,44 @@ jobs:
             if [ ! -f "$f" ]; then echo "missing $f"; exit 1; fi
             printf '%s %s bytes\n' "$f" "$(stat -c%s "$f")"
           done
-      - name: assemble the apk
+      - name: assemble the release apk
         working-directory: packaging/android
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
-      - name: check the apk really carries all four ABIs
+        run: gradle --no-daemon --stacktrace :app:assembleRelease
+      # release 变体的 minify 必须保持关闭（app/build.gradle.kts 里 isMinifyEnabled = false）：
+      # JNI 按 Native.kt 里的 external fun 方法名解析符号，开混淆会把名字改掉，App 连不上 native。
+      - name: check the release apk (four ABIs, signed, not debuggable)
         working-directory: packaging/android
         run: |
           set -e
-          apk="$(find app/build/outputs/apk -name '*.apk' | head -1)"
-          [ -n "$apk" ] || { echo "no apk produced"; exit 1; }
+          apk="$(find app/build/outputs/apk/release -name '*.apk' | head -1)"
+          [ -n "$apk" ] || { echo "no release apk produced"; exit 1; }
           printf 'apk: %s (%s bytes)\n' "$apk" "$(stat -c%s "$apk")"
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
             unzip -l "$apk" "lib/$abi/librusttsc_android.so" | grep -q librusttsc_android.so \
               || { echo "apk is missing lib/$abi"; exit 1; }
             echo "apk contains lib/$abi"
           done
+          # 签名：无签名或 debug 证书都不算通过，这里要求签名者就是 RustTSC 的 release 证书。
+          top="$ANDROID_SDK_ROOT/build-tools/35.0.0"
+          sig="$RUNNER_TEMP/apksigner.txt"
+          "$top/apksigner" verify --verbose --print-certs "$apk" > "$sig"
+          cat "$sig"
+          grep -q 'DFFurina' "$sig" || { echo "apk is not signed with the RustTSC release certificate"; exit 1; }
+          # debuggable：aapt2 命中 application-debuggable 直接失败；工具缺失时退回读 manifest 字节。
+          if [ -x "$top/aapt2" ]; then
+            if "$top/aapt2" dump badging "$apk" | grep -qi 'debuggable'; then
+              echo "apk is marked debuggable"; exit 1
+            fi
+            echo "debuggable check: aapt2 dump badging, no debuggable flag"
+          else
+            if unzip -p "$apk" AndroidManifest.xml | strings | grep -qi 'debuggable'; then
+              echo "apk is marked debuggable"; exit 1
+            fi
+            echo "debuggable check: AndroidManifest.xml strings, no debuggable flag"
+          fi
           mkdir -p dist
-          cp "$apk" "dist/RustTSC-0.1.0-${{ github.sha }}.apk"
-          cp "$apk" dist/RustTSC-debug.apk
+          cp "$apk" "dist/RustTSC-0.1.0-release.apk"
+          printf 'release apk staged: %s (%s bytes)\n' "dist/RustTSC-0.1.0-release.apk" "$(stat -c%s "dist/RustTSC-0.1.0-release.apk")"
       - name: upload
         uses: actions/upload-artifact@v4
         with:
