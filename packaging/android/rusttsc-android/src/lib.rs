@@ -14,6 +14,7 @@
 
 pub mod callback;
 pub mod pointer;
+mod probe;
 mod session;
 
 use std::panic::AssertUnwindSafe;
@@ -54,11 +55,22 @@ fn install_panic_hook() {
     });
 }
 
+/// panic 回退串：**这些入口成功时回 null**，所以 panic 时绝不能回 null。
+///
+/// 回 null 等于告诉 Kotlin「这次调用成功了」：`start` 会以为会话起来了（实际什么都没发生，
+/// 表现就是点 Connect 后毫无反应或一直黑），`version` / `describe` 会拿到 null。
+const PANIC_START: &str = "native panic in start, the session was not started";
+const PANIC_DESCRIBE: &str = "native panic in describe";
+const PANIC_VERSION: &str = "native panic in version";
+
 /// 在 JNI 入口外面包一层：Rust panic 不许穿过 FFI 边界。
 ///
 /// `panic = "unwind"` 之后 panic 会展开，展开穿过 `extern "system"` 是未定义行为
-/// （新版编译器直接 abort），所以每个入口都自己接住，把 panic 变成返回值：返回 `String`
-/// 的入口回错误正文，返回 `boolean` 的入口回 false，`void` 入口什么都不回（只记日志）。
+/// （新版编译器直接 abort），所以每个入口都自己接住，把 panic 变成返回值。
+///
+/// **`fallback` 必须按「失败」选**，它就是这次调用的结论：
+/// 回 `String` 的入口回错误正文（不许回 null —— null 是成功）、回 `boolean` 的入口回
+/// false、`void` 入口什么都不回（只记日志）。
 ///
 /// **为什么可以 `AssertUnwindSafe`**：闭包会捕获 `&mut JNIEnv` 一类的值，它们没有实现
 /// `UnwindSafe`。这里这样是安全的，因为 panic 之后这一次调用整体作废（把失败返回给
@@ -90,11 +102,28 @@ fn jni_bytes(raw: &jni::strings::JNIStr) -> String {
     String::from_utf8_lossy(raw.to_bytes()).into_owned()
 }
 
-/// 成功返回 null，失败返回错误串。
-fn reply(env: &mut JNIEnv, r: Result<(), String>) -> jstring {
+/// 失败串出口：先试着新建这条消息；建不出来就退回调用方预先建好的那一条；连那一条都没有
+/// （JVM 已经建不出字符串）就抛 Java 异常。
+///
+/// 三种结果都是「失败」。**唯独不能回 null**：这些入口的约定是 null = 成功，回 null 会把
+/// 「启动失败」报成「起来了」，Kotlin 那边再也看不出问题。
+fn fail_string(env: &mut JNIEnv, pre: jstring, msg: &str) -> jstring {
+    let s = to_jstring(env, msg);
+    if !s.is_null() {
+        return s;
+    }
+    if !pre.is_null() {
+        return pre;
+    }
+    let _ = env.throw_new("java/lang/RuntimeException", msg);
+    std::ptr::null_mut()
+}
+
+/// 成功返回 null，失败返回错误串（`pre` 是建串失败时的兜底，见 [`fail_string`]）。
+fn reply(env: &mut JNIEnv, pre: jstring, r: Result<(), String>) -> jstring {
     match r {
         Ok(()) => std::ptr::null_mut(),
-        Err(e) => to_jstring(env, &e),
+        Err(e) => fail_string(env, pre, &e),
     }
 }
 
@@ -133,8 +162,15 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_version(
 ) -> jstring {
     install_panic_hook();
     let _ = NATIVE_CLASS;
-    guarded("version", std::ptr::null_mut(), || {
-        to_jstring(&mut env, concat!("RustTSC android ", env!("CARGO_PKG_VERSION")))
+    // 兜底串先建好：本入口成功时回 null，所以 panic 时只能回错误串。
+    let fallback = to_jstring(&mut env, PANIC_VERSION);
+    guarded("version", fallback, || {
+        let v = to_jstring(&mut env, concat!("RustTSC android ", env!("CARGO_PKG_VERSION")));
+        if v.is_null() {
+            fail_string(&mut env, fallback, PANIC_VERSION)
+        } else {
+            v
+        }
     })
 }
 
@@ -158,7 +194,9 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_describe(
     cfg: JObject,
 ) -> jstring {
     install_panic_hook();
-    guarded("describe", std::ptr::null_mut(), || {
+    // 兜底串先建好：本入口成功时回 null，所以 panic 时只能回错误串。
+    let fallback = to_jstring(&mut env, PANIC_DESCRIBE);
+    guarded("describe", fallback, || {
         let host = cfg_string(&mut env, &cfg, "getHost").unwrap_or_default();
         let port = cfg_int(&mut env, &cfg, "getPort").unwrap_or(0);
         let user = cfg_string(&mut env, &cfg, "getUser").unwrap_or_default();
@@ -171,13 +209,21 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_describe(
             "host={host} port={port} user={user} domain={domain} pass={}chars cert={cert} size={width}x{height}",
             password.chars().count(),
         );
-        to_jstring(&mut env, &line)
+        let out = to_jstring(&mut env, &line);
+        if out.is_null() {
+            fail_string(&mut env, fallback, PANIC_DESCRIBE)
+        } else {
+            out
+        }
     })
 }
 
 /// 起一次会话。`cb` 是实现了 `Native.Callbacks` 的对象（Activity 自己实现）。
 ///
 /// 立刻返回：真正连、跑会话循环都在后台线程上。成功返回 null，失败返回错误串。
+///
+/// **panic 的兜底必须是错误串**：回 null 会被 Kotlin 当成「会话已经起来了」，
+/// 而实际什么都没发生（用户表现就是点 Connect 后毫无反应）。
 #[no_mangle]
 pub extern "system" fn Java_dev_rusttsc_android_Native_start(
     mut env: JNIEnv,
@@ -186,7 +232,9 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_start(
     cb: JObject,
 ) -> jstring {
     install_panic_hook();
-    guarded("start", std::ptr::null_mut(), || {
+    // 兜底串先建好：panic 时与建串失败时都用它，两条路都不回 null。
+    let fallback = to_jstring(&mut env, PANIC_START);
+    guarded("start", fallback, || {
         // 字段从 Kotlin 侧的对象读回来：配置只有一份来源，Rust 不长期持有 Kotlin 对象。
         // 读法见 `cfg_string`：getter 名要传 JVM 上的 `getHost` 这种名字。
         let parsed = (|| -> Result<(), String> {
@@ -215,13 +263,14 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_start(
             let caller = callback::Caller::bind(&mut env, &cb)?;
             session::open(config, caller)
         })();
-        reply(&mut env, parsed)
+        reply(&mut env, fallback, parsed)
     })
 }
 
 /// 日志文件路径（应用私有目录里那个）。Rust 拿不到 `filesDir`，只能由 Kotlin 报进来。
 ///
 /// panic hook 往这个文件写 `file:line` 与 message；返回是否受理。
+/// panic 时的回退是 false（= 没受理），与本入口的失败语义一致。
 #[no_mangle]
 pub extern "system" fn Java_dev_rusttsc_android_Native_setLogFile(
     mut env: JNIEnv,
@@ -243,6 +292,8 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_setLogFile(
 }
 
 /// 停当前会话；返回是否真的停掉了。
+///
+/// panic 时的回退是 false（= 没停掉），与本入口的失败语义一致。
 #[no_mangle]
 pub extern "system" fn Java_dev_rusttsc_android_Native_stop(
     _env: JNIEnv,
@@ -259,6 +310,8 @@ pub extern "system" fn Java_dev_rusttsc_android_Native_stop(
 }
 
 /// 会话是否在跑。
+///
+/// panic 时的回退是 false（= 没有会话在跑）：它只在自检里被读，宁可少报也不多报。
 #[no_mangle]
 pub extern "system" fn Java_dev_rusttsc_android_Native_alive(
     _env: JNIEnv,
@@ -438,5 +491,20 @@ mod tests {
         assert_eq!(kept, 7);
         let rescued = guarded("test", -1_i32, || panic!("boom"));
         assert_eq!(rescued, -1);
+    }
+
+    /// 回 `String` 的入口，panic 回退串必须存在且指向具体的入口。
+    ///
+    /// 这几条串是「panic 不被报成成功」的唯一保证（回 null 就是成功），所以它们不能为空，
+    /// 也不能互相混用 —— 日志里要能看出是哪个入口炸的。
+    #[test]
+    fn every_string_entry_has_its_own_panic_message() {
+        let all = [PANIC_START, PANIC_DESCRIBE, PANIC_VERSION];
+        for m in all {
+            assert!(m.starts_with("native panic in "), "{m}");
+            assert!(m.len() > "native panic in ".len(), "{m}");
+        }
+        assert!(!PANIC_START.contains("version"));
+        assert!(!PANIC_START.contains("describe"));
     }
 }

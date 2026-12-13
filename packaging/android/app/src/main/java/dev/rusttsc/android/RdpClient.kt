@@ -20,11 +20,15 @@ class RdpClient(
     private val onStatus: (String) -> Unit,
     private val onError: (String) -> Unit,
     private val onClosed: (String) -> Unit,
+    // 第一帧真的到过（画面里第一次有像素）：界面靠它把「connecting」占位收起来。
+    private val onFirstFrame: () -> Unit = {},
 ) : Native.Callbacks {
 
     private val ui = Handler(Looper.getMainLooper())
     // native 线程写、UI 线程读，必须是 volatile，否则输入会被 stale 值挡住。
     @Volatile private var live = false
+    // 本次连接有没有收到过第一帧。占位文案与鼠标键行的显示都按它走。
+    @Volatile private var sawFrame = false
     // 上一次落盘的会话状态。心跳（`state=live ...`）每 500ms 来一行，只有状态**变了**
     // 才写盘：否则几分钟就把日志文件写满，崩溃前最后几行反而留不下来。
     // 进展由 FrameStats 的计数行（每 3 秒一次）记录，不靠心跳。
@@ -32,6 +36,11 @@ class RdpClient(
 
     /// 会话是否在跑。
     val connected: Boolean get() = live
+
+    /// 新一次连接开始：清掉第一帧标记，让 [onFirstFrame] 再报一次。
+    fun armFirstFrame() {
+        sawFrame = false
+    }
 
     // ---- native 回调 ----
 
@@ -44,6 +53,12 @@ class RdpClient(
         // 于是「frames 有值但 blits=0」就直接指向那一类故障。
         FrameStats.onFrame()
         guard("onFrame") { view.frames.blit(bgra, x, y, w, h) }
+        if (!sawFrame) {
+            sawFrame = true
+            // 延一小步再收占位：blit 之后渲染线程才把这一帧画上 surface，立刻收起会闪一下黑，
+            // 用户看到的又是「黑屏」。
+            ui.postDelayed({ guard("onFirstFrame") { onFirstFrame() } }, FIRST_FRAME_GRACE_MS)
+        }
     }
 
     // 这两个方法的形参必须与 `Native.Callbacks` 声明的一致（非空 `String`）：
@@ -216,5 +231,10 @@ class RdpClient(
             // 忽略：UI 线程已经不在了。
         }
         null
+    }
+
+    private companion object {
+        /// 第一帧到过之后等这么久再收占位：给渲染线程一步时间把这一帧画上 surface。
+        const val FIRST_FRAME_GRACE_MS = 250L
     }
 }

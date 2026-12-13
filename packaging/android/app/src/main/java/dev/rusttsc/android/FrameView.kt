@@ -154,6 +154,13 @@ object FrameStats {
         " draws=$draws drawFail=$drawFail emptyFit=$emptyFit noFrame=$noFrame lockFail=$lockFail" +
         " surface=+$surfCreated/~$surfChanged/-$surfDestroyed threads=$threads/$threadExits"
 
+    /// 画面上那行短计数（键名与分型表对齐：skip 是矩形被跳过、fail 是任何一步抛异常）。
+    ///
+    /// 存在的理由：日志导不出来时，用户截一张屏就能看出黑屏属于哪一类。
+    fun brief(): String = "frames=$frames sizes=$sizes blits=$blits draw=$draws" +
+        " skip=$blitSkip fail=${blitFail.get() + drawFail.get() + sizeFail.get()}" +
+        " lockFail=$lockFail surface=+$surfCreated/-$surfDestroyed"
+
     /// 按计数给一句最可能的原因。
     fun hint(): String = when {
         frames.get() == 0L -> "no frame ever arrived: session or protocol layer"

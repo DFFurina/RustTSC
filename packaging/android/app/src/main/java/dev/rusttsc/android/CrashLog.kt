@@ -25,6 +25,7 @@ import java.util.Locale
 //
 // 用法：MainActivity.onCreate 里 CrashLog.init(this)，之后随手 CrashLog.log(tag, text)；
 // 正常退出走 CrashLog.markCleanExit()，下次启动用 prevCrashed / prevText 判断并回显。
+// 「Log」按钮展开的内容就是 CrashLog.snapshot()：路径 + 本次运行 + 上一次运行。
 object CrashLog {
     private const val LOG_NAME = "crash-log.txt"
     private const val PREV_NAME = "crash-log.prev.txt"
@@ -37,6 +38,8 @@ object CrashLog {
     private const val KEEP = 200
     // 回显给状态区时的字符数上限：崩溃原因在最后几行，所以留尾部。
     private const val SHOW_CHARS = 6000
+    // 「Log」面板里本次运行那段的最大字符数（面板要摊在屏幕上，太长会卡住滚动）。
+    private const val SHOW_FILE = 20000
     // 单行长度上限，防止一次异常把整条堆栈挤成一行看不见。
     private const val LINE_MAX = 400
 
@@ -51,28 +54,35 @@ object CrashLog {
     private var written = 0
     private var inited = false
     private var live: File? = null
+    private var archive: File? = null
     private var marker: File? = null
+    // 上一次运行的日志正文：`prev` 一直留着给「Log」面板看，`prevAcked` 只管红块显示过一次。
     private var prev = ""
+    private var prevAcked = false
     private var crashed = false
 
     /// 上一次运行是异常结束的吗（run.marker 没被清掉）。
     val prevCrashed: Boolean get() = synchronized(lock) { crashed }
 
-    /// 上一次运行的日志尾部；没崩溃时是空串。
-    val prevText: String get() = synchronized(lock) { prev }
+    /// 上一次运行的日志尾部；没崩溃时是空串。红块只显示一次，之后回空串（[snapshot] 仍拿得到）。
+    val prevText: String get() = synchronized(lock) { if (prevAcked) "" else prev }
 
     /// 当前日志文件的绝对路径（回显时写给用户，让他把这个文件发回来）。
     val logPath: String? get() = synchronized(lock) { live?.absolutePath }
 
+    /// 上一次运行的日志文件绝对路径（归档后的那一份）。
+    val prevPath: String? get() = synchronized(lock) { archive?.absolutePath }
+
     /// 建立本次运行的日志文件并装上未捕获异常处理器。重复调用只有第一次生效。
     fun init(ctx: Context) {
         val logFile = File(ctx.filesDir, LOG_NAME)
-        val archive = File(ctx.filesDir, PREV_NAME)
+        val prevFile = File(ctx.filesDir, PREV_NAME)
         val mark = File(ctx.filesDir, MARKER_NAME)
         synchronized(lock) {
             if (inited) return
             inited = true
             live = logFile
+            archive = prevFile
             marker = mark
             // 上一次的标记还在 = 上次没走到正常退出（abort、崩溃、被系统低内存杀掉都算）。
             crashed = mark.exists()
@@ -83,8 +93,8 @@ object CrashLog {
             }
             try {
                 if (logFile.exists()) {
-                    archive.delete()
-                    if (!logFile.renameTo(archive)) logFile.delete()
+                    prevFile.delete()
+                    if (!logFile.renameTo(prevFile)) logFile.delete()
                 }
             } catch (_: Throwable) {
                 // 归档失败不影响本次运行：最坏是上一次的内容被冲掉。
@@ -149,8 +159,37 @@ object CrashLog {
     fun ackPreviousRun() {
         synchronized(lock) {
             crashed = false
-            prev = ""
+            prevAcked = true
         }
+    }
+
+    /// 「Log」按钮要摊开的一整块：绝对路径 + 本次运行 + 上一次运行。
+    ///
+    /// 本次运行优先读落盘的那份（最全，含 Rust panic hook 写的 `[native]` 行）；文件还没建
+    /// 起来或写不进去时才用内存环形缓冲。环形缓冲只留最后 RING 行，正常运行时它的内容本来就
+    /// 在文件尾部里，重复贴一遍只会把面板撑长、把截图挤到看不见。
+    fun snapshot(): String {
+        val sb = StringBuilder()
+        synchronized(lock) {
+            sb.append("this run log: ").append(live?.absolutePath ?: "unavailable").append('\n')
+            sb.append("prev run log: ").append(archive?.absolutePath ?: "unavailable")
+                .append(if (prev.isBlank()) " (empty)" else "").append('\n')
+            sb.append("memory ring: ").append(ring.size)
+                .append(" lines (fallback when the file cannot be read)").append('\n')
+            sb.append("=== this run (oldest first) ===").append('\n')
+            val onDisk = live?.let { readTail(it, SHOW_FILE) } ?: ""
+            if (onDisk.isBlank()) {
+                sb.append(ringText(RING)).append('\n')
+            } else {
+                sb.append(onDisk)
+                if (!onDisk.endsWith("\n")) sb.append('\n')
+            }
+            if (prev.isNotBlank()) {
+                sb.append("=== previous run ===").append('\n').append(prev)
+                if (!prev.endsWith("\n")) sb.append('\n')
+            }
+        }
+        return sb.toString()
     }
 
     /// 环形缓冲里最后 n 行（调用方已持锁）。

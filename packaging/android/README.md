@@ -12,6 +12,7 @@ packaging/android/
     Cargo.toml                    依赖 rusttsc-net + rusttsc-common + rusttsc-core + jni
     src/lib.rs                    JNI 入口（Java_..._ 函数）
     src/session.rs                会话：连接、FrameTap、输入编码、指标
+    src/probe.rs                  连接前的纯 TCP 可达性探测（分开「网络不通」与「RDP 失败」）
     src/callback.rs               JNI 回调通道（帧/尺寸/状态/错误）
     src/pointer.rs                指针与键盘事件编码
   app/                            Gradle 模块
@@ -23,9 +24,9 @@ packaging/android/
       KeyMap.kt                   Android 键码 → Windows VK 的映射表
       ImeSink.kt                  收输入法字符的隐式输入框
       FrameView.kt                SurfaceView + 远端帧缓冲、等比视口、黑屏分型计数（FrameStats）
-      CrashLog.kt                 崩溃与运行日志落盘、上次运行的日志回显
+      CrashLog.kt                 崩溃与运行日志落盘、上次运行的日志回显、Log 面板的文本快照
       Prefs.kt                    连接表单持久化（不存口令）
-      MainActivity.kt             连接表单、画面切换、本机自检、键盘分发
+      MainActivity.kt             连接表单、画面切换、连接占位、底栏计数与 Log 面板、本机自检、键盘分发
     src/main/res/                 字符串与矢量图标
   settings.gradle.kts / build.gradle.kts / gradle.properties
   build-so.sh                     用 cargo-ndk 编四个 ABI 并落到 jniLibs
@@ -107,6 +108,30 @@ session 读循环（rusttsc-net）
 表示「这条输入/这个操作有没有被受理」。`start` 是**非阻塞**的：连、跑会话都在后台线程上，
 进度与结果全靠回调。
 
+### 每个入口的返回值语义（panic 回退值单列）
+
+`guarded()` 在 panic 时回 `fallback`，而 `fallback` 就是这次调用的结论，所以它必须按「失败」
+选。**回 `null` 会把「什么都没发生」报成成功**：`start` 曾经就是这样，Kotlin 以为会话起来了，
+用户那边表现是「点 Connect 后没反应／一直黑」。
+
+| 入口 | 成功返回值 | 失败返回值 | panic 回退值 | 安全 |
+| --- | --- | --- | --- | --- |
+| `version` | 版本串 | 错误串 | `native panic in version` | 是（不回 null） |
+| `describe` | 一行字段 | 错误串 | `native panic in describe` | 是（不回 null） |
+| `start` | `null` | 错误串 | `native panic in start, the session was not started` | 是（不回 null） |
+| `stop` | `true` | `false` | `false` | 是 |
+| `alive` | `true` | `false` | `false` | 是（panic 时报「没有会话」，只会少报不会多报） |
+| `setLogFile` | `true` | `false` | `false` | 是 |
+| `resize` | `true` | `false` | `false` | 是 |
+| `pointer` | `true` | `false` | `false` | 是 |
+| `key` | `true` | `false` | `false` | 是 |
+| `text` | `true` | `false` | `false` | 是 |
+| `setScale` | —（void） | — | —（只记日志） | 是（只影响状态显示） |
+
+建字符串本身失败时（`new_string` 出错）：`start` / `describe` / `version` 先退回入口开头
+预建好的那条错误串，连它都建不出来就 `throw_new(RuntimeException)` —— 三条路都是失败，
+绝不回 null。Kotlin 侧对 `start` 的调用包在 try 里，异常显示成 `start failed: start threw: ...`。
+
 **`Native` 是 Kotlin `object`，它的 `external fun` 全是实例方法**：JNI 第二个参数是
 `Native.INSTANCE`（`jobject`），不是类。Rust 侧统一收 `JObject`；要拿类必须
 `getObjectClass`。曾经因为把实例当类传给 `new_object` 而 SIGSEGV（点 Connect 就闪退），
@@ -168,6 +193,101 @@ release profile 现在是 `panic = "unwind"`（原来是 `abort`）：abort 让 
 - **未捕获异常**：`CrashLog` 装了 `Thread.setDefaultUncaughtExceptionHandler`，
   写异常类型、message 与**完整堆栈**，然后把原 handler 也调一遍（不吞系统原有行为）。
 
+## 看得见的诊断：Log 按钮 / TCP 探测 / 连接占位 / 计数行
+
+用户只有一台手机：没有 adb、没有电脑。「黑屏」两个字说明不了任何事，所以现场必须**在屏幕上**
+能看见、能手选复制、能直接截屏发回来。
+
+### 1. 底部 `Log` 按钮（展开/收起）
+
+底栏（屏幕**左下角**）从上到下是：计数行、最新状态行、`Log` 按钮。点一下把整块日志摊满屏幕，
+再点一下收起。面板文本是 `ScrollView` + `setTextIsSelectable(true)`：可滚动、可长按选中复制。
+
+面板内容（`MainActivity.logPanelText()`）：
+
+```
+=== RustTSC log ===
+stats: frames=... sizes=... blits=... draw=... skip=... fail=... lockFail=... surface=+N/-M
+this run log: /data/user/0/dev.rusttsc.android/files/crash-log.txt
+prev run log: /data/user/0/dev.rusttsc.android/files/crash-log.prev.txt (empty 或空着)
+memory ring: N lines (fallback when the file cannot be read)
+=== this run (oldest first) ===
+<本次运行的日志，最多 20000 字符，读落盘的那份>
+=== previous run ===
+<上一次运行的日志，仅当它是异常结束时才有>
+```
+
+- **路径写在最上面**：用户要 `adb pull` 或口述给我时，直接照抄这一行。
+- 本次运行优先读**落盘的那份**（最全，含 Rust panic hook 写的 `[native]` 行）；文件还没建起来
+  或写不进去时才用内存环形缓冲（它只留最后 200 行，正常情况下内容都在文件里，重复贴一遍会把
+  截图挤没）。`memory ring` 那一行就是告诉读的人「面板上的东西是不是从这里来的」。
+- 上一次运行的日志**不会**因为红块显示过一次就丢：红块只显示一次，`snapshot()` 一直拿得到它。
+
+### 2. 连接前的一次纯 TCP 探测（把「网络不通」和「RDP 失败」分开）
+
+`session::worker` 在真正连之前先调 `probe::tcp(host, port, 5000ms)`：标准库 `connect_timeout`，
+连上就立刻关掉，不发一个字节。结论写成两行，进日志文件（`[native]`）、状态行与底栏：
+
+| 情况 | 日志/状态行原文 |
+| --- | --- |
+| 通 | `probe tcp 206.187.202.3:3390 -> reachable in 12ms` |
+| 超时 | `probe tcp 206.187.202.3:3390 -> unreachable: timeout after 5000ms` |
+| 拒连 | `probe tcp HOST:PORT -> unreachable: connection refused after 3ms` |
+| 域名 | `probe tcp HOST:PORT -> unreachable: dns: <resolve error> after 5ms` |
+
+探测失败就**不再进 RDP**，直接返回错误串，状态行与错误行同时拿到：
+
+```
+FAILED at tcp 206.187.202.3:3390 after 5003ms: connect timed out
+```
+
+探测通过、RDP 层才失败时，阶段换成 `rdp`（TCP 已经通了，所以断在协议层）：
+
+```
+FAILED at rdp 206.187.202.3:3390 after 812ms: [credential/nla] credentials rejected
+```
+
+两类串都带 **host:port、阶段、耗时**，判据就是这句话本身：`FAILED at tcp` = 网络没通，
+`FAILED at rdp` = 网络通了但 RDP 没谈成。失败同时落盘一行（`native_log`）、走 `onError`
+与 `state=failed`（Kotlin 侧也各记一行），不只弹 toast。
+
+代价与边界：探测会在服务端多留下一次「连上就关」的连接（服务端日志里会看到一条立刻断开的
+记录），换来的是「网络不通」与「RDP 失败」分得开；超时 5 秒是**总预算**，主机名解析出多个
+地址时不会每个地址各等满一次。探测只做 `connect`，不发任何字节，也不碰证书/NLA。
+
+### 3. 连接期间画面区显示占位，收到第一帧才切真实画面
+
+`connect()` 里已不再直接露出 SurfaceView：切画面之前先给占位层（一个盖在 `FrameView` 上的
+`TextView`）写入
+
+```
+connecting 206.187.202.3:3390 ...
+waiting for the first frame
+```
+
+第一帧真的到过（`RdpClient.onFrame` 的第一次，延 250ms 让渲染线程把这一帧画上 surface）才把
+占位收起来，露出真实像素。收不到时不会一直黑：
+
+- 30 秒内没有第一帧 → 占位换成
+  `no frame within 30s: HOST:PORT accepted but nothing painted - open Log`；
+- `state=failed` / `onError` → 占位换成 `FAILED: <失败原文>`；
+- 会话结束且一帧都没来过 → 占位换成 `closed: <原因>`（用户看到的就是这句 `client closed`）。
+
+收到过帧以后占位不再遮画面（失败信息改为只出现在底栏状态行里）。`SurfaceView` 的 surface 在
+窗口层**下面**，所以叠在它上面的普通 View 一直可见。
+
+### 4. 底栏计数行（截图就能分类黑屏）
+
+底栏第一行是 `FrameStats.brief()`，每秒刷新一次，连截屏都能带着数字一起拍进去：
+
+```
+frames=120 sizes=1 blits=118 draw=118 skip=0 fail=0 lockFail=0 surface=+2/-1
+```
+
+`skip` = 矩形被跳过（`blitSkip`），`fail` = `blitFail + drawFail + sizeFail`（任何一步抛异常），
+`surface=+a/-b` = created / destroyed。与下面那张分型表配合：`frames=0`、`blits=0`、
+`draw=0`、`lockFail>0` 各自指向一类故障。
+
 ## 崩溃与黑屏诊断（本机复现不了时的唯一办法）
 
 用户真机上出现过「连上 → 黑屏 → 闪退 → 表单数据变回默认值」：表单重置说明进程死了、
@@ -211,10 +331,17 @@ domain/证书策略/请求尺寸（**口令不进日志**）；`surfaceCreated` 
 `copyPixelsFromBuffer` / `drawBitmap` 抛异常不再静默丢块（曾经因为那个宽 catch 吃掉
 「缓冲不够」而大面积黑屏，只能靠读代码发现）。
 
-**下次真机出问题，用户要发回来的东西**：`crash-log.txt`（或状态区里那段文本）。手机上可
-用 `adb shell run-as dev.rusttsc.android cat files/crash-log.txt` 取，或直接用「Self check」
-按钮旁边状态区里显示的路径。日志里 `[status]`、`[stats]`、`[native]`、`[surface]`、
-`[render]`、`[guard]` 这几类标签就是定位用的：先看最后一行是谁写的，再看 `hint=`。
+**下次真机出问题，用户只需要点两下、截一张屏**（不需要电脑、不需要 adb）：
+
+1. 点屏幕**左下角**那个 `Log` 按钮（底栏最下面那个，蓝底白字的长条按键），日志就摊满屏幕；
+2. 再把这张屏**截图**发我 —— 面板顶部就是日志文件的绝对路径，正文里有本次运行与上一次运行
+   的完整日志（含 `[native]` 的 `probe tcp ...` / `FAILED at tcp|rdp ...`）。
+
+如果还能操作，另外两处也在同一张截图里：屏幕左下角底栏的第二行是最新状态行（失败时就是那句
+`FAILED at ...`），第一行是计数行 `frames=... blits=... draw=... skip=... fail=...`。
+非要用 adb 的话：`adb shell run-as dev.rusttsc.android cat files/crash-log.txt`
+（路径同 `Log` 面板第一行）。日志里 `[status]`、`[stats]`、`[native]`、`[surface]`、
+`[render]`、`[guard]`、`[ui]` 这几类标签就是定位用的：先看最后一行是谁写的，再看 `hint=`。
 
 ## 功能
 
@@ -350,6 +477,21 @@ ABI 与 target 的对应：
   以及本机的 Kotlin 编译 `tools/check-android-kotlin.sh`（需要 `KOTLINC` 与 `ANDROID_JAR`）。
   **`--release` 那一条是必须的**：`panic = "unwind"` 只写在 `[profile.release]` 里，dev
   profile 的 `cargo check` 看不到它。**Kotlin 侧这一版是过了 `-Werror` 的**：`exit=0` 且零输出。
+
+**本轮（Log 面板 / TCP 探测 / 连接占位 / 计数行 / panic 回退语义）的实测结论**：
+
+| 命令 | 退出码 | 备注 |
+| --- | --- | --- |
+| `cargo check --all-targets` | 0 | Finished，无警告 |
+| `cargo test` | 0 | 37 passed，含 `probe::tests::*` 4 条与新加的 `every_string_entry_has_its_own_panic_message` |
+| `cargo clippy --all-targets -- -D warnings` | 0 | 零 `warning` / `error` 行 |
+| `cargo check --release --all-targets` | 0 | `release` profile（带 `panic = "unwind"`） |
+| `kotlinc -Werror -cp android-35/android.jar ...` | 0 | 零输出，产出 19 个 `.class` |
+
+- **这一轮明确没验证的**：叠在 `SurfaceView` 上的占位 `TextView` 在真机上是否确实可见
+  （几何上成立 —— surface 在窗口层下面，但只有真机能确认）；`Log` 按钮的点按与长按选择；
+  真实网络（丢包、防火墙静默丢弃）下探测是不是 5 秒到点；第一帧 30 秒超时的实际观感；
+  探测那条「连上就关」的连接在服务端日志里长什么样。
 - **不能跑**：交叉编译出四个 ABI 的 `.so`、Gradle、真机安装。
 - `cargo check --target aarch64-linux-android` 在本机会停在 `ring v0.17.14`：
   它的 build script 要 `aarch64-linux-android-clang`（NDK 里的），本机没有，

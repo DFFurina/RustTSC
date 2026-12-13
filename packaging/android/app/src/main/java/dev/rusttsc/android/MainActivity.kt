@@ -6,7 +6,10 @@ import android.graphics.Color
 import android.graphics.Point
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
+import android.text.TextUtils
 import android.text.method.ScrollingMovementMethod
 import android.util.DisplayMetrics
 import android.view.Gravity
@@ -51,11 +54,26 @@ class MainActivity : Activity() {
     private lateinit var form: ScrollView
     private lateinit var image: FrameView
     private lateinit var mouseRow: LinearLayout
+    // 连接期间的占位层：盖在画面区上，收到第一帧才收起来。
+    private lateinit var placeholder: TextView
+    // 底栏：画面上的计数行、最新状态行、Log 按钮。
+    private lateinit var hudStatus: TextView
+    private lateinit var hudStats: TextView
+    // 日志面板（可滚动、可长按选中），Log 按钮开关。
+    private lateinit var logPanel: View
+    private lateinit var logText: TextView
     // 收输入法字符的隐式输入框：不可见、不可交互，只当 IME 的落点。
     private lateinit var ime: ImeSink
 
+    // 主线程 handler：计数行定时刷新、第一帧超时、占位收起都挂在它上面。
+    private val ui = Handler(Looper.getMainLooper())
+    private var hudTick: Runnable? = null
+    private var frameWait: Runnable? = null
+
     private var session: RdpClient? = null
     private var connected = false
+    // 本次连接有没有收到过第一帧（只有主线程读写）。
+    private var firstFrameSeen = false
     // 新建实例第一次 onStart 时没有旧会话要收，跳过。
     private var firstStart = true
 
@@ -92,6 +110,23 @@ class MainActivity : Activity() {
         }
         root.addView(image)
 
+        // 连接期间的占位：SurfaceView 的 surface 在窗口层**下面**，所以叠在它上面的普通 View
+        // 看得见。这一步是为了去掉「黑屏」的歧义：还没收到帧时画面区显示的是这行字，
+        // 而不是一片和「渲染坏了」分不开的纯黑。
+        placeholder = TextView(this).apply {
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#ffe6e6e6"))
+            setBackgroundColor(Color.argb(255, 10, 10, 14))
+            setPadding(pad * 2, pad * 2, pad * 2, pad * 2)
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        }
+        root.addView(placeholder)
+
         // 状态行：版本、连接阶段、错误原文都写这里；崩溃兜底的文本也写这里。
         status = TextView(this).apply {
             textSize = 11f
@@ -100,12 +135,31 @@ class MainActivity : Activity() {
         }
         session = RdpClient(
             view = image,
-            onStatus = { line -> status.text = line },
-            onError = { msg -> status.text = "error: $msg" },
+            onStatus = { line ->
+                showStatus(line)
+                hudStats.text = FrameStats.brief()
+                // 失败文案留在画面上：用户截一张屏就等于把失败原因发回来了。
+                if (line.startsWith("state=failed")) showPlaceholder("FAILED: $line")
+            },
+            onError = { msg ->
+                showStatus("error: $msg")
+                showPlaceholder("FAILED: $msg")
+            },
             onClosed = { reason ->
                 connected = false
+                cancelFrameWait()
+                // 失败原因原样留在画面上（`FAILED at tcp|rdp ...` 就在里面）：截屏就能看出断在哪层。
+                showPlaceholder(if (reason.startsWith("state=failed")) "FAILED: $reason" else "closed: $reason")
                 updateChrome()
                 toast(reason)
+            },
+            // 第一帧真的到了：收起占位，露出 surface 上的像素（连接期间不显示黑屏就靠这里）。
+            onFirstFrame = {
+                firstFrameSeen = true
+                cancelFrameWait()
+                placeholder.visibility = View.GONE
+                hudStats.text = FrameStats.brief()
+                CrashLog.log("ui", "first frame seen, placeholder hidden ${FrameStats.brief()}")
             },
         )
 
@@ -209,13 +263,70 @@ class MainActivity : Activity() {
         }
         root.addView(mouseRow)
 
+        // 日志面板：铺满画面区，默认收起。文本可滚动、可长按选中复制 —— 用户手边不一定有
+        // 电脑和 adb，所以现场要能直接摊在屏幕上，截一张屏就能发回来。
+        logText = TextView(this).apply {
+            textSize = 9f
+            setTextIsSelectable(true)
+            setTextColor(Color.parseColor("#ffdcdcdc"))
+            setBackgroundColor(Color.argb(255, 10, 10, 12))
+            // 底部留白：底栏（计数/状态/Log 按钮）压在上面，正文不能钻到它后面。
+            setPadding(pad, pad, pad, pad * 14)
+        }
+        logPanel = ScrollView(this).apply {
+            addView(logText)
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        }
+        root.addView(logPanel)
+
+        // 底栏：计数行 + 最新状态行 + Log 按钮。加在最后，所以它在日志面板**上面**：
+        // 面板摊开时这个按钮仍然点得到，第二下就是收起。
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
+            setBackgroundColor(Color.argb(215, 24, 24, 28))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.START,
+            )
+        }
+        hudStats = TextView(this).apply {
+            textSize = 9f
+            setTextColor(Color.parseColor("#ffb6e3b6"))
+            // 只占屏幕左半边，给右下角的鼠标键行留位置。
+            maxWidth = (resources.displayMetrics.widthPixels * 0.64f).toInt()
+        }
+        hudStatus = TextView(this).apply {
+            textSize = 10f
+            setTextColor(Color.LTGRAY)
+            maxLines = 3
+            ellipsize = TextUtils.TruncateAt.END
+            maxWidth = (resources.displayMetrics.widthPixels * 0.64f).toInt()
+        }
+        bottom.addView(hudStats)
+        bottom.addView(hudStatus)
+        bottom.addView(Button(this).apply {
+            text = "Log"
+            setOnClickListener { toggleLog() }
+        })
+        root.addView(bottom)
+
         setContentView(root)
 
-        status.text = if (Native.loadError != null) {
-            "native library NOT loaded: ${Native.loadError}"
-        } else {
-            "ready: ${Build.MODEL} ${Build.VERSION.RELEASE} api=${Build.VERSION.SDK_INT} ${Build.SUPPORTED_ABIS.joinToString(",")}"
-        }
+        showStatus(
+            if (Native.loadError != null) {
+                "native library NOT loaded: ${Native.loadError}"
+            } else {
+                "ready: ${Build.MODEL} ${Build.VERSION.RELEASE} api=${Build.VERSION.SDK_INT} ${Build.SUPPORTED_ABIS.joinToString(",")}"
+            },
+        )
+        hudStats.text = FrameStats.brief()
+        startHudTick()
 
         // 上次是异常结束的（run.marker 没被清掉）：把上一次的日志贴出来。
         //
@@ -225,7 +336,7 @@ class MainActivity : Activity() {
             crashView.text = "=== previous run ended abnormally ===\n" +
                 "log file: ${CrashLog.logPath}\n" + prevLog
             crashView.visibility = View.VISIBLE
-            status.text = "last run ended abnormally; log shown above, send ${CrashLog.logPath}"
+            showStatus("last run ended abnormally; log shown above, send ${CrashLog.logPath}; Log button shows it on screen")
             CrashLog.log("lifecycle", "previous run log shown, ${prevLog.length} chars")
             // 显示过一次就不再重复（本次运行的标记留着，本次崩了下次照样能发现）。
             CrashLog.ackPreviousRun()
@@ -288,7 +399,7 @@ class MainActivity : Activity() {
     private fun connect() {
         val libErr = Native.loadError
         if (libErr != null) {
-            status.text = "native library NOT loaded: $libErr"
+            showStatus("native library NOT loaded: $libErr")
             return
         }
         val hostText = host.text.toString().trim()
@@ -322,15 +433,20 @@ class MainActivity : Activity() {
                 size.y,
             )
         } catch (e: Throwable) {
-            status.text = "config failed: $e"
+            showStatus("config failed: $e")
             return
         }
         val cli = session
         if (cli == null) {
-            status.text = "client not ready"
+            showStatus("client not ready")
             return
         }
-        status.text = "connecting..."
+        // 切到画面之前先把占位写清楚：这一刻 surface 上连一个像素都还没有，
+        // 直接切过去显示的就是纯黑（用户没法分辨「正在连接」和「渲染坏了」）。
+        firstFrameSeen = false
+        cli.armFirstFrame()
+        showPlaceholder("connecting ${cfg.host}:$portNum ...\nwaiting for the first frame")
+        showStatus("connecting ${cfg.host}:$portNum ...")
         val err = try {
             Native.start(cfg, cli)
         } catch (e: Throwable) {
@@ -345,7 +461,10 @@ class MainActivity : Activity() {
                 " size=${size.x}x${size.y} -> ${if (err == null) "accepted" else "err=$err"}",
         )
         if (err != null) {
-            status.text = "start failed: $err"
+            // 起会话就失败：不切画面，占位也收掉，用户看到的就是表单加上这一行原因。
+            cancelFrameWait()
+            placeholder.visibility = View.GONE
+            showStatus("start failed: $err")
             toast(err)
             return
         }
@@ -354,17 +473,21 @@ class MainActivity : Activity() {
         host.clearFocus()
         connected = true
         updateChrome()
+        // 超时内没有第一帧就把占位换成失败文案，不允许一直黑着。
+        scheduleFrameWait(cfg.host, portNum)
     }
 
     /// 断：停会话，回到表单。
     private fun disconnect() {
         session?.stop()
         connected = false
+        cancelFrameWait()
         image.frames.clear()
         ime.resetMirror()
         hideIme()
+        placeholder.visibility = View.GONE
         updateChrome()
-        status.text = "disconnected by user"
+        showStatus("disconnected by user")
     }
 
     /// 连上后藏表单、显鼠标键行；断开反过来。
@@ -373,6 +496,78 @@ class MainActivity : Activity() {
         mouseRow.visibility = if (connected) View.VISIBLE else View.GONE
         connectBtn.text = if (connected) "Disconnect" else "Connect"
     }
+
+    // ---- 界面状态与日志面板 ----
+
+    /// 状态行：表单里那一条与画面上那一条一起写。画面上那条一直在，截屏就有证据。
+    private fun showStatus(line: String) {
+        status.text = line
+        hudStatus.text = line
+    }
+
+    /// 占位文案：还没收到第一帧时它盖着画面区（纯黑分不出「正在连」和「画坏了」）。
+    private fun showPlaceholder(text: String) {
+        placeholder.text = text
+        placeholder.visibility = if (firstFrameSeen) View.GONE else View.VISIBLE
+    }
+
+    /// 每秒刷一次画面上的计数行：日志导不出来时，截图里的这行数字就能给黑屏分型。
+    private fun startHudTick() {
+        stopHudTick()
+        val tick = object : Runnable {
+            override fun run() {
+                hudStats.text = FrameStats.brief()
+                ui.postDelayed(this, HUD_TICK_MS)
+            }
+        }
+        hudTick = tick
+        ui.postDelayed(tick, HUD_TICK_MS)
+    }
+
+    /// 停掉计数行刷新（onDestroy 里调，别让 handler 拿着 Activity 不放）。
+    private fun stopHudTick() {
+        hudTick?.let { ui.removeCallbacks(it) }
+        hudTick = null
+    }
+
+    /// 等第一帧的定时器：超时还没帧就把占位换成明确的失败文案，而不是继续黑着。
+    private fun scheduleFrameWait(host: String, port: Int) {
+        cancelFrameWait()
+        val wait = Runnable {
+            if (firstFrameSeen || !connected) return@Runnable
+            val line = "no frame within ${FIRST_FRAME_TIMEOUT_MS / 1000}s: " +
+                "$host:$port accepted but nothing painted - open Log"
+            CrashLog.log("ui", line)
+            showPlaceholder(line)
+            showStatus(line)
+        }
+        frameWait = wait
+        ui.postDelayed(wait, FIRST_FRAME_TIMEOUT_MS)
+    }
+
+    /// 取消「等第一帧」的定时器（收到帧、断开、销毁时都要取消）。
+    private fun cancelFrameWait() {
+        frameWait?.let { ui.removeCallbacks(it) }
+        frameWait = null
+    }
+
+    /// 「Log」按钮：展开时把当前现场刷成文本，再点一次收起。
+    ///
+    /// 面板里是「计数行 + CrashLog 快照」：日志文件绝对路径、本次运行的日志、
+    /// 上一次运行的日志（如果归档还在）。文本可长按选中复制。
+    private fun toggleLog() {
+        if (logPanel.visibility == View.VISIBLE) {
+            logPanel.visibility = View.GONE
+            return
+        }
+        logText.text = logPanelText()
+        logPanel.visibility = View.VISIBLE
+        CrashLog.log("ui", "log panel opened, ${logText.length()} chars")
+    }
+
+    /// 面板正文。
+    private fun logPanelText(): String =
+        "=== RustTSC log ===\nstats: ${FrameStats.line()}\n${CrashLog.snapshot()}"
 
     // ---- 本机自检 ----
 
@@ -538,15 +733,16 @@ class MainActivity : Activity() {
         if (!connected && !cli.connected) {
             // 会话已经断了：正常回到表单。
             connected = false
+            cancelFrameWait()
             image.frames.clear()
             updateChrome()
-            status.text = "no live session; fill the form and press Connect"
+            showStatus("no live session; fill the form and press Connect")
             return
         }
         image.frames.requestRepaint()
         val p = availableSize()
         cli.resize(p.x, p.y, resources.displayMetrics.densityDpi)
-        status.text = "resumed: session kept, repaint requested size=${p.x}x${p.y}"
+        showStatus("resumed: session kept, repaint requested size=${p.x}x${p.y}")
     }
 
     override fun onPause() {
@@ -567,6 +763,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         CrashLog.log("lifecycle", "onDestroy finishing=$isFinishing session=${session?.connected}")
+        stopHudTick()
+        cancelFrameWait()
         hideIme()
         if (isFinishing) session?.stop()
         super.onDestroy()
@@ -576,5 +774,12 @@ class MainActivity : Activity() {
 
     private fun toast(msg: String) {
         Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+    }
+
+    private companion object {
+        /// 等第一帧的上限：超了就换成失败文案（连接本身可能还在后台跑）。
+        const val FIRST_FRAME_TIMEOUT_MS = 30000L
+        /// 画面上计数行的刷新间隔。
+        const val HUD_TICK_MS = 1000L
     }
 }

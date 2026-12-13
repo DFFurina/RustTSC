@@ -24,6 +24,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::callback::Caller;
 use crate::pointer::{self, Pointer, PointerOp};
+use crate::probe;
 
 /// 一帧超过这个边长的桌面直接拒绝，免得被服务端报的尺寸骗爆内存。
 const MAX_SIDE: u32 = 8192;
@@ -31,6 +32,8 @@ const MAX_SIDE: u32 = 8192;
 const MAX_DISPLAY_SIDE: i32 = 4096;
 /// 指标与心跳的推送间隔。
 const HEARTBEAT: Duration = Duration::from_millis(500);
+/// 连接前的纯 TCP 探测超时：几秒内必须给结论，用户不能对着 connecting 干等。
+const PROBE_TIMEOUT: Duration = Duration::from_millis(5000);
 /// 输入队列深度（满了就丢，UI 线程不能被阻塞）。
 const OPS_QUEUE: usize = 256;
 /// 动态分辨率请求队列深度（最新的尺寸优先，满了丢旧的没意义，直接丢新的）。
@@ -429,6 +432,9 @@ pub fn open(cfg: SessionCfg, caller: Caller) -> Result<(), String> {
             match outcome {
                 Ok(Ok(())) => {}
                 Ok(Err(e)) => {
+                    // 失败：落盘一份 + 走状态行/错误回调（Kotlin 那边也会记进 CrashLog）。
+                    // 三条路都写，是因为回调可能失败，而这行正是用户要发回来的那句。
+                    native_log(&e);
                     error(&runner, &e);
                     status(&runner, &format!("state=failed reason={e}"));
                 }
@@ -618,8 +624,25 @@ fn worker(
     ops: std_mpsc::Receiver<Op>,
     disp: std_mpsc::Receiver<DisplayReq>,
 ) -> Result<(), String> {
-    let mut opts = ConnectOpts::new(cfg.host.clone(), cfg.user.clone(), cfg.password.clone())
-        .with_port(if cfg.port == 0 { 3389 } else { cfg.port })
+    let host = cfg.host.clone();
+    let port = if cfg.port == 0 { 3389 } else { cfg.port };
+    // 先探一次纯 TCP：把「网络不通」和「RDP 失败」彻底分开。
+    // 结论既写日志文件也走状态行，用户截屏或导日志都能看出是断在哪一层。
+    match probe::tcp(&host, port, PROBE_TIMEOUT) {
+        Ok(ms) => {
+            let line = probe::reachable_line(&host, port, ms);
+            native_log(&line);
+            status(shared, &line);
+        }
+        Err(fail) => {
+            let line = probe::unreachable_line(&host, port, &fail);
+            native_log(&line);
+            status(shared, &line);
+            return Err(probe::failed_line(&host, port, &fail));
+        }
+    }
+    let mut opts = ConnectOpts::new(host.clone(), cfg.user.clone(), cfg.password.clone())
+        .with_port(port)
         .with_desktop(cfg.width.max(1), cfg.height.max(1));
     opts.domain = cfg.domain.clone().filter(|d| !d.is_empty());
     opts.tls = TlsOpts {
@@ -642,9 +665,15 @@ fn worker(
 
     rt.block_on(async move {
         let t0 = Instant::now();
-        let connected = rusttsc_net::connect(opts)
-            .await
-            .map_err(|e| format!("connect failed: {}", describe(&e)))?;
+        let connected = rusttsc_net::connect(opts).await.map_err(|e| {
+            // 失败串带 host:port、阶段与耗时：TCP 已经探通了，走到这里就是 RDP 层的事，
+            // 所以阶段写 rdp，和 `FAILED at tcp ...` 分得开。
+            format!(
+                "FAILED at rdp {host}:{port} after {}ms: {}",
+                t0.elapsed().as_millis(),
+                describe(&e)
+            )
+        })?;
         let connect_ms = t0.elapsed().as_secs_f64() * 1000.0;
         let server = connected.server.clone();
         let desktop = (
