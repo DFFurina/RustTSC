@@ -8,6 +8,13 @@ package dev.rusttsc.android
 //
 // 注意：[object] 的 `external fun` 是**实例方法**，JNI 第二个参数是 Native.INSTANCE 而不是类。
 // Rust 侧统一按实例收；要拿类必须 `getObjectClass`，不能再直接把第二个参数当 jclass 用。
+//
+// 混淆：JNI 按「类名 + 方法名 + 签名」查符号，`Native` 的 external fun 名与
+// `SessionCfg` 的 getter 名（`getHost` 这种）都必须原样保留，否则 native 侧会
+// UnsatisfiedLinkError / NoSuchMethodError。这里不引 AndroidX，没有 @Keep 可用；
+// 现在 `isMinifyEnabled = false`，所以不用额外规则。哪天真开 minify，必须补
+// `-keep class dev.rusttsc.android.Native { *; }` 与
+// `-keep class dev.rusttsc.android.Native$SessionCfg { *; }`。
 object Native {
     // 装载结果：失败时整个 object 的 external 方法都会抛 UnsatisfiedLinkError，
     // 所以先记下失败原因，让自检按钮能把「.so 没装好」显示出来，而不是崩在第一次调用上。
@@ -70,17 +77,9 @@ object Native {
     /// 库版本串，用来确认 .so 装载成功。
     external fun version(): String
 
-    /// 建会话配置（Rust 侧建对象并填好字段）；host 为空时返回 null。
-    external fun sessionCfg(
-        host: String,
-        port: Int,
-        user: String,
-        password: String,
-        domain: String,
-        cert: String,
-        width: Int,
-        height: Int,
-    ): SessionCfg?
+    /// 把 [SessionCfg] 的字段读回来拼成一行（口令只回长度），用来验证
+    /// 「Rust 读 Kotlin 对象字段」这条路——[start] 取参走的是同一条路。
+    external fun describe(cfg: SessionCfg): String
 
     /// 起会话：成功返回 null，失败返回错误串。立刻返回，连接在后台线程上做。
     external fun start(cfg: SessionCfg, cb: Callbacks): String?

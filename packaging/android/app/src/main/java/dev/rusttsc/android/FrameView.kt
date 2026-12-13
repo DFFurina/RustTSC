@@ -111,20 +111,10 @@ class FrameStore {
     /// 返回引用之后 native 侧换页只会改 `frontIsA`，不会回收这块 Bitmap，所以引用仍然有效。
     fun front(): Bitmap? = synchronized(lock) { if (frontIsA) a else b }
 
-    /// 等一次新帧，最多 `ms` 毫秒。
-    fun awaitFrame(ms: Long) {
-        synchronized(gate) {
-            try {
-                gate.wait(ms)
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-            }
-        }
-    }
-
     /// 等一帧「比 `seen` 更新」的内容；已经有新帧就立刻返回。
     ///
     /// 返回新的帧序号，渲染线程记下来下次用。没有新帧就不重画，省一次整屏合成。
+    /// `ms` 必须大于 0：`Object.wait(0)` 是**无限等待**，会直接挂死调用的线程。
     fun awaitNextFrame(seen: Long, ms: Long): Long {
         val s = synchronized(gate) {
             if (serial == seen && ms > 0) {
@@ -141,6 +131,17 @@ class FrameStore {
 
     /// 当前帧序号。
     fun frameSerial(): Long = serial
+
+    /// 要求渲染线程把当前前台缓冲重画一次，并叫醒正在等帧的它。
+    ///
+    /// surface 重建后上面是空的，而服务端在桌面静止时不会发新帧（省流的正常行为）：
+    /// 渲染线程只等「帧序号变化」的话，就永远等不到，屏幕一直是黑的。
+    /// 把 `serial` 递增相当于「内容又变了一次」，`awaitNextFrame` 会立刻返回一次。
+    /// 这里不动 Bitmap：切后台不清缓冲，只有真断开时才 `clear()`。
+    fun requestRepaint() {
+        synchronized(lock) { serial++ }
+        post()
+    }
 
     /// 清空缓冲（断开时调，画个黑屏）。
     fun clear() {
@@ -193,8 +194,9 @@ class FrameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback
     val frames = FrameStore()
     private val blit = Paint(Paint.FILTER_BITMAP_FLAG)
     @Volatile private var running = false
-    // 只有主线程读写；渲染线程只读它自己的 `running`。
-    private var thread: Thread? = null
+    // 主线程写，渲染线程在循环条件里读（`thread === self`），所以必须是 volatile：
+    // 不加的话渲染线程可能一直读到自己那个旧值，surfaceDestroyed 之后也不退出。
+    @Volatile private var thread: Thread? = null
 
     // 画面尺寸变化（转屏、分屏、surface 重建）时报给外层，用来发动态分辨率请求。
     var onDisplayChanged: ((Int, Int) -> Unit)? = null
@@ -244,12 +246,15 @@ class FrameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback
     // 主线程上，所以这里不用加锁；要防的是「surface 没了渲染线程还在 lockCanvas」。
 
     override fun surfaceCreated(holder: SurfaceHolder) {
-        // 上一次的线程还在（surfaceDestroyed 里 join 超时了）就别再起一条：
-        // 两条线程同时 lockCanvas/unlockCanvasAndPost 会把画面互相撕掉。
-        // 旧线程在循环开头发现「自己已经不是当前线程」就会退出。
+        // 新 surface 上面什么都没有：先把 running 置回 true 并要求重画一次，再决定要不要
+        // 另起线程。旧线程若还活着（surfaceDestroyed 里 join 超时），这两步会让它继续画，
+        // 而不是留下一个没人画的空 surface —— 那在服务端静止不发帧时就是永久黑屏。
+        running = true
+        frames.requestRepaint()
+        // 上一次的线程还在就别再起一条：两条线程同时 lockCanvas/unlockCanvasAndPost
+        // 会把画面互相撕掉。旧线程在循环开头发现「自己已经不是当前线程」就会退出。
         val old = thread
         if (old != null && old.isAlive) return
-        running = true
         // 传线程自己：`renderLoop` 用 `thread === self` 判退出，在 runnable 里拿不到
         // 尚未赋值的 `t`，所以用 `Thread.currentThread()`。
         val t = Thread({ renderLoop(Thread.currentThread()) }, "rusttsc-render")
@@ -258,16 +263,20 @@ class FrameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
+        // 尺寸或格式变了也是整屏重来：要求重画一次，别等下一帧（静止时没有下一帧）。
+        frames.requestRepaint()
         reportScale()
         reportDisplay()
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         running = false
-        // 叫醒可能正在 awaitFrame 的渲染线程，让它尽快看到 running=false。
-        frames.awaitFrame(0)
         val t = thread
         thread = null
+        // 叫醒可能正在等帧的渲染线程：它一觉醒来看到 `thread` 已经不是自己，就退出循环。
+        // 别用「等 0 毫秒」去叫醒别人：`Object.wait(0)` 是无限等待，那会把主线程挂死
+        // （切后台时表现就是整个界面卡住不动）。
+        frames.requestRepaint()
         if (t != null) {
             try {
                 t.join(1500)
@@ -278,38 +287,36 @@ class FrameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback
         }
     }
 
-    /// 循环画前台帧；有新帧才画，没新帧就睡着。
+    /// 循环画前台帧；有新帧或有人要求重画时才画，没内容就睡着。
     ///
     /// `self` 是这条线程自己：`thread` 还指着它才继续画。surface 重建时新线程会顶掉
     /// `thread`，旧线程下一轮就自行退出，不会两条线程一起往同一个 surface 上画。
+    ///
+    /// 退出只看 `thread === self`，不看 `running`：`surfaceDestroyed` 会同时把 `running`
+    /// 置 false 并清 `thread`，单看 `running` 会让「surface 销毁后立刻重建」时旧线程先退出、
+    /// 新线程又因为旧线程还活着而直接返回 —— 那就没人画了。
     private fun renderLoop(self: Thread) {
-        var drawn = frames.frameSerial()
-        // 这条线程是否还没在「本 surface」上画过：surface 重建后上面是空的，得强制画一次。
-        var forced = false
-        while (running && thread === self) {
-            // surface 已经销毁时立刻退出，别走到 lockCanvas。
-            if (!surfaceAlive) {
-                // 线程可能停在常驻等待里，这里用有上限的等待，保证还能看到状态变化。
+        // 初值比当前序号退一档：这条线程第一轮必须画一次（surface 是刚建的，上面什么都没有）。
+        var drawn = frames.frameSerial() - 1
+        while (thread === self) {
+            // surface 还没回来（切后台、正在重建）时别走到 lockCanvas，有上限地睡一下。
+            if (!running || !surfaceAlive) {
                 drawn = frames.awaitNextFrame(drawn, 32)
-                forced = false
                 continue
-            }
-            if (!forced) {
-                // surface 刚重建，上面什么都没有：这一轮直接画一次，别等下一帧。
-                // 把序号退回一档，`awaitNextFrame` 就会立刻返回。
-                drawn--
-                forced = true
             }
             // 没有新内容就不重画：静止画面下渲染线程一直睡，不烧电。
             drawn = frames.awaitNextFrame(drawn, 200)
-            if (!running || thread !== self) break
+            if (thread !== self) break
             val bmp = frames.front()
             if (bmp == null) continue
             val canvas = try {
                 holder.lockCanvas()
             } catch (_: Throwable) {
-                // surface 正在被销毁：退出循环，等下一次 surfaceCreated 再起线程。
-                break
+                // surface 正在被销毁 / 已经没了：睡一下再看。**不要在这里退出循环** ——
+                // 这条线程的生死只由 `thread` 决定（surfaceDestroyed 清它），自己退出会留下
+                // 一个没人画的空 surface，等症状变成永久黑屏。
+                drawn = frames.awaitNextFrame(drawn, 32)
+                continue
             }
             if (canvas == null) continue
             try {

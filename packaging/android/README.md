@@ -54,7 +54,9 @@ packaging/android/
 代价与优化：跨 JNI 只传**脏矩形**，不是整屏；像素在 Rust 侧先整理成
 `Bitmap.Config.ARGB_8888` 的内存布局，Kotlin 不用再判格式；Kotlin 侧用双缓冲
 （`FrameStore`）避免渲染线程与网络线程碰同一块 `Bitmap`，小画布复用避免每帧分配。
-渲染线程按帧序号唤醒，**画面没变化时不重画**（静止时整条渲染线程都在睡）。
+渲染线程按帧序号唤醒，**画面没变化时不重画**（静止时整条渲染线程都在睡）；
+surface 重建（切后台回来、转屏）时由 `FrameStore.requestRepaint()` 让它重画一次当前缓冲，
+不然它会一直等一帧永远不来的新帧。
 
 ## 数据流
 
@@ -79,7 +81,7 @@ session 读循环（rusttsc-net）
 | Kotlin（`dev.rusttsc.android.Native`） | Rust 符号 |
 | --- | --- |
 | `version(): String` | `Java_dev_rusttsc_android_Native_version` |
-| `sessionCfg(host, port, user, password, domain, cert, w, h): SessionCfg?` | `Java_dev_rusttsc_android_Native_sessionCfg` |
+| `describe(cfg: SessionCfg): String` | `Java_dev_rusttsc_android_Native_describe` |
 | `start(cfg: SessionCfg, cb: Callbacks): String?` | `Java_dev_rusttsc_android_Native_start` |
 | `stop(): Boolean` | `Java_dev_rusttsc_android_Native_stop` |
 | `alive(): Boolean` | `Java_dev_rusttsc_android_Native_alive` |
@@ -97,6 +99,16 @@ session 读循环（rusttsc-net）
 `Native.INSTANCE`（`jobject`），不是类。Rust 侧统一收 `JObject`；要拿类必须
 `getObjectClass`。曾经因为把实例当类传给 `new_object` 而 SIGSEGV（点 Connect 就闪退），
 **改这类代码时别把这个前提弄丢**。
+
+**配置对象由 Kotlin 自己 `new`**：`SessionCfg` 是普通 Kotlin 类，`MainActivity` 直接
+`Native.SessionCfg(host, port, ...)` 建出来，Rust 只在 `start`/`describe` 里把字段**读回来**。
+不再有「Rust 侧 `new_object` 造 Kotlin 对象」这一段：`getObjectClass` 拿到的是 `Native`
+自己的类，拿它去找 `SessionCfg` 的构造必然 `NoSuchMethodError`（实测报错就是
+`Ldev/rusttsc/android/Native;.<init>(...)` —— 它去 Native 上找 SessionCfg 的构造函数）。
+
+读字段用的是 JVM 上的 getter 名（`getHost` / `getPort` / ...），**不是** Kotlin 属性名：
+`val host` 编出来的方法是 `getHost()`，JNI 里没有叫 `host` 的方法。
+`describe` 就是这条读法的自检出口（口令只回长度，不回原文）。
 
 回调（Kotlin 实现 `Native.Callbacks`，本版是 `RdpClient`）：
 
@@ -136,21 +148,25 @@ release profile 是 `panic = "abort"`：Rust 侧任何 panic 都会直接带走�
 
 ### 本机自检（不连服务端）
 
-表单里「Self check (no server)」按钮调 `version()` → `sessionCfg(...)`（再验一次空 host
-返回 null）→ `alive()` → `stop()` → `resize()`，结果全部写进状态行：
+表单里「Self check (no server)」按钮调 `version()` → Kotlin 自己建一个假 `SessionCfg`
+（host `127.0.0.1`、口令 `secret`）→ `describe(cfg)` 把字段读回来 → `alive()` → `stop()`
+→ `resize()`，结果全部写进状态行：
 
 ```
 === self check ===
 model=... api=34 abi=arm64-v8a
 library=loaded (librusttsc_android.so)
 version=RustTSC android 0.1.0
-sessionCfg=host=127.0.0.1 port=1 user=u domain= cert=tofu size=1080x1920
-sessionCfg.emptyHost=null(ok)
+describe=host=127.0.0.1 port=3389 user=u domain=DOM pass=6chars cert=tofu size=1080x1920
+describe.empty=host= port=1 user= domain= pass=0chars cert=strict size=0x0
 alive=false
 stop=false
 resize=ok 1080x1920 accepted=false
 result=ok: library, JNI signatures and object plumbing all answer
 ```
+
+`describe=` 这一行就是 `start()` 取参路径的自检：它能把字段读回来，说明「Rust 读 Kotlin
+对象字段」是通的（getter 名、签名、字段类型都对）。读出空字段或 0 就是这条路断了。
 
 任何一步抛异常都会写 `THREW ...`，`.so` 没装好会写 `library=FAILED` 与 `loadError=`。
 用户点一下就能判断「是 .so 的问题、JNI 签名的问题，还是网络的问题」。
@@ -173,8 +189,22 @@ result=ok: library, JNI signatures and object plumbing all answer
 会话、帧缓冲、渲染线程都留在原地；`FrameView.surfaceCreated` 会重建渲染线程，
 旧的缓冲仍在，所以转屏后画面自己回来，不用重新 Connect。
 
-从后台回到前台时画面缓冲会被 surface 重建清掉，旧会话续不上，`onStart` 会显式停掉会话
-并提示再按 Connect（避免用户看到黑屏以为崩了）。
+### 切后台再回来 / 重画
+
+`onStart` **不停会话**：会话还连着就保持连着，要求一次重画
+（`FrameStore.requestRepaint()`）并重新报一次可用尺寸，状态行写 `resumed: ...`；
+会话已经断了才回到表单。`onPause` 仍然 `releaseAll()` 放掉按键。
+
+重画机制：`FrameStore.requestRepaint()` 把帧序号 `serial` 递增并唤醒渲染线程，
+`renderLoop` 即便没有新帧也会重画一次当前 `front()`；`surfaceCreated` / `surfaceChanged`
+都调它。**帧缓冲不动**：`Bitmap` 跟 `Surface` 无关，切后台清了就没东西可重画，
+只有真断开时才 `clear()`。
+
+背景：surface 重建后上面是空的，而服务端在桌面静止时**不发新帧**（省流优化的正常行为），
+渲染线程只等帧序号变化就永远等不到 —— 表现就是「切回来一直黑」。另一条同源的路是
+`surfaceDestroyed` 与 `surfaceCreated` 挨着发生时，旧线程刚退出、新线程又因为旧线程
+`isAlive` 直接返回；所以 `renderLoop` 的退出只看 `thread === self`（不看 `running`），
+`surfaceCreated` 在提前返回前也会把 `running` 置回 true。
 
 ### 动态分辨率（双向）
 
@@ -220,26 +250,29 @@ ABI 与 target 的对应：
   常见情况下够用。
 - **`tofu` 指纹库还是 `/data/local/tmp/`**：那是开发用的位置。主机名里的分隔符已经
   换成下划线（不会写出目录之外），但发布版仍应改成应用私有目录；改法是给
-  `sessionCfg` 加一个目录参数，本版没加（怕再动一次 JNI 签名）。
-- **同一个 Activity 实例只能有一条会话**：从后台回来要重新点 Connect（旧会话会被停掉）。
+  `Native.SessionCfg` 加一个目录字段（Kotlin 建对象时填，Rust 侧按 `getDir` 读回），
+  本版没加（怕再动一次 JNI 签名）。
+- **同一个 Activity 实例只能有一条会话**：重复 Connect 会停掉旧会话。切后台不再断会话，
+  所以「切出去再切回来」不用重连了。
 
-## 本机没验证的部分
+## 本机验证到哪一步
 
-本机是 Windows，**没有 NDK、没有 cargo-ndk、没有 Android SDK/Gradle、没有 kotlinc**，所以：
+本机是 Windows，**没有 NDK、没有 cargo-ndk、没有 Android SDK/Gradle、没有真机与模拟器**，
+所以：
 
-- 能跑：`cargo check` / `cargo test` / `cargo clippy --all-targets -- -D warnings`（host target），
-  以及 `cargo check --target aarch64-linux-android`（已在 rustup 里装好这个 target）。
-- **不能跑**：真正的交叉编译、Gradle、真机安装。
+- 能跑：`cargo check --all-targets` / `cargo test` / `cargo clippy --all-targets -- -D warnings`
+  （工作目录 `packaging/android/rusttsc-android`），以及本机的 Kotlin 编译
+  `tools/check-android-kotlin.sh`（需要 `KOTLINC` 与 `ANDROID_JAR`）。**Kotlin 侧这一版是
+  过了 `-Werror` 的**：`exit=0` 且零输出。
+- **不能跑**：交叉编译出四个 ABI 的 `.so`、Gradle、真机安装。
 - `cargo check --target aarch64-linux-android` 在本机会停在 `ring v0.17.14`：
   它的 build script 要 `aarch64-linux-android-clang`（NDK 里的），本机没有，
   所以**整包的 Android 类型检查做不完**。可验证的是与 C 无关的那一层：
   `pointer.rs` 与 `callback.rs` 已经在 aarch64-linux-android 上单独类型检查通过
   （临时壳在 `tools/scratch/android-typecheck/`，不参与构建产物）。
-- Kotlin 那部分**只保证「按 API 24 的文档写得对」，不保证「编得过」**：本机没有 kotlinc
-  与 SDK，编译反馈只能等 CI 的 `android-apk` job。这一版新写的 `KeyMap.kt`、
-  `ImeSink.kt` 以及改过的 `MainActivity.kt` / `RdpClient.kt` / `FrameView.kt`
-  **一行都没过编译器**。
-- 真机能不能连上、帧率多少、内存占用多少、输入法在远端能不能出字，**本机没有结论**。
+- **运行期行为没有结论**：能不能连上、切后台回来画面恢不恢复、帧率、内存、
+  输入法在远端能不能出字，本机都没有结论。改动的正确性来自代码路径与编译检查，
+  不来自任何实跑。
 
 CI 里 `release-packaging.yml` 的 `android-apk` job 会装 NDK、四个 target 与 cargo-ndk，
 再 `gradle :app:assembleRelease`，那里才是第一次真实构建。

@@ -142,7 +142,7 @@ class MainActivity : Activity() {
         }
         column.addView(connectBtn)
 
-        // 本机自检：不连服务端也能判断 .so 装没装、sessionCfg 通不通。
+        // 本机自检：不连服务端也能判断 .so 装没装、describe 通不通。
         column.addView(Button(this).apply {
             text = "Self check (no server)"
             setOnClickListener { selfCheck() }
@@ -259,8 +259,10 @@ class MainActivity : Activity() {
         val portNum = port.text.toString().trim().toIntOrNull() ?: 3389
         // 请求的桌面尺寸用当前可用屏幕，缩放失真最小；SurfaceView 这时可能还没量出尺寸。
         val size = availableSize()
+        // 配置对象就在 Kotlin 侧建：`SessionCfg` 是普通类，Rust 侧只读它的字段。
+        // 从前那个「Rust 造 Kotlin 对象」的入口（Native.sessionCfg）已经删掉。
         val cfg = try {
-            Native.sessionCfg(
+            Native.SessionCfg(
                 hostText.substringBefore(':'),
                 portNum,
                 user.text.toString().trim(),
@@ -271,12 +273,7 @@ class MainActivity : Activity() {
                 size.y,
             )
         } catch (e: Throwable) {
-            status.text = "sessionCfg failed: $e"
-            return
-        }
-        if (cfg == null) {
-            status.text = "config rejected (empty host or native build failed)"
-            toast("config rejected")
+            status.text = "config failed: $e"
             return
         }
         val cli = session
@@ -322,9 +319,9 @@ class MainActivity : Activity() {
 
     // ---- 本机自检 ----
 
-    /// 不连服务端，只调本机 JNI：version → sessionCfg → alive/stop/resize。
+    /// 不连服务端，只调本机 JNI：version → describe → alive/stop/resize。
     ///
-    /// 结果全部写进状态行。用户一点就能判断「.so 装好了没、sessionCfg 通不通」。
+    /// 结果全部写进状态行。用户一点就能判断「.so 装好了没、Rust 读 Kotlin 对象字段通不通」。
     private fun selfCheck() {
         val out = StringBuilder()
         out.append("=== self check ===").append('\n')
@@ -344,31 +341,13 @@ class MainActivity : Activity() {
 
         out.append("version=").append(callText { Native.version() }).append('\n')
 
-        // sessionCfg 是「点 Connect 就崩」那次的地方：这里单独验一遍，不连服务端。
+        // describe 验的是「Rust 读 Kotlin 对象字段」这条路：start() 取参走的正是它。
+        // 这里造一个假配置，不连服务端；口令只回长度，不回原文。
         val size = availableSize()
-        val cfg = try {
-            Native.sessionCfg("127.0.0.1", 1, "u", "p", "", "tofu", size.x, size.y)
-        } catch (e: Throwable) {
-            out.append("sessionCfg=THREW ").append(e).append('\n')
-            out.append("result=FAILED").append('\n')
-            status.text = out.toString().trim()
-            return
-        }
-        if (cfg == null) {
-            out.append("sessionCfg=NULL (native rejected the arguments)").append('\n')
-            out.append("result=FAILED").append('\n')
-            status.text = out.toString().trim()
-            return
-        }
-        out.append("sessionCfg=host=").append(cfg.host)
-            .append(" port=").append(cfg.port)
-            .append(" user=").append(cfg.user)
-            .append(" domain=").append(cfg.domain)
-            .append(" cert=").append(cfg.cert)
-            .append(" size=").append(cfg.width).append('x').append(cfg.height)
-            .append('\n')
-        out.append("sessionCfg.emptyHost=")
-            .append(if (callNull { Native.sessionCfg("", 1, "", "", "", "tofu", 0, 0) } == null) "null(ok)" else "not null(BAD)")
+        val cfg = Native.SessionCfg("127.0.0.1", 3389, "u", "secret", "DOM", "tofu", size.x, size.y)
+        out.append("describe=").append(callText { Native.describe(cfg) }).append('\n')
+        out.append("describe.empty=")
+            .append(callText { Native.describe(Native.SessionCfg("", 1, "", "", "", "strict", 0, 0)) })
             .append('\n')
         out.append("alive=").append(callText { Native.alive().toString() }).append('\n')
         out.append("stop=").append(callText { Native.stop().toString() }).append('\n')
@@ -382,13 +361,6 @@ class MainActivity : Activity() {
         body()?.toString() ?: "null"
     } catch (e: Throwable) {
         "THREW $e"
-    }
-
-    /// 调一次可能返回 null 的 native 入口，异常也当 null。
-    private fun callNull(body: () -> Any?): Any? = try {
-        body()
-    } catch (_: Throwable) {
-        null
     }
 
     /// 动态分辨率探测：把当前尺寸报一次，返回结果。
@@ -484,22 +456,31 @@ class MainActivity : Activity() {
         session?.resize(p.x, p.y, resources.displayMetrics.densityDpi)
     }
 
-    /// 从后台回来：画面缓冲已经被 surface 重建清掉，旧会话没法续上，直接停掉回到表单。
+    /// 从后台回来：会话不停，画面靠一次重画拉回来。
     ///
-    /// 会话线程还在后台跑，这里必须显式停：否则新缓冲是空的，用户看到黑屏还以为崩了。
+    /// 切后台再回来时 surface 是新建的，上面什么都没有；而服务端在桌面静止时不会发新帧，
+    /// 渲染线程只等帧序号变化的话就永远等不到 —— 那就是黑屏。所以：会话还连着就保持连着
+    /// （`FrameView.surfaceCreated` 已经要求过一次重画，这里再要求一次并重报可用尺寸），
+    /// 会话已经断了才回表单。帧缓冲不动：它跟 Surface 无关，清了就没东西可重画了。
     override fun onStart() {
         super.onStart()
         if (firstStart) {
             firstStart = false
             return
         }
-        if (connected || session?.connected == true) {
+        val cli = session ?: return
+        if (!connected && !cli.connected) {
+            // 会话已经断了：正常回到表单。
             connected = false
-            session?.stop()
             image.frames.clear()
             updateChrome()
-            status.text = "session stopped after returning to foreground; press Connect again"
+            status.text = "no live session; fill the form and press Connect"
+            return
         }
+        image.frames.requestRepaint()
+        val p = availableSize()
+        cli.resize(p.x, p.y, resources.displayMetrics.densityDpi)
+        status.text = "resumed: session kept, repaint requested size=${p.x}x${p.y}"
     }
 
     override fun onPause() {
