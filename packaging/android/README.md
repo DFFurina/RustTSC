@@ -462,12 +462,119 @@ ABI 与 target 的对应：
   所以「切出去再切回来」不用重连了。
 - **`panic = "unwind"` 的包体积代价**：展开表让 `.so` 大几百 KB（精确数字要等 CI 真编一次
   才知道，本机没有 NDK）。正确性优先，先记在这里。
+- **`FrameStore.blit` 的 `payload shorter than the rect` 是不可达分支**：长度检查在
+  `ensureTile` 之前，而 `tileBuf` 就是按 `need` 分配的，`clear()` 之后
+  `remaining() == capacity() == need`，不存在「过了长度检查但缓冲不够」的组合。
+  这条 `blitSkip` 日志在真机上永远看不到（详见下面「JVM 测试脚手架」一节）。
 - **崩溃标记会有一次误报来源**：进程被系统低内存杀掉（LMK）也没走 `onDestroy`，
   下次启动同样会显示「上次异常结束」。那本来也不是正常退出，日志照样有用。
 - **`CrashLog` 的 rotation 没在真机上跑过**：超过 256 KB 时用最近 200 行重写文件的逻辑
   只有编译检查，没有实跑（`android.jar` 的方法在桌面 JVM 上抛 `Stub!`，本机跑不了）。
 
-## 本机验证到哪一步
+## 本机验证到哪一步 —— JVM 测试脚手架：真的执行 `FrameStore`
+
+黑屏问题连续几轮都只能靠读代码推理（本机没有真机与模拟器：这台机器本身是 VM，
+嵌套虚拟化没开、WHPX/Hyper-V 全 Disabled），所以 `FrameView.kt` 里的帧存储逻辑
+（`FrameStore` / `FrameStats`）加了这套**在普通 JVM 上真跑**的脚手架。
+它不在 APK 里：代码放在 `tools/android-jvmtest/`，不参与 Gradle 构建。
+
+### 它怎么做到「真执行」
+
+`FrameView.kt` 依赖的 Android 面很窄：`Bitmap.createBitmap` / `copyPixelsFromBuffer` /
+`Canvas(Bitmap).drawBitmap` / `ByteBuffer` / `Rect` / `Paint`，加 `SurfaceView` +
+`SurfaceHolder` 的生命周期。这些用**最小桩**替掉就能在 JVM 上跑：
+
+- **不是复制源码**：`packaging/android/app/src/main/java/dev/rusttsc/android/` 下的
+  `FrameView.kt` / `Native.kt` / `CrashLog.kt` 是**原样**加进 `kotlinc` 的输入文件列表的。
+  复制会漂移，测试就失去意义。
+- **桩声明在 `android.*` 包里**（`package android.graphics` 这样），所以 `FrameView.kt` 里的
+  `import android.graphics.*` 由桩满足，不需要 android.jar。
+- **不放 android.jar**：一旦它进 classpath，真 android 类会盖过桩，桩就不生效了。
+- `Bitmap` 的桩维护一块**真像素缓冲**（ARGB_8888 的 int 像素），所以
+  `copyPixelsFromBuffer` / `drawBitmap` 之后能逐像素读回来断言。
+- `copyPixelsFromBuffer` 的桩**实现了「缓冲装不下就抛」这条约束**（不足 `w*h*4` 字节抛
+  `BufferOverflowException`），否则 `ensureTile` 那个 bug 根本测不出来。
+- 断言不用 JUnit：`tests/Main.kt` 自己跑用例、自己打 `ok` / `FAIL`，退出码表达结果。
+
+```
+tools/android-jvmtest/
+  stubs/android/graphics/   Bitmap.kt Canvas.kt Paint.kt Rect.kt Color.kt Rec.kt（调用记录）
+  stubs/android/view/       SurfaceView.kt SurfaceHolder.kt（含 FakeSurfaceHolder）View.kt MotionEvent.kt
+  stubs/android/content/    Context.kt
+  stubs/android/os/         Core.kt（Process.myPid / SystemClock.elapsedRealtime）
+  tests/                    Main.kt T.kt Fixtures.kt + 各用例
+  run.ps1                   编译桩+源码+测试 → 运行 → 打印结果与退出码
+```
+
+### 怎么跑
+
+```powershell
+# 本机只有 Windows PowerShell 5.1（没有 pwsh 7）
+powershell -NoProfile -File tools/android-jvmtest/run.ps1
+powershell -NoProfile -File tools/android-jvmtest/run.ps1 -ShowWarnings -Keep
+```
+
+退出码：`0` = 全部用例通过，`1` = 有用例失败（失败断言原样打在输出里），`2` = 编译失败/环境不对。
+脚本自己把 `JAVA_HOME` 钉到 JDK 17：本机 PATH 上第一个是 JDK 25，而 kotlinc 2.0.21 在
+JDK 25 上直接崩（`com.intellij.util.lang.JavaVersion.parse("25.0.3")`）。要用别的 JDK 设 `JVMTEST_JDK`。
+
+`run.ps1` 故意只用 ASCII：Windows PowerShell 5.1 把**不带 BOM** 的 `.ps1` 按本地 ANSI 码页读，
+中文注释会被拆坏、然后报出假的出错行号和空变量。中文说明留在本 README 与 Kotlin 源码里。
+
+工具链：`KOTLINC`（默认 `tools/scratch/toolchain/kotlinc-x/kotlinc/bin/kotlinc.bat`）、
+`tools/scratch/toolchain/` 下找 `kotlin-stdlib.jar`。中间产物在
+`tools/android-jvmtest/build/`（该目录自带 `.gitignore`），不写进源码树。
+
+### 它能验证什么（当前全部通过，161 条断言）
+
+| 用例 | 断言的是 | 关键计数 |
+| --- | --- | --- |
+| 桩自检 | BGRA→ARGB 映射、缓冲不足抛异常、`drawBitmap` 的矩形拷贝 | — |
+| 跳过原因落日志 | 前 3 次 `blitSkip` 各写一行 `why=...`，第 4 次起节流不写、计数照加 | `blitSkip` |
+| 多矩形同屏 | 两个相隔很远的脏矩形**都在同一块 Bitmap 上**（旧双缓冲会各拿一半） | `blits` |
+| `ensureTile` 复用 | 大矩形之后的小矩形画得上；同尺寸复用 tile 不再新建 | `blits` / `blitFail` |
+| serial 语义 | `blit` / `requestRepaint` 都递增；`serial != seen` 立刻返回；`ms=0` 不挂死 | — |
+| 唤醒等待线程 | 起线程 `awaitNextFrame(seen, 10s)`，主线程 `requestRepaint` → 及时返回 | — |
+| `clear()` | `hasFrame=false`、宽高归零、再 `blit` 安全跳过不抛 | `blitSkip` |
+| 越界与长度 | 11 种坏矩形逐条各记一次 `blitSkip`、`blitFail=0`、不抛；贴边矩形画得上 | `blitSkip` |
+| `FrameStats` | 每种跳过各自计数；`brief()` / `hint()` 可读；surface 生命周期计数 | 全部 |
+| 渲染线程端到端 | 真起线程、真 `lockCanvas`、`fit()` 目标矩形正确、像素落到 surface、销毁后线程退出 | `threads` / `threadExits` |
+| 视口与生命周期 | 等比居中的 `fit()`、`toDesktop` 夹取、`emptyFit` / `noFrame` / `lockFail` 各自计数 | 全部 |
+
+**回归能力实测过**：把产品代码临时改回「按脏矩形翻转缓冲 + `ensureTile` 复用更大那块」的旧形态，
+套件立刻变红（16 条断言失败：`copyPixelsFromBuffer` 抛异常被记成 `blitFail`、像素整块丢失、
+surface 上是 0），改回来即全绿。
+
+### 它验证不了什么（别把它当实跑证明）
+
+- **真实 `Bitmap` / `Canvas` 行为**：像素布局与 `copyPixelsFromBuffer` 的约束是桩自己实现的，
+  所以「缓冲不足」那条断言验证的是**调用的尺寸与长度是否自洽**，不是真机行为。真机上这里还
+  牵着内存分配、`ALPHA_8` / 硬件位图、`copyPixelsFromBuffer` 的对齐要求。
+- **硬件加速**：真机上 `Canvas.drawBitmap` 走 GPU 路径，桩是纯 CPU 拷像素。
+- **`SurfaceView` 的 surface 生命周期**：桩的 surface 就是一块 Bitmap，「锁不到 canvas」
+  「surface 重建」都是手工打标志位；真机的时序（销毁/重建与渲染线程的竞争）测不到。
+- **线程调度**：桩下都是普通 JVM 线程。真机上渲染线程优先级、主线程被 `join` 卡住的观感、
+  切后台被系统冻结这些都不在内。
+- **`CrashLog` 的落盘细节**：只跑了 `init` 与 `log`（用来读 skip 原因），轮转与未捕获异常
+  处理器没跑。
+- **画面本身**：没有任何像素来自真实 RDP 会话 —— `bgra` 是测试造的常量块。
+
+### 顺手发现（不在断言里，交后续判断）
+
+- `FrameStore.blit` 里 `FrameStats.blitSkip("payload shorter than the rect")` 这条**当前不可达**：
+  长度检查在 `ensureTile` 之前（`need > bgra.size`），而 `tileBuf` 是按 `need.toInt()` 分配的，
+  `copyPixelsFromBuffer` 之前 `clear()` 过，`remaining() == capacity() == need`。不存在
+  「过了长度检查但缓冲不够」的组合；要触发它得把 `ensureTile` 改成接收 `bgra`。这条日志现在
+  不会出现在真机日志里。
+- 渲染线程在**完全静止**时不是真的睡满：`awaitNextFrame(drawn, 200)` 到点返回一次，循环于是再
+  重画一遍同一块缓冲（`lockCanvas` + `drawColor` + `drawBitmap` + `unlock`），实测空闲约每秒
+  4-5 次整屏合成。上面「静止时整条渲染线程都在睡」的说法比实际乐观；这是省电问题、不是正确性
+  问题，改成「只在 serial 变化时重画」需要真机确认收益与转屏/切后台的时序。
+- Rust 侧与 Kotlin 侧的矩形约定是**自洽**的：`session.rs` 的 `push` 按包含式算
+  `rw = x1 - x0 + 1`，Kotlin 侧 `blit` 用排除式 `endX = x + bw`（贴边 `x + bw == w` 算画上）。
+  没有 off-by-one，最右列/最下行不会丢（脚手架里有贴边用例钉住）。
+
+## 本机验证到哪一步 —— Rust 侧与编译检查
 
 本机是 Windows，**没有 NDK、没有 cargo-ndk、没有 Android SDK/Gradle、没有真机与模拟器**，
 所以：
@@ -501,6 +608,10 @@ ABI 与 target 的对应：
 - **运行期行为没有结论**：能不能连上、切后台回来画面恢不恢复、帧率、内存、
   输入法在远端能不能出字，本机都没有结论。改动的正确性来自代码路径与编译检查，
   不来自任何实跑。
+- **例外（本轮新增）**：`FrameStore` / `FrameStats` / `FrameView` 的视口与渲染线程循环
+  **已经在 JVM 上真跑过**（`tools/android-jvmtest/run.ps1`，161 条断言全通过），
+  上面那些「靠读代码推理」的黑屏结论现在有回归测试兜着。但**真机渲染、surface 生命周期、
+  真实 `Bitmap`/`Canvas` 仍然没验证过** —— 能做与不能做的边界写在下面那一节。
 - **`catch_unwind` 也没有实跑过**：`guarded_turns_a_panic_into_the_fallback_value`
   单测证明 `guarded` 会把 panic 变成返回值，但「JNI 入口里 panic 之后 JVM 还干净」
   这条只有在真机上才能确认。`panic = "unwind"` 之后 Android 侧的
@@ -509,3 +620,4 @@ ABI 与 target 的对应：
 
 CI 里 `release-packaging.yml` 的 `android-apk` job 会装 NDK、四个 target 与 cargo-ndk，
 再 `gradle :app:assembleRelease`，那里才是第一次真实构建。
+

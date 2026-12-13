@@ -278,7 +278,13 @@ class FrameStore {
                 FrameStats.blitSkip("tile alloc failed")
                 return
             }
-            val buf = tileBuf ?: return
+            val buf = tileBuf
+            if (buf == null) {
+                // 今天走不到（ensureTile 成功时必然同时写好 tileBuf），但这里以前是裸
+                // `return`：一旦将来在 ensureTile 里加分支，就会变成「静默丢弃且计数不动」。
+                FrameStats.blitSkip("tile buffer missing")
+                return
+            }
             buf.clear()
             // 长版本 put(byte[], off, len)：给足长度，别让 ByteBuffer 自己抛。
             buf.put(bgra, 0, need.toInt())
@@ -507,9 +513,14 @@ class FrameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback
                 continue
             }
             // 没有新内容就不重画：静止画面下渲染线程一直睡，不烧电。
-            drawn = frames.awaitNextFrame(drawn, 200)
+            // `awaitNextFrame` 到点也会返回（超时），所以这里必须比对序号：
+            // 序号没变 = 这一轮是被超时叫醒的，没有新内容，直接睡回去。
+            // 少了这一比，静止画面也会每 200ms 合成一次整屏（实测每秒 4-5 次）。
+            val s = frames.awaitNextFrame(drawn, 200)
             if (thread !== self) break
+            if (s == drawn) continue
             if (!frames.hasFrame) {
+                drawn = s
                 FrameStats.noContent()
                 continue
             }
@@ -520,12 +531,14 @@ class FrameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback
                 // surface 正在被销毁 / 已经没了：睡一下再看。**不要在这里退出循环** ——
                 // 这条线程的生死只由 `thread` 决定（surfaceDestroyed 清它），自己退出会留下
                 // 一个没人画的空 surface，等症状变成永久黑屏。
+                // 这里**不消费帧序号**：下一轮还会走到 lockCanvas，surface 回来了就能画上。
                 FrameStats.lockFail(e)
-                drawn = frames.awaitNextFrame(drawn, 32)
+                holdBack()
                 continue
             }
             if (canvas == null) {
                 FrameStats.lockFail(null)
+                holdBack()
                 continue
             }
             var ok = false
@@ -547,9 +560,22 @@ class FrameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback
                     FrameStats.drawFail(e)
                 }
             }
+            // 画过了才消费帧序号：锁失败时不消费，下一轮还会试。
+            drawn = s
             reportScale()
         }
         FrameStats.threadExit(self.name)
+    }
+
+    /// 锁不到 canvas 时的退避：睡 32ms 再试。
+    ///
+    /// 不能用 `awaitNextFrame` 当这个睡（序号此时已经变了，它会立刻返回，变成忙等）。
+    private fun holdBack() {
+        try {
+            Thread.sleep(32)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
     }
 
     /// 把当前缩放倍率报给 native（只用于状态显示）。
